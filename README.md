@@ -132,9 +132,9 @@ through a REST API and an event socket. Images go to R2.
 
 ## Build your own inbox
 
-The web inbox is published as React components, [`@loopbackhq/inbox`](packages/inbox/README.md), to
+The web inbox is published as React components, [`@loopbacktools/inbox`](packages/inbox/README.md), to
 render inside an app of your own: it reads and answers through the client you hand it, and moves
-between asks through your routes. It is built only on `@loopbackhq/sdk`, a client for the REST
+between asks through your routes. It is built only on `@loopbacktools/sdk`, a client for the REST
 calls, the live event socket and the inbox state, with a promise API for any framework and an
 Effect service, which [`packages/sdk`](packages/sdk/README.md) explains. The API is also described
 by an OpenAPI document, served at `/api/v1/openapi.json`, for clients in any language.

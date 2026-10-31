@@ -1,4 +1,4 @@
-# @loopbackhq/server
+# @loopbacktools/server
 
 The Loopback server for Cloudflare Workers: the `Space` Durable Object that holds asks and their
 threads, the REST API and event socket an inbox uses, the MCP tools agents call, and the gates that
@@ -8,9 +8,9 @@ Most people deploy [Loopback](https://github.com/LoopBackTools/loopback) as it i
 compose Loopback into a Worker of your own:
 
 ```ts
-import { ConfiguredGate, createLoopback } from "@loopbackhq/server";
+import { ConfiguredGate, createLoopback } from "@loopbacktools/server";
 
-export { Space } from "@loopbackhq/server";
+export { Space } from "@loopbacktools/server";
 
 export default createLoopback({ gate: ConfiguredGate });
 ```

@@ -23,9 +23,9 @@
 	"dependencies": {
 		"@cloudflare/kumo": "catalog:",
 		"@effect/atom-react": "catalog:",
-		"@loopbackhq/inbox": "workspace:*",
-		"@loopbackhq/sdk": "workspace:*",
-		"@loopbackhq/server": "workspace:*",
+		"@loopbacktools/inbox": "workspace:*",
+		"@loopbacktools/sdk": "workspace:*",
+		"@loopbacktools/server": "workspace:*",
 		"@phosphor-icons/react": "catalog:",
 		"effect": "catalog:",
 		"react": "catalog:",

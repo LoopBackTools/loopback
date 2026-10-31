@@ -1,5 +1,5 @@
 {
-	"name": "@loopbackhq/server",
+	"name": "@loopbacktools/server",
 	"version": "0.3.0",
 	"description": "The Loopback server: Durable Object, HTTP API, event socket and MCP tools for Cloudflare Workers.",
 	"homepage": "https://github.com/LoopBackTools/loopback/tree/main/packages/server#readme",
@@ -34,7 +34,7 @@
 	"dependencies": {
 		"@effect/sql-sqlite-do": "catalog:",
 		"@hono/zod-validator": "catalog:",
-		"@loopbackhq/protocol": "workspace:*",
+		"@loopbacktools/protocol": "workspace:*",
 		"@modelcontextprotocol/server": "catalog:",
 		"effect": "catalog:",
 		"hono": "catalog:",
