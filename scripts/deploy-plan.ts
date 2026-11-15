@@ -8,7 +8,8 @@ import {
 } from "../src/settings.ts";
 
 /**
- * What a deploy does, from what the account holds. Pure: `scripts/deploy.ts` observes, this decides.
+ * What a deploy does, from its arguments and what the account holds. Pure: `scripts/deploy-steps.ts`
+ * observes, this decides.
  *
  * A deployment is one Worker, `<name>`, holding every space in its `Space` Durable Object namespace
  * and the images in the bucket it binds as `FILES`. Deploying is one `cf deploy`, which keeps that
@@ -16,7 +17,7 @@ import {
  * deploy moves the spaces back out of a core, so that shape is refused.
  */
 
-/** What the account holds of a deployment, as `scripts/deploy.ts` reads it. */
+/** What the account holds of a deployment, as `scripts/deploy-steps.ts` reads it. */
 export interface Observed {
 	/** `<name>` exists: it has a deployment. */
 	readonly exists: boolean;
@@ -28,6 +29,11 @@ export interface Observed {
 	readonly filesBucket?: string;
 	/** The names of the secrets `<name>` has. */
 	readonly secrets: readonly string[];
+	/**
+	 * The settings `<name>`'s current version binds as plain text, each with its value, or `undefined`
+	 * where `cf` printed none: `LOOPBACK_PLAN`, `LOOPBACK_INBOX_URL`, the JWT gate's.
+	 */
+	readonly settings: Readonly<Record<string, string | undefined>>;
 }
 
 /** What the person deploying gave. */
@@ -74,7 +80,7 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 
 	if (observed.coreHoldsSpace) {
 		return refuse(
-			`This install runs the unreleased two-Worker shape: move Space from ${name}-core into ${name} first (see docs).`,
+			`This install runs a two-Worker shape that was never released: move Space from ${name}-core into ${name} first. No doc covers the move, so ask in the repository's issues (https://github.com/LoopBackTools/loopback/issues).`,
 		);
 	}
 	if (observed.exists && !observed.holdsSpace) {
@@ -104,6 +110,25 @@ export const filesBucketOf = (version: Record<string, unknown> | undefined): str
 		(binding) => binding["name"] === "FILES" && binding["type"] === "r2_bucket",
 	);
 	return typeof files?.["bucket_name"] === "string" ? files["bucket_name"] : undefined;
+};
+
+/**
+ * The settings a version binds as plain text, from the version as `cf workers versions get` prints
+ * it: each binding of type `plain_text`, with its `text` where it has one.
+ */
+export const settingsOf = (
+	version: Record<string, unknown> | undefined,
+): Readonly<Record<string, string | undefined>> => {
+	const bindings = Array.isArray(version?.["bindings"])
+		? (version["bindings"] as readonly Record<string, unknown>[])
+		: [];
+	return Object.fromEntries(
+		bindings.flatMap((binding) =>
+			binding["type"] === "plain_text" && typeof binding["name"] === "string"
+				? [[binding["name"], typeof binding["text"] === "string" ? binding["text"] : undefined]]
+				: [],
+		),
+	);
 };
 
 /** The Workers that hold a `Space` namespace, from the account's Durable Object namespaces. */
@@ -138,6 +163,7 @@ export const observedFrom = (name: string, read: Read): Observed => {
 		secrets: read.secrets.flatMap((secret) =>
 			typeof secret["name"] === "string" ? [secret["name"]] : [],
 		),
+		settings: settingsOf(read.version),
 	};
 };
 
@@ -238,8 +264,16 @@ export const allPages = (
 	}
 };
 
-/** What is wrong with the account after the deploy, if anything: the Worker holds the spaces, and binds the bucket kept. */
-export const checkDeployed = (after: Observed, kept: string | undefined): string | undefined => {
+/**
+ * What is wrong with the account after the deploy, if anything: the Worker holds the spaces, binds the
+ * bucket kept, and can still say who anyone is. Behind tokens it has `LOOPBACK_TOKENS`, which a deploy
+ * with no secrets file keeps; behind a login it binds the JWT gate's settings, and no tokens.
+ */
+export const checkDeployed = (
+	after: Observed,
+	kept: string | undefined,
+	gate: "tokens" | "jwt",
+): string | undefined => {
 	if (!after.holdsSpace) return "the Worker doesn't hold the spaces";
 	if (after.filesBucket === undefined) {
 		return kept === undefined
@@ -249,5 +283,150 @@ export const checkDeployed = (after: Observed, kept: string | undefined): string
 	if (kept !== undefined && after.filesBucket !== kept) {
 		return `it binds ${after.filesBucket} as FILES, not ${kept}`;
 	}
+	if (gate === "tokens") {
+		return after.secrets.includes("LOOPBACK_TOKENS")
+			? undefined
+			: "it has no LOOPBACK_TOKENS, so no token signs in";
+	}
+	const missing = JWT_REQUIRED.find((setting) => !(setting in after.settings));
+	if (missing !== undefined) return `it binds no ${missing}, which its JWT gate needs`;
+	if (after.secrets.includes("LOOPBACK_TOKENS")) {
+		return "it still has LOOPBACK_TOKENS beside the JWT gate's settings";
+	}
 	return undefined;
+};
+
+/** What the deploy was asked to do, from its command line. */
+export interface Arguments {
+	readonly dryRun: boolean;
+	/** The secrets file, as given: `cf deploy` uploads it with the version. */
+	readonly secretsFile?: string;
+}
+
+export const USAGE = "Usage: pnpm run deploy [--dry-run] [--secrets-file <file>]";
+
+/**
+ * The deploy's arguments: `--dry-run`, and one secrets file, as `--secrets-file <file>` or
+ * `--secrets-file=<file>`. Anything else is refused with the usage, since a deploy that read past
+ * what it didn't know would run for real: a mistyped `--dry-run`, or `--mode cpu-check`, which is
+ * `cf`'s and would deploy this Worker under its own name.
+ */
+export const parseArguments = (
+	argv: readonly string[],
+): Arguments | { readonly refused: string } => {
+	const refused = (problem: string) => ({ refused: `${problem}\n${USAGE}` });
+	let dryRun = false;
+	let secretsFile: string | undefined;
+	for (let at = 0; at < argv.length; at++) {
+		const argument = argv[at] ?? "";
+		if (argument === "--dry-run") {
+			dryRun = true;
+			continue;
+		}
+		if (argument === "--secrets-file" || argument.startsWith("--secrets-file=")) {
+			const file =
+				argument === "--secrets-file" ? argv[++at] : argument.slice("--secrets-file=".length);
+			if (file === undefined || file === "" || file.startsWith("--")) {
+				return refused("--secrets-file needs a file.");
+			}
+			if (secretsFile !== undefined) return refused("--secrets-file is given twice.");
+			secretsFile = file;
+			continue;
+		}
+		return refused(
+			argument === "--mode" || argument.startsWith("--mode=")
+				? `Unknown argument "${argument}". The CPU check's copy is deployed with \`pnpm exec cf deploy --mode cpu-check\` (README, "Free or Paid").`
+				: `Unknown argument "${argument}".`,
+		);
+	}
+	return secretsFile === undefined ? { dryRun } : { dryRun, secretsFile };
+};
+
+/**
+ * Where the Worker's tokens come from on this deploy: the secrets file, the environment's
+ * `LOOPBACK_TOKENS` over the file's, the Worker's own (kept, as a deploy with no tokens keeps them),
+ * or none, behind a login.
+ */
+export type TokenSource =
+	| { readonly from: "file" | "environment"; readonly file: string }
+	| { readonly from: "worker"; readonly file?: string }
+	| { readonly from: "login" };
+
+/** The plan, as the deploy prints it before it does anything: the bucket, and the tokens. */
+export const planLine = (
+	name: string,
+	account: string,
+	filesBucket: string | undefined,
+	tokens: TokenSource,
+): string => {
+	const bucket =
+		filesBucket === undefined ? "provisioning its bucket" : `keeping the bucket ${filesBucket}`;
+	const from =
+		tokens.from === "file"
+			? `uploading tokens from ${tokens.file}`
+			: tokens.from === "environment"
+				? `uploading tokens from LOOPBACK_TOKENS in the environment, over ${tokens.file}'s`
+				: tokens.from === "login"
+					? "behind the login LOOPBACK_JWKS_URL names, with no tokens"
+					: tokens.file === undefined
+						? "keeping the Worker's tokens"
+						: `keeping the Worker's tokens, as ${tokens.file} holds no LOOPBACK_TOKENS`;
+	return `The plan: deploy ${name} to account ${account}, ${bucket}, ${from}.`;
+};
+
+/** What the deploy will bind, which `changes` compares with the current version. */
+export interface Planned {
+	/** `LOOPBACK_PLAN`, as cloudflare.config.ts binds it. */
+	readonly plan: string;
+	/** The inbox's origin when the Worker serves the API alone; unset, it serves our inbox as assets. */
+	readonly inbox?: string;
+	/** The bucket kept as `FILES`; unset, the deploy provisions one. */
+	readonly filesBucket?: string;
+}
+
+/**
+ * What the deploy changes from the Worker's current version, a line each: `LOOPBACK_PLAN`, the
+ * inbox's assets, and `FILES`. Nothing for a Worker that doesn't exist yet, since there is nothing to
+ * compare. It refuses nothing: it says what will change, so a deploy left without `LOOPBACK_PLAN=paid`
+ * or with a `LOOPBACK_INBOX_URL` it shouldn't have is seen before it runs.
+ *
+ * Whether the current version serves the inbox as assets is read from its `LOOPBACK_INBOX_URL`: the
+ * config binds it exactly when the Worker has no assets, so the version's own assets aren't read.
+ */
+export const changes = (before: Observed, planned: Planned): readonly string[] => {
+	if (!before.exists) return [];
+	const lines: string[] = [];
+	const plan = before.settings["LOOPBACK_PLAN"];
+	if (!("LOOPBACK_PLAN" in before.settings)) {
+		lines.push(`LOOPBACK_PLAN: unset → "${planned.plan}"`);
+	} else if (plan === undefined) {
+		lines.push(`LOOPBACK_PLAN: → "${planned.plan}" (the current version's value wasn't printed)`);
+	} else if (plan !== planned.plan) {
+		lines.push(`LOOPBACK_PLAN: "${plan}" → "${planned.plan}"`);
+	}
+
+	const apiAlone = "LOOPBACK_INBOX_URL" in before.settings;
+	const inbox = before.settings["LOOPBACK_INBOX_URL"];
+	if (!apiAlone && planned.inbox !== undefined) {
+		lines.push(
+			`Assets: our inbox stops being served here; the Worker serves the API alone, linking to ${planned.inbox}`,
+		);
+	} else if (apiAlone && planned.inbox === undefined) {
+		lines.push(
+			`Assets: our inbox is served here again, where the Worker served the API alone, linking to ${inbox ?? "an origin cf didn't print"}`,
+		);
+	} else if (apiAlone && inbox !== planned.inbox) {
+		lines.push(
+			inbox === undefined
+				? `LOOPBACK_INBOX_URL: → "${planned.inbox}" (the current version's value wasn't printed)`
+				: `LOOPBACK_INBOX_URL: "${inbox}" → "${planned.inbox}"`,
+		);
+	}
+
+	if (planned.filesBucket === undefined) {
+		lines.push(`FILES: ${before.filesBucket ?? "none"} → a new bucket, provisioned by the deploy`);
+	} else if (before.filesBucket !== planned.filesBucket) {
+		lines.push(`FILES: ${before.filesBucket ?? "none"} → ${planned.filesBucket}`);
+	}
+	return lines;
 };

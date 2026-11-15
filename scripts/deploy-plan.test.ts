@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
 	allPages,
+	changes,
 	checkDeployed,
 	filesBucketOf,
 	latestVersionId,
 	namespacesPage,
 	type Observed,
 	observedFrom,
+	parseArguments,
 	planDeploy,
+	planLine,
 	secretsOf,
 	spaceHolders,
 	Unreadable,
+	USAGE,
 	versionOf,
 } from "./deploy-plan.ts";
 
@@ -22,7 +26,13 @@ import {
 const TOKENS = JSON.stringify({ owner: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c" });
 
 /** An account holding nothing of this deployment. */
-const nothing: Observed = { exists: false, holdsSpace: false, coreHoldsSpace: false, secrets: [] };
+const nothing: Observed = {
+	exists: false,
+	holdsSpace: false,
+	coreHoldsSpace: false,
+	secrets: [],
+	settings: {},
+};
 
 /** An install of 0.7 or later: the Worker holds the spaces and the bucket, with its tokens. */
 const installed: Observed = {
@@ -31,6 +41,7 @@ const installed: Observed = {
 	coreHoldsSpace: false,
 	filesBucket: "loopback-files",
 	secrets: ["LOOPBACK_TOKENS"],
+	settings: { LOOPBACK_PLAN: "free" },
 };
 
 describe("a deploy's plan", () => {
@@ -71,12 +82,12 @@ describe("a deploy's plan", () => {
 		});
 	});
 
-	it("refuses the unreleased two-Worker shape, naming the move to make", () => {
+	it("refuses the unreleased two-Worker shape, naming the move to make and where to ask", () => {
 		const twoWorker: Observed = { ...nothing, coreHoldsSpace: true, secrets: ["LOOPBACK_TOKENS"] };
 		expect(planDeploy(twoWorker, { tokens: TOKENS })).toEqual({
 			kind: "refuse",
 			reason:
-				"This install runs the unreleased two-Worker shape: move Space from loopback-core into loopback first (see docs).",
+				"This install runs a two-Worker shape that was never released: move Space from loopback-core into loopback first. No doc covers the move, so ask in the repository's issues (https://github.com/LoopBackTools/loopback/issues).",
 		});
 	});
 
@@ -156,7 +167,9 @@ describe("the account, as `cf` prints it", () => {
 	// R2 binding is { name, type: "r2_bucket", bucket_name }. Carried from the old `observe`, never
 	// recorded again: a namespace's `class` and `script`, the deployments list's `deployments` with
 	// each one's `versions[].version_id`, and the secrets list's `name`. Unmeasured: that
-	// `--page`/`--per-page` paging ends with an empty array, and a record's `id`.
+	// `--page`/`--per-page` paging ends with an empty array, and a record's `id`. Unmeasured: that a
+	// plain-text binding carries its value as `text`, as the API's bindings do; one without it is read
+	// as bound, with its value unknown.
 	const version = {
 		id: "9294caec-ef88-404c-a6f0-9853a08094a7",
 		annotations: { "workers/triggered_by": "upload" },
@@ -164,7 +177,8 @@ describe("the account, as `cf` prints it", () => {
 		bindings: [
 			{ name: "CF_VERSION_METADATA", type: "version_metadata" },
 			{ name: "FILES", type: "r2_bucket", bucket_name: "loopback-rehearsal-files" },
-			{ name: "LOOPBACK_PLAN", type: "plain_text" },
+			{ name: "LOOPBACK_PLAN", type: "plain_text", text: "free" },
+			{ name: "LOOPBACK_INBOX_URL", type: "plain_text" },
 			{ name: "LOOPBACK_TOKENS", type: "secret_text" },
 		],
 	};
@@ -206,6 +220,7 @@ describe("the account, as `cf` prints it", () => {
 			coreHoldsSpace: true,
 			filesBucket: "loopback-rehearsal-files",
 			secrets: ["LOOPBACK_TOKENS"],
+			settings: { LOOPBACK_PLAN: "free", LOOPBACK_INBOX_URL: undefined },
 		});
 	});
 
@@ -217,6 +232,7 @@ describe("the account, as `cf` prints it", () => {
 			holdsSpace: false,
 			coreHoldsSpace: false,
 			secrets: [],
+			settings: {},
 		});
 	});
 
@@ -314,26 +330,191 @@ describe("an account read that can't be trusted stops the deploy", () => {
 
 describe("the account after a deploy", () => {
 	it("holds the spaces and binds the bucket the deploy kept", () => {
-		expect(checkDeployed(installed, "loopback-files")).toBeUndefined();
-		expect(checkDeployed(installed, undefined)).toBeUndefined();
+		expect(checkDeployed(installed, "loopback-files", "tokens")).toBeUndefined();
+		expect(checkDeployed(installed, undefined, "tokens")).toBeUndefined();
 	});
 
 	it("is wrong on a fresh install that binds no FILES bucket", () => {
 		const { filesBucket: _, ...none } = installed;
-		expect(checkDeployed(none, undefined)).toMatch(/binds no FILES bucket/);
+		expect(checkDeployed(none, undefined, "tokens")).toMatch(/binds no FILES bucket/);
 	});
 
 	it("is wrong when the Worker holds no Space", () => {
-		expect(checkDeployed({ ...installed, holdsSpace: false }, "loopback-files")).toMatch(
+		expect(checkDeployed({ ...installed, holdsSpace: false }, "loopback-files", "tokens")).toMatch(
 			/doesn't hold the spaces/,
 		);
 	});
 
 	it("is wrong when the version binds another bucket, or none, than the one kept", () => {
-		expect(checkDeployed({ ...installed, filesBucket: "fresh" }, "loopback-files")).toMatch(
-			/binds fresh.*loopback-files/,
-		);
+		expect(
+			checkDeployed({ ...installed, filesBucket: "fresh" }, "loopback-files", "tokens"),
+		).toMatch(/binds fresh.*loopback-files/);
 		const { filesBucket: _, ...none } = installed;
-		expect(checkDeployed(none, "loopback-files")).toMatch(/binds no FILES bucket/);
+		expect(checkDeployed(none, "loopback-files", "tokens")).toMatch(/binds no FILES bucket/);
+	});
+
+	it("is wrong when a Worker behind tokens has lost LOOPBACK_TOKENS, which a deploy with no secrets file keeps", () => {
+		expect(checkDeployed({ ...installed, secrets: [] }, "loopback-files", "tokens")).toMatch(
+			/has no LOOPBACK_TOKENS/,
+		);
+		expect(
+			checkDeployed({ ...installed, secrets: ["LOOPBACK_TOKEN"] }, "loopback-files", "tokens"),
+		).toMatch(/has no LOOPBACK_TOKENS/);
+	});
+
+	it("is wrong when a Worker behind a login doesn't bind the JWT settings, or still has tokens", () => {
+		const behindLogin: Observed = {
+			...installed,
+			secrets: [],
+			settings: {
+				LOOPBACK_PLAN: "free",
+				LOOPBACK_JWKS_URL: "https://login.example.com/.well-known/jwks.json",
+				LOOPBACK_JWT_ISSUER: "https://login.example.com",
+				LOOPBACK_JWT_AUDIENCE: "https://loopback.example.com/mcp",
+				LOOPBACK_SPACE_CLAIM: "org_id",
+			},
+		};
+		expect(checkDeployed(behindLogin, "loopback-files", "jwt")).toBeUndefined();
+		const { LOOPBACK_SPACE_CLAIM: _, ...noClaim } = behindLogin.settings;
+		expect(checkDeployed({ ...behindLogin, settings: noClaim }, "loopback-files", "jwt")).toMatch(
+			/binds no LOOPBACK_SPACE_CLAIM/,
+		);
+		expect(
+			checkDeployed({ ...behindLogin, secrets: ["LOOPBACK_TOKENS"] }, "loopback-files", "jwt"),
+		).toMatch(/still has LOOPBACK_TOKENS/);
+	});
+});
+
+describe("a deploy's arguments", () => {
+	it("takes none, --dry-run, and a secrets file as --secrets-file <file> or --secrets-file=<file>", () => {
+		expect(parseArguments([])).toEqual({ dryRun: false });
+		expect(parseArguments(["--dry-run"])).toEqual({ dryRun: true });
+		expect(parseArguments(["--secrets-file", "~/loopback.secrets"])).toEqual({
+			dryRun: false,
+			secretsFile: "~/loopback.secrets",
+		});
+		expect(parseArguments(["--secrets-file=~/loopback.secrets", "--dry-run"])).toEqual({
+			dryRun: true,
+			secretsFile: "~/loopback.secrets",
+		});
+	});
+
+	const refused = (argv: readonly string[]) => {
+		const parsed = parseArguments(argv);
+		return "refused" in parsed ? parsed.refused : undefined;
+	};
+
+	it("refuses an argument it doesn't know, with the usage, rather than deploy for real", () => {
+		expect(refused(["--dryrun"])).toBe(`Unknown argument "--dryrun".\n${USAGE}`);
+		expect(refused(["--dry-run", "loopback"])).toBe(`Unknown argument "loopback".\n${USAGE}`);
+		expect(refused(["--"])).toBe(`Unknown argument "--".\n${USAGE}`);
+	});
+
+	it("refuses --mode, saying the CPU check is deployed with cf itself", () => {
+		expect(refused(["--mode", "cpu-check"])).toBe(
+			`Unknown argument "--mode". The CPU check's copy is deployed with \`pnpm exec cf deploy --mode cpu-check\` (README, "Free or Paid").\n${USAGE}`,
+		);
+		expect(refused(["--mode=cpu-check"])).toMatch(
+			/^Unknown argument "--mode=cpu-check"\. The CPU check/,
+		);
+	});
+
+	it("refuses a --secrets-file with no file, or given twice", () => {
+		for (const argv of [["--secrets-file"], ["--secrets-file", "--dry-run"], ["--secrets-file="]]) {
+			expect(refused(argv)).toBe(`--secrets-file needs a file.\n${USAGE}`);
+		}
+		expect(refused(["--secrets-file", "a", "--secrets-file=b"])).toBe(
+			`--secrets-file is given twice.\n${USAGE}`,
+		);
+	});
+});
+
+describe("the plan a deploy prints", () => {
+	it("says which bucket it keeps or provisions, and where the tokens come from", () => {
+		expect(
+			planLine("loopback", "abc123", "loopback-files", {
+				from: "file",
+				file: "/home/ada/loopback.secrets",
+			}),
+		).toBe(
+			"The plan: deploy loopback to account abc123, keeping the bucket loopback-files, uploading tokens from /home/ada/loopback.secrets.",
+		);
+		expect(planLine("loopback", "abc123", "loopback-files", { from: "worker" })).toBe(
+			"The plan: deploy loopback to account abc123, keeping the bucket loopback-files, keeping the Worker's tokens.",
+		);
+		expect(
+			planLine("trial", "abc123", undefined, { from: "file", file: "/home/ada/trial.secrets" }),
+		).toBe(
+			"The plan: deploy trial to account abc123, provisioning its bucket, uploading tokens from /home/ada/trial.secrets.",
+		);
+	});
+
+	it("says when the environment's LOOPBACK_TOKENS wins over the file's, and when the file holds none", () => {
+		expect(
+			planLine("loopback", "abc123", "loopback-files", { from: "environment", file: "/s" }),
+		).toMatch(/, uploading tokens from LOOPBACK_TOKENS in the environment, over \/s's\.$/);
+		expect(
+			planLine("loopback", "abc123", "loopback-files", { from: "worker", file: "/s" }),
+		).toMatch(/, keeping the Worker's tokens, as \/s holds no LOOPBACK_TOKENS\.$/);
+	});
+
+	it("says a Worker behind a login has no tokens", () => {
+		expect(planLine("loopback", "abc123", "loopback-files", { from: "login" })).toMatch(
+			/, behind the login LOOPBACK_JWKS_URL names, with no tokens\.$/,
+		);
+	});
+});
+
+describe("what a deploy changes from the current version", () => {
+	const kept = { plan: "free", filesBucket: "loopback-files" } as const;
+
+	it("is nothing when the plan, the inbox and the bucket stay as they are", () => {
+		expect(changes(installed, kept)).toEqual([]);
+	});
+
+	it("names LOOPBACK_PLAN changing, as from paid to free when LOOPBACK_PLAN was left unset", () => {
+		expect(changes({ ...installed, settings: { LOOPBACK_PLAN: "paid" } }, kept)).toEqual([
+			'LOOPBACK_PLAN: "paid" → "free"',
+		]);
+		expect(changes({ ...installed, settings: {} }, { ...kept, plan: "paid" })).toEqual([
+			'LOOPBACK_PLAN: unset → "paid"',
+		]);
+		expect(changes({ ...installed, settings: { LOOPBACK_PLAN: undefined } }, kept)).toEqual([
+			"LOOPBACK_PLAN: → \"free\" (the current version's value wasn't printed)",
+		]);
+	});
+
+	it("names the inbox's assets disappearing, appearing, or moving to another origin", () => {
+		expect(changes(installed, { ...kept, inbox: "https://inbox.example" })).toEqual([
+			"Assets: our inbox stops being served here; the Worker serves the API alone, linking to https://inbox.example",
+		]);
+		const apiAlone: Observed = {
+			...installed,
+			settings: { LOOPBACK_PLAN: "free", LOOPBACK_INBOX_URL: "https://inbox.example" },
+		};
+		expect(changes(apiAlone, kept)).toEqual([
+			"Assets: our inbox is served here again, where the Worker served the API alone, linking to https://inbox.example",
+		]);
+		expect(changes(apiAlone, { ...kept, inbox: "https://other.example" })).toEqual([
+			'LOOPBACK_INBOX_URL: "https://inbox.example" → "https://other.example"',
+		]);
+		expect(changes(apiAlone, { ...kept, inbox: "https://inbox.example" })).toEqual([]);
+	});
+
+	it("names FILES changing", () => {
+		expect(changes(installed, { plan: "free", filesBucket: "other-files" })).toEqual([
+			"FILES: loopback-files → other-files",
+		]);
+		const { filesBucket: _, ...bucketless } = installed;
+		expect(changes(bucketless, { plan: "free" })).toEqual([
+			"FILES: none → a new bucket, provisioned by the deploy",
+		]);
+		expect(changes(installed, { plan: "free" })).toEqual([
+			"FILES: loopback-files → a new bucket, provisioned by the deploy",
+		]);
+	});
+
+	it("is nothing to compare for a Worker that doesn't exist yet", () => {
+		expect(changes(nothing, { plan: "free" })).toEqual([]);
 	});
 });
