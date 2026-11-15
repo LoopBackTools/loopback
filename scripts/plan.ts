@@ -1,16 +1,13 @@
-/**
- * The Workers plan to deploy for, from `LOOPBACK_PLAN` at deploy time: Paid when it says `paid`,
- * written any way; Free otherwise, unset included.
- */
-export const planFrom = (value: string | undefined): "free" | "paid" =>
-	value?.trim().toLowerCase() === "paid" ? "paid" : "free";
+import { planOf } from "@loopbacktools/server/edge";
 
 /**
- * What a deploy that falls back to Free prints. The plan is read at every deploy, so a Paid
- * deployment deployed again without `LOOPBACK_PLAN=paid` would otherwise switch to Free unseen.
+ * What a deploy that falls back to Free prints. The plan is read at every deploy, as the server's
+ * `planOf` reads `LOOPBACK_PLAN` (Paid when it says `paid`, written any way; Free otherwise, unset
+ * included), so a Paid deployment deployed again without `LOOPBACK_PLAN=paid` would otherwise switch
+ * to Free unseen.
  */
 export const planNotice = (value: string | undefined): string | undefined => {
-	if (planFrom(value) === "paid") return undefined;
+	if (planOf(value) === "paid") return undefined;
 	const why =
 		value === undefined || value.trim() === ""
 			? "LOOPBACK_PLAN is not set"

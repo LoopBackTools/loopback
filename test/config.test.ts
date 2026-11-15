@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadAndParseConfig } from "@cloudflare/config";
 import { describe, expect, it } from "vitest";
@@ -139,5 +140,19 @@ describe("cloudflare.config.ts", () => {
 
 	it("is what the Worker's tests run on, in its date and flags", async () => {
 		expect(await load("test/worker/cloudflare.config.ts")).toMatchObject(COMPATIBILITY);
+	});
+});
+
+describe("pnpm-workspace.yaml", () => {
+	// `cf deploy` refuses a workspace root that isn't one of the workspace's projects ("The Cloudflare
+	// application detection logic has been run in the root of a workspace"), before it uploads
+	// anything: the rehearsal's first upgrade stopped there. The root is the Worker, so it is listed.
+	it("lists the root, the Worker, as one of the workspace's projects", () => {
+		const yaml = readFileSync(resolve(root, "pnpm-workspace.yaml"), "utf8");
+		const block = /^packages:\n((?:[ \t]+.*\n|[ \t]*#.*\n)*)/m.exec(yaml)?.[1] ?? "";
+		const packages = [...block.matchAll(/^[ \t]+-[ \t]+["']?([^"'\s#]+)["']?/gm)].map(
+			([, entry]) => entry,
+		);
+		expect(packages).toContain(".");
 	});
 });

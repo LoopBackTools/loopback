@@ -1,26 +1,28 @@
+import { planOf } from "@loopbacktools/server/edge";
 import { bindings, defineConfig, exports } from "cf/config";
 import { inboxOrigin } from "./src/inbox-origin.ts";
-import { planFrom, planNotice } from "./scripts/plan.ts";
+import { planNotice } from "./scripts/plan.ts";
 import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 
 /**
  * `--mode cpu-check` deploys a separate copy, `<name>-cpu-check`, held to Workers Free's 10 ms of
  * CPU per request, to check a change fits the free plan before it ships (scripts/cpu-check.ts drives
- * it). Delete it afterwards with `cf workers delete loopback-cpu-check`.
+ * it). Delete it afterwards, and empty and delete its bucket, `<name>-cpu-check-files` (README, "Free
+ * or Paid").
  */
 const CPU_CHECK = "cpu-check";
 
 /**
- * The Workers plan the deployment runs on, from `LOOPBACK_PLAN` when it is deployed (scripts/plan.ts):
- * `paid` lets a blocking call wait until the reply; anything else fits Workers Free's 10 ms of CPU
- * per request (see "Free or Paid" in the README). The CPU check is always for Free. A deploy that
- * falls back to Free says so.
+ * The Workers plan the deployment runs on, from `LOOPBACK_PLAN` when it is deployed, read as the
+ * Worker reads it (`planOf`): `paid` lets a blocking call wait until the reply; anything else fits
+ * Workers Free's 10 ms of CPU per request (see "Free or Paid" in the README). The CPU check is always
+ * for Free. A deploy that falls back to Free says so (scripts/plan.ts).
  */
 const plan = (mode: string | undefined) => {
 	if (mode === CPU_CHECK) return "free";
 	const notice = mode === "development" ? undefined : planNotice(process.env["LOOPBACK_PLAN"]);
 	if (notice !== undefined) console.warn(notice);
-	return planFrom(process.env["LOOPBACK_PLAN"]);
+	return planOf(process.env["LOOPBACK_PLAN"]);
 };
 
 /** The deployment's name: this Worker's. Deploy it with `pnpm run deploy`. */
