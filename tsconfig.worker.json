@@ -3,6 +3,7 @@
 	"include": [
 		"src/worker.ts",
 		"src/settings.ts",
+		"src/inbox-origin.ts",
 		"cloudflare.config.ts",
 		"vite.config.ts",
 		".cloudflare/types"

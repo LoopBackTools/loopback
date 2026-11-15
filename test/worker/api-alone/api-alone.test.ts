@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { connect, fetchWorker, ORIGIN } from "../helpers.ts";
+import { api, connect, fetchWorker, ORIGIN } from "../helpers.ts";
 
 /** Where the API-alone deployment's inbox is: another origin, which serves the app's paths. */
 const INBOX = "https://inbox.example";
@@ -28,6 +28,40 @@ describe("a Worker serving the API alone", () => {
 			await fetchWorker(`${ORIGIN}/llms.txt`, {}, { LOOPBACK_INBOX_URL: `${INBOX}/` })
 		).text();
 		expect(text).toContain(`their inbox at ${INBOX},`);
+	});
+
+	it("reads the setting as the deploy does: the origin, whatever path it was written with", async () => {
+		const text = await (
+			await fetchWorker(`${ORIGIN}/llms.txt`, {}, { LOOPBACK_INBOX_URL: `${INBOX}/w/` })
+		).text();
+		expect(text).toContain(`their inbox at ${INBOX},`);
+	});
+
+	it("answers a setting that is not an origin as a misconfigured deployment, naming it", async () => {
+		const response = await api("/whoami", { settings: { LOOPBACK_INBOX_URL: "inbox.example" } });
+		expect(response.status).toBe(500);
+		expect(await response.json()).toEqual({
+			code: "server.not_configured",
+			message:
+				'LOOPBACK_INBOX_URL must be the origin the inbox is served from, such as https://inbox.example.com, not "inbox.example".',
+		});
+	});
+
+	it("answers the inbox's preflight, for the headers its client sends, from the inbox's origin", async () => {
+		const response = await fetchWorker(`${ORIGIN}/api/v1/whoami`, {
+			method: "OPTIONS",
+			headers: {
+				Origin: INBOX,
+				"Access-Control-Request-Method": "GET",
+				"Access-Control-Request-Headers": "authorization,content-type,loopback-revision",
+			},
+		});
+		expect(response.status).toBe(204);
+		expect(response.headers.get("Access-Control-Allow-Origin")).toBe(INBOX);
+		const allowed = (response.headers.get("Access-Control-Allow-Headers") ?? "").toLowerCase();
+		for (const header of ["authorization", "content-type", "loopback-revision"]) {
+			expect(allowed).toContain(header);
+		}
 	});
 
 	it("tells agents in its llms.txt that the inbox is there", async () => {

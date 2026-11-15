@@ -7,6 +7,7 @@ import {
 	tokensGate,
 } from "@loopbacktools/server/edge";
 import { Effect } from "effect";
+import { inboxOrigin } from "./inbox-origin.ts";
 
 /**
  * This Worker's settings, which are its composition's choices: who may use it, and where its inbox
@@ -103,11 +104,27 @@ const jwtGateFrom = (settings: Settings): Gate => {
 };
 
 /**
+ * Why `LOOPBACK_INBOX_URL` can't be read, if it can't: the deploy refuses such a value before it
+ * builds anything, and a Worker given one by hand is answered as any misconfigured deployment is.
+ */
+const inboxProblem = (settings: Settings): string | undefined => {
+	try {
+		inboxOrigin(settings.LOOPBACK_INBOX_URL);
+		return undefined;
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
+};
+
+/**
  * The gate a deployment's settings choose: the token gate unless `LOOPBACK_JWKS_URL` is set, and the
  * JWT gate when it is. Both, or neither, is a deployment that can't say who anyone is, answered as a
- * 500 that says so.
+ * 500 that says so; so is an inbox URL that isn't an origin, which the deployment would link every
+ * person to.
  */
 export const gateFrom = (settings: Settings): Gate => {
+	const badInbox = inboxProblem(settings);
+	if (badInbox !== undefined) return noGate(badInbox);
 	const tokens = settings.LOOPBACK_TOKENS;
 	const jwks = valueOf(settings.LOOPBACK_JWKS_URL);
 	if (valueOf(tokens) !== undefined && jwks !== undefined) return noGate(BOTH_GATES);
@@ -122,7 +139,9 @@ export const gateFrom = (settings: Settings): Gate => {
  * unless `LOOPBACK_INBOX_URL` names another, which serves the app's paths.
  */
 export const inboxFrom = (settings: Settings): Inbox => {
-	const elsewhere = valueOf(settings.LOOPBACK_INBOX_URL)?.replace(/\/+$/, "");
+	// A value that can't be read is already every call's 500 (gateFrom); here it links nowhere new.
+	const elsewhere =
+		inboxProblem(settings) === undefined ? inboxOrigin(settings.LOOPBACK_INBOX_URL) : undefined;
 	if (elsewhere === undefined) return APP_INBOX;
 	return {
 		home: () => elsewhere,
