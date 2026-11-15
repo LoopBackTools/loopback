@@ -1,5 +1,7 @@
 import {
 	APP_INBOX,
+	inboxAt,
+	inboxOrigin,
 	type Gate,
 	type Inbox,
 	jwtGate,
@@ -7,7 +9,6 @@ import {
 	tokensGate,
 } from "@loopbacktools/server/edge";
 import { Effect } from "effect";
-import { inboxOrigin } from "./inbox-origin.ts";
 
 /**
  * This Worker's settings, which are its composition's choices: who may use it, and where its inbox
@@ -112,10 +113,12 @@ const inboxSetting = (
 	settings: Settings,
 ): { readonly origin?: string; readonly problem?: string } => {
 	try {
-		const origin = inboxOrigin(settings.LOOPBACK_INBOX_URL);
-		return origin === undefined ? {} : { origin };
+		const given = settings.LOOPBACK_INBOX_URL?.trim() ?? "";
+		return given === "" ? {} : { origin: inboxOrigin(given) };
 	} catch (error) {
-		return { problem: error instanceof Error ? error.message : String(error) };
+		return {
+			problem: `LOOPBACK_INBOX_URL: ${error instanceof Error ? error.message : String(error)}`,
+		};
 	}
 };
 
@@ -145,8 +148,5 @@ export const inboxFrom = (settings: Settings): Inbox => {
 	// A value that can't be read is already every call's 500 (gateFrom): it has no origin here.
 	const elsewhere = inboxSetting(settings).origin;
 	if (elsewhere === undefined) return APP_INBOX;
-	return {
-		home: () => elsewhere,
-		url: (link) => APP_INBOX.url({ ...link, origin: elsewhere }),
-	};
+	return inboxAt(elsewhere);
 };

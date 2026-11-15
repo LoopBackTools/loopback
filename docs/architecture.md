@@ -38,7 +38,7 @@ This repository's own code has two parts, each built on our packages and on noth
 and the root architecture test (`scripts/architecture.test.ts`) holds each rule:
 
 ```
-src/worker.ts, settings.ts, inbox-origin.ts  →  @loopbacktools/server/edge, /core
+src/worker.ts, settings.ts  →  @loopbacktools/server/edge, /core
 src/web                                      →  @loopbacktools/app, inbox, client, contract
 ```
 

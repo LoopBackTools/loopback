@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * This repository is one Worker, made of two parts, each built on our packages and on nothing of the
  * other's:
  *
- *     src/worker.ts, settings.ts, inbox-origin.ts  →  @loopbacktools/server/edge, /core
+ *     src/worker.ts, settings.ts  →  @loopbacktools/server/edge, /core
  *     src/web                         →  @loopbacktools/app, inbox, client, contract
  *
  * The composition is the Worker's own settings in front of the server's edge and core; the web inbox
@@ -40,10 +40,10 @@ interface Part {
 	readonly allowed: readonly string[];
 }
 
-const COMPOSITION = ["src/worker.ts", "src/settings.ts", "src/inbox-origin.ts"] as const;
+const COMPOSITION = ["src/worker.ts", "src/settings.ts"] as const;
 
 const PARTS: Readonly<Record<string, Part>> = {
-	"the composition (src/worker.ts, src/settings.ts, src/inbox-origin.ts)": {
+	"the composition (src/worker.ts, src/settings.ts)": {
 		files: async () => COMPOSITION,
 		holds: (path) => (COMPOSITION as readonly string[]).includes(path),
 		allowed: ["@loopbacktools/server/edge", "@loopbacktools/server/core"],

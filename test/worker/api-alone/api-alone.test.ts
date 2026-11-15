@@ -43,7 +43,7 @@ describe("a Worker serving the API alone", () => {
 		expect(await response.json()).toEqual({
 			code: "server.not_configured",
 			message:
-				'LOOPBACK_INBOX_URL must be the origin the inbox is served from, such as https://inbox.example.com, not "inbox.example".',
+				'LOOPBACK_INBOX_URL: An inbox\'s address must be an http(s) URL with its scheme, such as https://inbox.example, not "inbox.example".',
 		});
 	});
 

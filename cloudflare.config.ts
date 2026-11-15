@@ -1,6 +1,5 @@
-import { planOf } from "@loopbacktools/server/edge";
+import { inboxOrigin, planOf } from "@loopbacktools/server/edge";
 import { bindings, defineConfig, exports } from "cf/config";
-import { inboxOrigin } from "./src/inbox-origin.ts";
 import { planNotice } from "./scripts/plan.ts";
 import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 
@@ -37,11 +36,22 @@ const bucket = process.env["LOOPBACK_FILES_BUCKET"];
 
 /**
  * Where the inbox is, when it isn't this Worker: the origin `LOOPBACK_INBOX_URL` names, which serves
- * the app's `/w/<space>` paths (src/inbox-origin.ts). Set, the Worker serves the API alone, with no
+ * the app's `/w/<space>` paths (read by the package's `inboxOrigin`). Set, the Worker serves the API alone, with no
  * assets; unset, it serves our inbox (`@loopbacktools/app`) as its assets, and links to it on its own
  * origin.
  */
-const inbox = inboxOrigin(process.env["LOOPBACK_INBOX_URL"]);
+const inbox = ((value: string | undefined): string | undefined => {
+	const given = value?.trim() ?? "";
+	if (given === "") return undefined;
+	try {
+		return inboxOrigin(given);
+	} catch (error) {
+		throw new Error(
+			`LOOPBACK_INBOX_URL: ${error instanceof Error ? error.message : String(error)}`,
+			{ cause: error },
+		);
+	}
+})(process.env["LOOPBACK_INBOX_URL"]);
 
 /**
  * Who may use this Loopback. Tokens, `LOOPBACK_TOKENS`, unless the deploy's environment sets

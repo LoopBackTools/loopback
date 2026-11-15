@@ -8,8 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  * the Workers runtime and loads cloudflare.config.ts. The Worker's tests (test/worker) and the config
  * test never go through Vite's module serving, and `vite build` bundles; only the dev server can
  * refuse a file the Worker imports. The Cloudflare plugin adds every file the config imports to
- * `server.fs.deny`, so a file shared by the config and the Worker (src/inbox-origin.ts) stops the
- * Worker loading unless vite.config.ts serves it. Starting the server fails then, or `/llms.txt`
+ * `server.fs.deny`, so a file of ours shared by the config and the Worker stops the Worker loading. What they
+ * share comes from the package instead (node_modules is not a config dependency). Starting the server fails then, or `/llms.txt`
  * answers 500.
  */
 

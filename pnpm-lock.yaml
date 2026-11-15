@@ -801,7 +801,7 @@ packages:
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
   '@loopbacktools/app@file:vendor/loopbacktools-app-0.8.0-dev.0.tgz':
-    resolution: {integrity: sha512-YxuPTYBgT23ZNNzI8l6w41RS9NA1KmerSK3vSNt7pz9ebQoYt8P6N+lY/QXI236Ctz4mKLsHdBoi24OnjVaqPg==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.tgz}
+    resolution: {integrity: sha512-t0cgcbNmAo5ZafZSyiZWXvzJ4Jnqs9PuMXS55/aW328GGCZLL8EneuEGYzszQ4Ziuwb35inHXheG+gmTYnRKQQ==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.tgz}
     version: 0.8.0-dev.0
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
@@ -850,7 +850,7 @@ packages:
       react-dom: ^19.2.0
 
   '@loopbacktools/server@file:vendor/loopbacktools-server-0.8.0-dev.0.tgz':
-    resolution: {integrity: sha512-DslW5AT9UWq/IikZR/2enT//yGlnW7mwy4YkdJruHVKohazCBsyhtbCP0Zb0Y8YXZsSEESOqlFOW5DirRBdOVg==, tarball: file:vendor/loopbacktools-server-0.8.0-dev.0.tgz}
+    resolution: {integrity: sha512-U6XoPN2+9Nc7igy2L9GYKJUdASHonZDKhLFHXv+hSeKOCND4JwW9s+mjGBVJVGC+GvfRs8LVWuXQL+hyJ5G7eQ==, tarball: file:vendor/loopbacktools-server-0.8.0-dev.0.tgz}
     version: 0.8.0-dev.0
     peerDependencies:
       effect: ^4.1.4

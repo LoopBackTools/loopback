@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { planOf } from "@loopbacktools/server/edge";
-import { inboxOrigin } from "../src/inbox-origin.ts";
+import { inboxOrigin } from "@loopbacktools/server/edge";
 import {
 	allPages,
 	changes,
@@ -185,9 +185,12 @@ export const deploy = (
 	const tokens = given?.tokens;
 	let inbox: string | undefined;
 	try {
-		inbox = inboxOrigin(environment["LOOPBACK_INBOX_URL"]);
+		const named = environment["LOOPBACK_INBOX_URL"]?.trim() ?? "";
+		inbox = named === "" ? undefined : inboxOrigin(named);
 	} catch (error) {
-		throw new Failed(error instanceof Error ? error.message : String(error));
+		throw new Failed(
+			`LOOPBACK_INBOX_URL: ${error instanceof Error ? error.message : String(error)}`,
+		);
 	}
 
 	const release = run(VITEST, RELEASE_CHECK, { env: environment });
