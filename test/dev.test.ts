@@ -1,0 +1,59 @@
+import type { AddressInfo } from "node:net";
+import { resolve } from "node:path";
+import { createServer } from "vite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * `pnpm dev`, started as it starts: Vite with the repo's vite.config.ts, which runs the Worker in
+ * the Workers runtime and loads cloudflare.config.ts. The Worker's tests (test/worker) and the config
+ * test never go through Vite's module serving, and `vite build` bundles; only the dev server can
+ * refuse a file the Worker imports. The Cloudflare plugin adds every file the config imports to
+ * `server.fs.deny`, so a file shared by the config and the Worker (src/inbox-origin.ts) stops the
+ * Worker loading unless vite.config.ts serves it. Starting the server fails then, or `/llms.txt`
+ * answers 500.
+ */
+
+const root = resolve(import.meta.dirname, "..");
+
+type Server = Awaited<ReturnType<typeof createServer>>;
+
+let server: Server | undefined;
+let origin = "";
+const saved = { ...process.env };
+
+beforeAll(async () => {
+	for (const name of Object.keys(process.env)) {
+		if (name.startsWith("LOOPBACK_")) delete process.env[name];
+	}
+	Object.assign(process.env, {
+		LOOPBACK_PLAN: "free",
+		LOOPBACK_TOKENS: JSON.stringify({ owner: "0123456789abcdef0123456789abcdef-dev" }),
+	});
+	server = await createServer({ root, logLevel: "silent", server: { port: 0, host: "127.0.0.1" } });
+	await server.listen();
+	const address = server.httpServer?.address() as AddressInfo | null;
+	if (address === null || address === undefined) throw new Error("the dev server isn't listening");
+	origin = `http://127.0.0.1:${address.port}`;
+}, 60_000);
+
+afterAll(async () => {
+	await server?.close();
+	for (const name of Object.keys(process.env)) {
+		if (!(name in saved)) delete process.env[name];
+	}
+	Object.assign(process.env, saved);
+});
+
+describe("pnpm dev", () => {
+	it("serves the Worker: /llms.txt answers, which loads every module the Worker imports", async () => {
+		const response = await fetch(`${origin}/llms.txt`);
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain("Loopback");
+	});
+
+	it("serves the inbox's page", async () => {
+		const response = await fetch(`${origin}/`, { headers: { accept: "text/html" } });
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain('<div id="root">');
+	});
+});

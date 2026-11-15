@@ -39,7 +39,10 @@ pnpm build
 
 The Worker's tests run inside the Workers runtime through `@cloudflare/vitest-plugin`, against a
 local Durable Object and R2 bucket, with the core reached in-process as it is deployed. The inbox's
-run in jsdom, and the deploy's, the architecture's and the release check's run in Node.
+run in jsdom, and the deploy's, the architecture's and the release check's run in Node. So does
+`test/dev.test.ts`, which starts `pnpm dev`'s server and fetches `/llms.txt` through it: the Cloudflare
+plugin refuses to serve to the Worker any file `cloudflare.config.ts` imports, which the Worker's tests
+and the build never see (see `vite.config.ts`).
 
 ## Changing what Loopback does
 
