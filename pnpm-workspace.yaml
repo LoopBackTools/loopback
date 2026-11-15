@@ -1,4 +1,7 @@
+# The root is the Worker, and a project of its own: `cf deploy` refuses a workspace root that isn't
+# one of the workspace's projects.
 packages:
+  - "."
   - integrations/*
 
 # Our packages, as their repos packed them for release, vendored until they are on npm (see
