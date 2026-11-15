@@ -801,7 +801,7 @@ packages:
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
   '@loopbacktools/app@file:vendor/loopbacktools-app-0.8.0-dev.0.tgz':
-    resolution: {integrity: sha512-U50bfOOXSTrDVvGkG/e+DMygZE+zFy8IgjsSctrst92WoRFBQwqSIRddXq2Fypj3Gsy4e9myW1gm3+/mVbixXQ==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.tgz}
+    resolution: {integrity: sha512-YxuPTYBgT23ZNNzI8l6w41RS9NA1KmerSK3vSNt7pz9ebQoYt8P6N+lY/QXI236Ctz4mKLsHdBoi24OnjVaqPg==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.tgz}
     version: 0.8.0-dev.0
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
@@ -839,7 +839,7 @@ packages:
         optional: true
 
   '@loopbacktools/inbox@file:vendor/loopbacktools-inbox-0.8.0-dev.0.tgz':
-    resolution: {integrity: sha512-G59dQGoPU2RH1pDBzb2lGO91baMZgG3FnIc4BnC1iwRdq/HYQT4hifhcBQ0emR6fS0A5mRxmq7zuiCzmqHpOqg==, tarball: file:vendor/loopbacktools-inbox-0.8.0-dev.0.tgz}
+    resolution: {integrity: sha512-CjK5Kuhz/XdqL7e0Ld1o8DaVKpdbCM9/elpdLlzigKWhAoLreOvamacGXkMrvviRstUK6nXsM2nMev+jpZv8rg==, tarball: file:vendor/loopbacktools-inbox-0.8.0-dev.0.tgz}
     version: 0.8.0-dev.0
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
