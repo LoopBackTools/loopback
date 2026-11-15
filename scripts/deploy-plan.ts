@@ -10,30 +10,80 @@ import {
 /**
  * What a deploy does, from what the account holds. Pure: `scripts/deploy.ts` observes, this decides.
  *
- * A deployment is two Workers, the core (`<name>-core`), which holds every space in its `Space`
- * Durable Object namespace and the images in its bucket, and the edge (`<name>`) in front of it.
- * A 0.7 install is one Worker, the edge, holding both. Upgrading one moves the namespace to the core
- * without copying it, in Cloudflare's two-phase transfer: the core declares it expects the edge's
- * `Space`, then the edge declares it transferred, which commits it, ids and data intact. The core
- * binds the edge's bucket by name; dropping it from the edge keeps the bucket.
+ * A deployment is one Worker, `<name>`, holding every space in its `Space` Durable Object namespace
+ * and the images in the bucket it binds as `FILES`. Deploying is one `cf deploy`, which keeps that
+ * bucket by naming it. An unreleased build ran two Workers, `<name>` in front of `<name>-core`; no
+ * deploy moves the spaces back out of a core, so that shape is refused.
  */
 
 /** What the account holds of a deployment, as `scripts/deploy.ts` reads it. */
 export interface Observed {
-	/** A `Space` namespace belongs to the edge Worker: a 0.7 install, or one stopped before its move. */
-	readonly edgeHoldsSpace: boolean;
-	readonly coreExists: boolean;
-	/** A `Space` namespace belongs to the core Worker. */
+	/** A `Space` namespace belongs to `<name>`: it exists and holds the spaces. */
+	readonly holdsSpace: boolean;
+	/** A `Space` namespace belongs to `<name>-core`: the unreleased two-Worker shape. */
 	readonly coreHoldsSpace: boolean;
-	/** The core's current version is one this deploy uploaded expecting the edge's `Space`. */
-	readonly transferPending: boolean;
-	/** The bucket the edge's current version binds as `FILES`, if any: a 0.7 install's images. */
-	readonly edgeFilesBucket?: string;
-	/** The bucket the core's current version binds as `FILES`, if it exists. */
-	readonly coreFilesBucket?: string;
-	/** The names of the secrets the edge Worker has. */
-	readonly edgeSecrets: readonly string[];
+	/** The bucket `<name>`'s current version binds as `FILES`, if any. */
+	readonly filesBucket?: string;
+	/** The names of the secrets `<name>` has. */
+	readonly secrets: readonly string[];
 }
+
+/** What the person deploying gave. */
+export interface Given {
+	/** The deployment's name: its Worker. `loopback` unless said otherwise. */
+	readonly name?: string;
+	/** `LOOPBACK_TOKENS` from the secrets file, when it carries it. */
+	readonly tokens?: string;
+	/** The JWT gate's settings, from the environment the deploy runs in, for a Worker behind a login. */
+	readonly jwt?: Readonly<Record<string, string | undefined>>;
+}
+
+/** The deploy to run, with the bucket to keep, or why it must not run, in the words its person is told. */
+export type Plan =
+	| { readonly kind: "deploy"; readonly filesBucket?: string }
+	| { readonly kind: "refuse"; readonly reason: string };
+
+const refuse = (reason: string): Plan => ({ kind: "refuse", reason });
+
+/**
+ * Whether to deploy, from what the account holds. Refuses before anything is deployed when the Worker
+ * would come up with no tokens the gate accepts, or with both gates' settings, or when the account
+ * holds what a deploy can't carry on from.
+ */
+export const planDeploy = (observed: Observed, given: Given): Plan => {
+	const name = given.name ?? "loopback";
+	const jwt = given.jwt ?? {};
+	const set = (setting: string) => (jwt[setting] ?? "") !== "";
+	if (set("LOOPBACK_JWKS_URL")) {
+		if (given.tokens !== undefined) return refuse(BOTH_GATES);
+		if (observed.secrets.includes("LOOPBACK_TOKENS")) {
+			return refuse(
+				`${BOTH_GATES} ${name} still has LOOPBACK_TOKENS: delete it with \`cf workers secrets delete LOOPBACK_TOKENS --worker ${name}\` to move it behind your login.`,
+			);
+		}
+		const missing = JWT_REQUIRED.find((setting) => !set(setting));
+		if (missing !== undefined) return refuse(missingJwtSetting(missing));
+	} else if (given.tokens !== undefined) {
+		const tokens = readTokens(given.tokens);
+		if ("problem" in tokens) return refuse(tokens.problem);
+	} else if (!observed.secrets.includes("LOOPBACK_TOKENS")) {
+		return refuse(observed.secrets.includes("LOOPBACK_TOKEN") ? OLD_TOKEN : NO_TOKENS);
+	}
+
+	if (observed.coreHoldsSpace) {
+		return refuse(
+			`This install runs the unreleased two-Worker shape: move Space from ${name}-core into ${name} first (see docs).`,
+		);
+	}
+	if (observed.holdsSpace && observed.filesBucket === undefined) {
+		return refuse(
+			`${name} holds the spaces but binds no FILES bucket, so a deploy would leave their images behind. Stop, and report it.`,
+		);
+	}
+	return observed.filesBucket === undefined
+		? { kind: "deploy" }
+		: { kind: "deploy", filesBucket: observed.filesBucket };
+};
 
 /**
  * The bucket a version binds as `FILES`, if it binds one, from the version as
@@ -49,110 +99,48 @@ export const filesBucketOf = (version: Record<string, unknown> | undefined): str
 	return typeof files?.["bucket_name"] === "string" ? files["bucket_name"] : undefined;
 };
 
-/** The tag this script gave a version, if it gave it one. */
-export const tagOfVersion = (version: Record<string, unknown> | undefined): string | undefined => {
-	const annotations = version?.["annotations"] as Record<string, unknown> | undefined;
-	const tag = annotations?.["workers/tag"];
-	return typeof tag === "string" ? tag : undefined;
-};
+/** The Workers that hold a `Space` namespace, from the account's Durable Object namespaces. */
+export const spaceHolders = (namespaces: readonly Record<string, unknown>[]): ReadonlySet<string> =>
+	new Set(
+		namespaces.flatMap((namespace) =>
+			namespace["class"] === "Space" && typeof namespace["script"] === "string"
+				? [namespace["script"]]
+				: [],
+		),
+	);
 
-/** What the person deploying gave. */
-export interface Given {
-	/** The deployment's name: the edge's Worker, and `<name>-core`. `loopback` unless said otherwise. */
-	readonly name?: string;
-	/** `LOOPBACK_TOKENS` from the secrets file, when it carries it. */
-	readonly tokens?: string;
-	/**
-	 * The JWT gate's settings, from the environment the deploy runs in, for an edge behind a login
-	 * instead of tokens: `LOOPBACK_JWKS_URL` and the others, as `apps/loopback`'s config reads them.
-	 */
-	readonly jwt?: Readonly<Record<string, string | undefined>>;
+/** What `cf` printed, which `observedFrom` reads. */
+export interface Read {
+	/** Every Durable Object namespace in the account. */
+	readonly namespaces: readonly Record<string, unknown>[];
+	/** `<name>`'s current version, or `undefined` when the Worker doesn't exist. */
+	readonly version: Record<string, unknown> | undefined;
+	/** `<name>`'s secrets, as `cf workers secrets list` prints them. */
+	readonly secrets: readonly Record<string, unknown>[];
 }
 
-/** One deploy of one Worker, with the state its `Space` export is declared in. */
-export type Step =
-	| {
-			readonly deploy: "core";
-			readonly space: "created" | "expecting-transfer";
-			/** The bucket to bind as `FILES` by name; without one, the first deploy provisions its own. */
-			readonly filesBucket?: string;
-	  }
-	| { readonly deploy: "edge"; readonly space: "none" | "transferred" };
-
-/** A deploy that must not start, and why, in the words its person is told. */
-export class Refused extends Error {
-	override readonly name = "Refused";
-}
-
-/**
- * The steps that bring the account to a 0.8 deployment from whatever it holds, each safe to run
- * again: a run stopped at any step is finished by running the deploy again. Refuses before any step
- * when the edge would come up with no tokens the gate accepts, or when the account holds what no
- * deploy leaves behind.
- */
-export const planDeploy = (observed: Observed, given: Given): readonly Step[] => {
-	const name = given.name ?? "loopback";
-	const jwt = given.jwt ?? {};
-	const set = (setting: string) => (jwt[setting] ?? "") !== "";
-	if (set("LOOPBACK_JWKS_URL")) {
-		if (given.tokens !== undefined) throw new Refused(BOTH_GATES);
-		if (observed.edgeSecrets.includes("LOOPBACK_TOKENS")) {
-			throw new Refused(
-				`${BOTH_GATES} ${name} still has LOOPBACK_TOKENS: delete it with \`cf workers secrets delete LOOPBACK_TOKENS --worker ${name}\` to move it behind your login.`,
-			);
-		}
-		const missing = JWT_REQUIRED.find((setting) => !set(setting));
-		if (missing !== undefined) throw new Refused(missingJwtSetting(missing));
-	} else if (given.tokens !== undefined) {
-		const tokens = readTokens(given.tokens);
-		if ("problem" in tokens) throw new Refused(tokens.problem);
-	} else if (!observed.edgeSecrets.includes("LOOPBACK_TOKENS")) {
-		throw new Refused(observed.edgeSecrets.includes("LOOPBACK_TOKEN") ? OLD_TOKEN : NO_TOKENS);
-	}
-
-	// Mid-transfer, the core may list the namespace it expects beside the edge that still holds it.
-	if (observed.edgeHoldsSpace && observed.coreHoldsSpace && !observed.transferPending) {
-		throw new Refused(
-			`Both ${name} and ${name}-core hold a Space namespace, which no deploy leaves behind. Stop, and report it with the output of \`cf durable-objects namespaces list\`.`,
-		);
-	}
-
-	const filesBucket = observed.coreFilesBucket ?? observed.edgeFilesBucket;
-	const core = (space: "created" | "expecting-transfer"): Step =>
-		filesBucket === undefined ? { deploy: "core", space } : { deploy: "core", space, filesBucket };
-	const finish: readonly Step[] = [core("created"), { deploy: "edge", space: "none" }];
-
-	if (!observed.edgeHoldsSpace) return finish;
-	if (observed.edgeFilesBucket === undefined && observed.coreFilesBucket === undefined) {
-		throw new Refused(
-			`${name} holds the spaces but binds no FILES bucket, so their images can't be found to move. Stop, and report it.`,
-		);
-	}
-	const handOver: Step = { deploy: "edge", space: "transferred" };
-	return observed.transferPending
-		? [handOver, ...finish]
-		: [core("expecting-transfer"), handOver, ...finish];
+/** What the account holds of the deployment named `name`, from what `cf` printed. */
+export const observedFrom = (name: string, read: Read): Observed => {
+	const holders = spaceHolders(read.namespaces);
+	const filesBucket = filesBucketOf(read.version);
+	return {
+		holdsSpace: holders.has(name),
+		coreHoldsSpace: holders.has(`${name}-core`),
+		...(filesBucket === undefined ? {} : { filesBucket }),
+		secrets: read.secrets.flatMap((secret) =>
+			typeof secret["name"] === "string" ? [secret["name"]] : [],
+		),
+	};
 };
 
-/**
- * Why a step must not run, read from the account just before it does, or nothing when it may: each
- * step's precondition, so a deploy that observed wrongly, or that something changed under, stops
- * rather than drops the spaces.
- */
-export const refusalBefore = (step: Step, observed: Observed, name: string): string | undefined => {
-	const stillHeld = `${name} still holds the spaces, so this step would leave them behind. Stop, and report it with the output of \`cf durable-objects namespaces list\`.`;
-	if (step.deploy === "edge" && step.space === "none") {
-		return observed.edgeHoldsSpace ? stillHeld : undefined;
+/** Every record of a paged list, read page by page from 1 until a page is empty. */
+export const allPages = (
+	read: (page: number) => readonly Record<string, unknown>[],
+): readonly Record<string, unknown>[] => {
+	const all: Record<string, unknown>[] = [];
+	for (let page = 1; ; page++) {
+		const records = read(page);
+		if (records.length === 0) return all;
+		all.push(...records);
 	}
-	if (step.deploy === "core" && step.space === "created") {
-		return observed.edgeHoldsSpace ? stillHeld : undefined;
-	}
-	if (step.deploy === "edge") {
-		return observed.edgeHoldsSpace && observed.transferPending
-			? undefined
-			: `${name}-core isn't expecting ${name}'s spaces, so handing them over would fail. Stop, and report it.`;
-	}
-	return observed.edgeHoldsSpace
-		? undefined
-		: `${name} holds no spaces for ${name}-core to expect. Stop, and report it.`;
 };
