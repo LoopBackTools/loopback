@@ -179,6 +179,11 @@ export const latestVersionId = (value: unknown): string => {
 	const what = "`cf workers deployments list`";
 	if (!isRecord(value)) throw new Unreadable(`${what} was not an object with deployments`);
 	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
+	if (deployments.some((each) => typeof each["created_on"] !== "string")) {
+		throw new Unreadable(
+			`${what} gave a deployment with no created_on, so the latest can't be told`,
+		);
+	}
 	const latest = deployments.toSorted((a, b) =>
 		String(b["created_on"]).localeCompare(String(a["created_on"])),
 	)[0];
@@ -236,10 +241,13 @@ export const allPages = (
 /** What is wrong with the account after the deploy, if anything: the Worker holds the spaces, and binds the bucket kept. */
 export const checkDeployed = (after: Observed, kept: string | undefined): string | undefined => {
 	if (!after.holdsSpace) return "the Worker doesn't hold the spaces";
+	if (after.filesBucket === undefined) {
+		return kept === undefined
+			? "it binds no FILES bucket"
+			: `it binds no FILES bucket, not ${kept}`;
+	}
 	if (kept !== undefined && after.filesBucket !== kept) {
-		return after.filesBucket === undefined
-			? `it binds no FILES bucket, not ${kept}`
-			: `it binds ${after.filesBucket} as FILES, not ${kept}`;
+		return `it binds ${after.filesBucket} as FILES, not ${kept}`;
 	}
 	return undefined;
 };

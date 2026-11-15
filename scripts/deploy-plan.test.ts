@@ -273,6 +273,23 @@ describe("an account read that can't be trusted stops the deploy", () => {
 		expect(() => latestVersionId(deployment([]))).toThrow(Unreadable);
 	});
 
+	it("refuses a deployment without a string created_on, rather than let a tie pick one", () => {
+		const { created_on: _, ...undated } = {
+			id: "x",
+			created_on: "",
+			versions: [{ version_id: "v1", percentage: 100 }],
+		};
+		expect(() => latestVersionId({ deployments: [undated] })).toThrow(Unreadable);
+		expect(() =>
+			latestVersionId({
+				deployments: [
+					{ created_on: "2026-11-01T00:00:00Z", versions: [{ version_id: "v0" }] },
+					{ created_on: 5, versions: [{ version_id: "v1" }] },
+				],
+			}),
+		).toThrow(/created_on/);
+	});
+
 	it("refuses a split deployment: more than one version, or one below 100%", () => {
 		expect(() =>
 			latestVersionId(
@@ -299,6 +316,11 @@ describe("the account after a deploy", () => {
 	it("holds the spaces and binds the bucket the deploy kept", () => {
 		expect(checkDeployed(installed, "loopback-files")).toBeUndefined();
 		expect(checkDeployed(installed, undefined)).toBeUndefined();
+	});
+
+	it("is wrong on a fresh install that binds no FILES bucket", () => {
+		const { filesBucket: _, ...none } = installed;
+		expect(checkDeployed(none, undefined)).toMatch(/binds no FILES bucket/);
 	});
 
 	it("is wrong when the Worker holds no Space", () => {
