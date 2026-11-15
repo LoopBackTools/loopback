@@ -2,13 +2,5 @@
 	"useTabs": true,
 	"tabWidth": 2,
 	"printWidth": 100,
-	"ignorePatterns": [
-		".wrangler",
-		"pnpm-lock.yaml",
-		".cloudflare",
-		"packages/*/dist",
-		"**/*.gen.ts",
-		"**/openapi/openapi.*.json",
-		"packages/protocol/revisions"
-	]
+	"ignorePatterns": [".wrangler", "pnpm-lock.yaml", ".cloudflare"]
 }

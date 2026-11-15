@@ -5,56 +5,68 @@ import { init, parse } from "es-module-lexer";
 import { describe, expect, it } from "vitest";
 
 /**
- * Every dependency in the workspace points inward, towards the contract:
+ * This repository is one Worker, made of two parts, each built on our packages and on nothing of the
+ * other's:
  *
- *     protocol  ←  core  ←  apps/loopback-core
- *        ↑   ↖______________  apps/loopback's edge (the core's RPC module only)
- *       sdk  ←  inbox  ←  app  ←  apps/loopback's web inbox
+ *     src/worker.ts, src/settings.ts  →  @loopbacktools/server/edge, /core
+ *     src/web                         →  @loopbacktools/app, inbox, client, contract
  *
- * The core is shared verbatim by every deployment and each repo owns its edge, so an edge reaches the
- * core only through `@loopbacktools/core/rpc`, and nothing shared reaches an edge. These rules read
- * each package's source; tests may import what they test. The core's own rules, inside it, are in
- * packages/core/test/arch.
+ * The composition is the Worker's own settings in front of the server's edge and core; the web inbox
+ * is our app, signed in with this deployment's token. The release check is for tests only. These
+ * rules read the source; tests may import what they test.
  */
 
 const root = resolve(import.meta.dirname, "..");
 
-/** Each part of the workspace, by the folder its source is in, and the workspace modules it may import. */
-const ALLOWED: Readonly<Record<string, readonly string[]>> = {
-	"packages/protocol/src": [],
-	"packages/core/src": ["@loopbacktools/protocol"],
-	"packages/sdk/src": ["@loopbacktools/protocol"],
-	"packages/inbox/src": ["@loopbacktools/sdk", "@loopbacktools/protocol"],
-	"packages/app/src": ["@loopbacktools/inbox", "@loopbacktools/sdk", "@loopbacktools/protocol"],
-	"apps/loopback/src/edge": ["@loopbacktools/core/rpc", "@loopbacktools/protocol"],
-	"apps/loopback/src/web": [
-		"@loopbacktools/app",
-		"@loopbacktools/inbox",
-		"@loopbacktools/sdk",
-		"@loopbacktools/protocol",
-	],
-	"apps/loopback/src/generated": ["@loopbacktools/protocol"],
-	"apps/loopback-core/src": ["@loopbacktools/core"],
-};
+const SOURCE = /\.(ts|tsx)$/;
 
-/** Where each part's relative imports may lead: inside its own package. */
-const packageOf = (folder: string) => folder.split("/").slice(0, 2).join("/");
+/** Every source file under a folder, relative to the repo, leaving out installed packages. */
+const filesIn = async (folder: string): Promise<string[]> =>
+	(await readdir(join(root, folder), { recursive: true }))
+		.filter(
+			(name) =>
+				SOURCE.test(name) && !name.endsWith(".d.ts") && !name.split("/").includes("node_modules"),
+		)
+		.map((name) => join(folder, name));
+
+/**
+ * A part of the Worker: its files, whether a path is inside it, which is where its relative imports
+ * may lead, and the modules of ours it may import.
+ */
+interface Part {
+	readonly files: () => Promise<readonly string[]>;
+	readonly holds: (path: string) => boolean;
+	readonly allowed: readonly string[];
+}
+
+const COMPOSITION = ["src/worker.ts", "src/settings.ts"] as const;
+
+const PARTS: Readonly<Record<string, Part>> = {
+	"the composition (src/worker.ts, src/settings.ts)": {
+		files: async () => COMPOSITION,
+		holds: (path) => (COMPOSITION as readonly string[]).includes(path),
+		allowed: ["@loopbacktools/server/edge", "@loopbacktools/server/core"],
+	},
+	"the web inbox (src/web)": {
+		files: () => filesIn("src/web"),
+		holds: (path) => path.startsWith("src/web/"),
+		allowed: [
+			"@loopbacktools/app",
+			"@loopbacktools/inbox",
+			"@loopbacktools/client",
+			"@loopbacktools/contract",
+		],
+	},
+};
 
 /**
  * Whether `specifier` is one of `allowed`: the module itself, or one of its subpaths, except that a
- * module ending in a subpath allows only that subpath. `@loopbacktools/protocol` allows
- * `@loopbacktools/protocol/schema`; `@loopbacktools/core/rpc` does not allow `@loopbacktools/core`.
+ * module ending in a subpath allows only that subpath. `@loopbacktools/client` allows
+ * `@loopbacktools/client/<anything>`; `@loopbacktools/server/edge` does not allow
+ * `@loopbacktools/server` or `@loopbacktools/server/release`.
  */
 const allows = (allowed: readonly string[], specifier: string) =>
 	allowed.some((module) => specifier === module || specifier.startsWith(`${module}/`));
-
-const SOURCE = /\.(ts|tsx)$/;
-
-/** Every source file under a folder, relative to the workspace. */
-const filesIn = async (folder: string): Promise<string[]> =>
-	(await readdir(join(root, folder), { recursive: true }))
-		.filter((name) => SOURCE.test(name) && !name.endsWith(".d.ts"))
-		.map((name) => join(folder, name));
 
 /**
  * The modules a file names, read by a JavaScript lexer from the file with TypeScript's own syntax
@@ -79,15 +91,18 @@ const importsOf = async (file: string): Promise<string[]> => {
 	);
 };
 
+/** Where a relative import in `file` leads, relative to the repo. */
+const target = (file: string, specifier: string) =>
+	relative(root, resolve(root, dirname(file), specifier));
+
 /** Every import in a part that its rule refuses, as `"<file> imports <module>"`. */
-const offenders = async (folder: string, allowed: readonly string[]) => {
+const offenders = async ({ files, holds, allowed }: Part) => {
 	const found: string[] = [];
-	for (const file of await filesIn(folder)) {
+	for (const file of await files()) {
 		for (const specifier of await importsOf(file)) {
 			if (specifier.startsWith(".")) {
-				const target = relative(root, resolve(root, dirname(file), specifier));
-				if (!target.startsWith(`${packageOf(folder)}/`)) {
-					found.push(`${file} imports ${specifier}, outside ${packageOf(folder)}`);
+				if (!holds(target(file, specifier))) {
+					found.push(`${file} imports ${specifier}, outside its part`);
 				}
 			} else if (specifier.startsWith("@loopbacktools/") && !allows(allowed, specifier)) {
 				found.push(`${file} imports ${specifier}`);
@@ -97,54 +112,49 @@ const offenders = async (folder: string, allowed: readonly string[]) => {
 	return found;
 };
 
-/** The import cycles among a folder's files, each as the files it passes through. */
-const cyclesIn = async (folder: string): Promise<string[][]> => {
-	const files = await filesIn(folder);
-	const known = new Set(files);
-	const edges = new Map<string, string[]>();
-	for (const file of files) {
-		edges.set(
-			file,
-			(await importsOf(file))
-				.filter((specifier) => specifier.startsWith("."))
-				.map((specifier) => relative(root, resolve(root, dirname(file), specifier)))
-				.filter((target) => known.has(target)),
-		);
-	}
-	const cycles: string[][] = [];
-	const done = new Set<string>();
-	const visit = (file: string, path: readonly string[]) => {
-		const seen = path.indexOf(file);
-		if (seen !== -1) {
-			cycles.push([...path.slice(seen), file]);
-			return;
-		}
-		if (done.has(file)) return;
-		for (const next of edges.get(file) ?? []) visit(next, [...path, file]);
-		done.add(file);
-	};
-	for (const file of files) visit(file, []);
-	return cycles;
-};
+/** Where code that isn't a test lives: the Worker, its scripts, the integrations, and the root's configs. */
+const untested = async () => [
+	...(await filesIn("src")),
+	...(await filesIn("scripts")).filter((file) => !/\.test\.tsx?$/.test(file)),
+	...(await filesIn("integrations")).filter((file) => !file.split("/").includes("test")),
+	...(await readdir(root)).filter((name) => SOURCE.test(name)),
+];
 
-describe("the workspace's dependencies", () => {
-	// A rule over a folder that does not exist passes by matching nothing: a renamed folder would
-	// disarm it without a word. So each must exist, and hold code.
-	it.each(Object.keys(ALLOWED))("include %s, with code in it", async (folder) => {
-		expect((await filesIn(folder)).length).toBeGreaterThan(0);
+const RELEASE = "@loopbacktools/server/release";
+
+describe("the Worker's parts", () => {
+	// A rule over files that do not exist passes by matching nothing: a renamed folder would disarm it
+	// without a word. So each part must hold code.
+	it.each(Object.entries(PARTS))("include %s, with code in it", async (_part, { files }) => {
+		const found = await files();
+		expect(found.length).toBeGreaterThan(0);
+		for (const file of found)
+			expect((await readFile(join(root, file), "utf8")).trim()).not.toBe("");
 	});
 
-	it.each(Object.entries(ALLOWED))(
-		"let %s import only the workspace modules inward of it",
-		async (folder, allowed) => {
-			expect(await offenders(folder, allowed)).toEqual([]);
+	it("leave no code in src outside a part", async () => {
+		const parted = new Set(
+			(await Promise.all(Object.values(PARTS).map(({ files }) => files()))).flat(),
+		);
+		expect((await filesIn("src")).filter((file) => !parted.has(file))).toEqual([]);
+	});
+
+	it.each(Object.entries(PARTS))(
+		"let %s import only its own files and the modules of ours it is built on",
+		async (_part, part) => {
+			expect(await offenders(part)).toEqual([]);
 		},
 	);
 
-	it.each(["apps/loopback/src/edge", "packages/sdk/src", "packages/inbox/src", "packages/app/src"])(
-		"have no import cycles in %s",
-		async (folder) => {
-			expect(await cyclesIn(folder)).toEqual([]);
-		},
-	);
+	it(`leave ${RELEASE} to the tests`, async () => {
+		const files = await untested();
+		expect(files.length).toBeGreaterThan(0);
+		const found: string[] = [];
+		for (const file of files) {
+			for (const specifier of await importsOf(file)) {
+				if (allows([RELEASE], specifier)) found.push(`${file} imports ${specifier}`);
+			}
+		}
+		expect(found).toEqual([]);
+	});
 });

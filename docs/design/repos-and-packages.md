@@ -79,12 +79,12 @@ is the default.
 
 ## The shape
 
-| Repo (GitHub `LoopBackTools/…`) | Publishes / holds | Imports |
-| --- | --- | --- |
-| `loopback-server` (new) | `@loopbacktools/contract`, `@loopbacktools/server`, `@loopbacktools/client` | nothing of ours |
-| `loopback-ui` (new) | `@loopbacktools/inbox`, `@loopbacktools/app` | `client`, `contract` |
+| Repo (GitHub `LoopBackTools/…`)                        | Publishes / holds                                                                                                                                                                                 | Imports                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `loopback-server` (new)                                | `@loopbacktools/contract`, `@loopbacktools/server`, `@loopbacktools/client`                                                                                                                       | nothing of ours             |
+| `loopback-ui` (new)                                    | `@loopbacktools/inbox`, `@loopbacktools/app`                                                                                                                                                      | `client`, `contract`        |
 | `loopback` (today's hitl; already this name on GitHub) | the self-host product: README and docs, and one Worker, `loopback`, with one Deploy button. It holds the edge, the core reached in-process (`ctx.exports`), and our inbox, which is on by default | `server`, `inbox` and `app` |
-| `hosted` | hosted: its edge composition, Auth, the control plane, events, mail, its own pages | `server`, `inbox`/`app` |
+| `hosted`                                       | hosted: its edge composition, Auth, the control plane, events, mail, its own pages                                                                                                                | `server`, `inbox`/`app`     |
 
 **The scope stays `@loopbacktools`.** IBM's LoopBack framework owns `@loopback/*` and `loopback` on npm.
 The scope matches the GitHub org and loopback.tools.
@@ -153,6 +153,7 @@ Each step leaves every repo green, and nothing is published until the footprint 
    - `apps/loopback`'s own edge code deleted.
 
    The folder becomes `loopback`.
+
 4. **`hosted`:**
    - compose its edge from `server/edge` with its own adapters: the Auth gate, the dispatch router, limits,
      metering and sharing;
@@ -195,22 +196,24 @@ Each step leaves every repo green, and nothing is published until the footprint 
    - Hosted's OpenAPI document becomes true. The `cores` port routes by the workspace it is given, and
      mints and parses nothing.
 
-   *The question as it was asked:* **The workspace in upload addresses and event tickets.** Hosted routes both by workspace. Its upload
+   _The question as it was asked:_ **The workspace in upload addresses and event tickets.** Hosted routes both by workspace. Its upload
    route isn't in the contract, so its OpenAPI document is wrong today. Self-host never needs it.
    - Either the contract makes both opaque, the edge mints them, and the core checks them (revision 3);
    - or hosted keeps its own form, behind a larger `cores` port that also mints, parses and routes
      them.
+
 2. **Decided:** get the structure right now, with every repo side by side under one folder, and go public
    when it is ready.
    - The repos live under `~/projects/loopback/`: `loopback` (was `~/projects/hitl`), `hosted`,
      and the new `loopback-server` and `loopback-ui`.
    - They stay private until the structure is ready, then go public.
 
-   *The question as it was asked:* **Before the reset, where does this work live?**
+   _The question as it was asked:_ **Before the reset, where does this work live?**
    - Is `loopback-server` private or public?
    - Do steps 3–4 land on `loopback`'s public main, or wait on branches, consuming `server` as
      vendored tarballs as hosted does today?
    - Is `edge-core-split` merged first?
+
 3. **Decided:**
    - The UI is its own repo, and the SDK ships with the server.
    - The self-host repo pulls in the UI, so it installs in one go.
@@ -226,7 +229,7 @@ Each step leaves every repo green, and nothing is published until the footprint 
    - **Our inbox is on by default,** with one setting to serve the API alone.
    - **Headless stays the documented default** for building a front end.
 
-   *The question as it was asked:* **Does self-host ship our UI by default?** Headless is the default for building a front end. Does
+   _The question as it was asked:_ **Does self-host ship our UI by default?** Headless is the default for building a front end. Does
    the `loopback` repo's deploy include our inbox unless turned off, or serve the API alone unless
    turned on?
 

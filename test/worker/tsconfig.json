@@ -1,0 +1,9 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"lib": ["ES2024"],
+		"types": ["@cloudflare/vitest-plugin/types"]
+	},
+	// The Worker's tests are checked against the test Worker they run in, whose bindings are its own.
+	"include": [".", ".cloudflare/types", "../../src/worker.ts", "../../src/settings.ts"]
+}

@@ -1,11 +1,11 @@
+import { readTokens } from "@loopbacktools/server/edge";
 import {
 	BOTH_GATES,
 	JWT_REQUIRED,
 	missingJwtSetting,
 	NO_TOKENS,
 	OLD_TOKEN,
-	readTokens,
-} from "../apps/loopback/src/edge/tokens.ts";
+} from "../src/settings.ts";
 
 /**
  * What a deploy does, from what the account holds. Pure: `scripts/deploy.ts` observes, this decides.

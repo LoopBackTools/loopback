@@ -1,12 +1,14 @@
 packages:
-  - packages/*
-  - apps/*
   - integrations/*
 
-# The OpenAPI generator's Node platform would otherwise resolve releases built for a newer Effect.
+# Our packages, as their repos packed them for release, vendored until they are on npm (see
+# vendor/SOURCE). test/release.test.ts holds the install to both releases.
 overrides:
-  "@effect/platform-node": 4.0.6
-  "@effect/platform-node-shared": 4.0.6
+  "@loopbacktools/contract": file:./vendor/loopbacktools-contract-0.8.0-dev.0.tgz
+  "@loopbacktools/server": file:./vendor/loopbacktools-server-0.8.0-dev.0.tgz
+  "@loopbacktools/client": file:./vendor/loopbacktools-client-0.8.0-dev.0.tgz
+  "@loopbacktools/inbox": file:./vendor/loopbacktools-inbox-0.8.0-dev.0.tgz
+  "@loopbacktools/app": file:./vendor/loopbacktools-app-0.8.0-dev.0.tgz
 
 allowBuilds:
   esbuild: true
@@ -20,53 +22,29 @@ catalog:
   oxlint-tsgolint: 7.0.2005
   oxfmt: 0.75.0
   vitest: 5.0.5
-  "@effect/vitest": 4.0.6
   "@cloudflare/vitest-plugin": 1.4.10
   "@cloudflare/workers-types": 5.20261030.1
   cf: 1.0.0-beta.24
-  # The version cf pins, read by apps/loopback's Vite config to run the core beside the edge in dev.
-  "@cloudflare/config": 0.28.1
-  archunit: 2.5.4
   es-module-lexer: 3.0.4
   "@types/node": 24.19.2
 
-  # contract
-  "@typespec/compiler": 1.17.0
-  "@typespec/http": 1.17.0
-  "@typespec/openapi": 1.17.0
-  "@typespec/openapi3": 1.17.0
-  "@typespec/streams": 0.87.0
-  "@typespec/versioning": 0.87.0
-  typespec-hono: 0.31.1
-  typespec-http-mcp: 0.8.1
-  typespec-http-zod: 0.34.1
-  typespec-openapi-document: 0.6.1
-  "@effect/openapi-generator": 4.0.6
+  # runtime: the peers of our packages, each at the version their releases were tested with
+  effect: 4.1.4
+  "@effect/atom-react": 4.1.4
 
-  # runtime
-  effect: 4.0.6
-  "@effect/sql-sqlite-do": 4.0.6
-  "@effect/atom-react": 4.0.6
-  "@modelcontextprotocol/server": 2.4.0
+  # the Worker's tests: an agent's MCP client, and a login's JWTs
   "@modelcontextprotocol/client": 2.4.0
-  hono: 4.13.14
   jose: 6.2.13
-  "@hono/zod-validator": 0.9.1
-  secure-json-parse: 4.1.1
-  zod: 4.6.7
 
-  # web
+  # web: react, react-dom, react-router and kumo are our packages' peers too
   react: 19.3.1
   react-dom: 19.3.1
   "@types/react": 19.3.0
   "@types/react-dom": 19.3.0
   "@cloudflare/kumo": 2.15.0
-  "@phosphor-icons/react": 2.1.10
   tailwindcss: 4.3.3
   "@tailwindcss/vite": 4.3.3
-  react-markdown: 10.1.0
   react-router: 8.3.0
-  remark-gfm: 4.0.1
   vite: 8.3.5
   "@vitejs/plugin-react": 6.1.2
   "@cloudflare/vite-plugin": 2.0.0-beta.v.6
