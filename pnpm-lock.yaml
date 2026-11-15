@@ -850,7 +850,7 @@ packages:
       react-dom: ^19.2.0
 
   '@loopbacktools/server@file:vendor/loopbacktools-server-0.8.0-dev.0.tgz':
-    resolution: {integrity: sha512-UPZegD7xCyeJyFNu/+DCr4lGNa4jSjrtlH6PNnsJu6p2p977HeBB2pg7YdydDMGCY90RxNwFpUVK/iI50O6AXw==, tarball: file:vendor/loopbacktools-server-0.8.0-dev.0.tgz}
+    resolution: {integrity: sha512-DslW5AT9UWq/IikZR/2enT//yGlnW7mwy4YkdJruHVKohazCBsyhtbCP0Zb0Y8YXZsSEESOqlFOW5DirRBdOVg==, tarball: file:vendor/loopbacktools-server-0.8.0-dev.0.tgz}
     version: 0.8.0-dev.0
     peerDependencies:
       effect: ^4.1.4
