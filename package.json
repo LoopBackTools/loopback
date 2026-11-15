@@ -1,6 +1,6 @@
 {
 	"name": "loopback",
-	"version": "0.7.1",
+	"version": "0.8.0-dev.0",
 	"private": true,
 	"description": "A human-in-the-loop inbox for coding agents: an MCP server on Cloudflare Workers, deployed as one Worker with its inbox.",
 	"keywords": [

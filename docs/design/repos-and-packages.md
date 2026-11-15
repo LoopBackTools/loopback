@@ -1,6 +1,6 @@
 # Loopback's repos and packages: each part defined once
 
-**Status:** approved on 2026-11-14. Steps 1 and 2 are built; steps 3 and 4 are next. Publishing anything to npm waits for the public-footprint reset.
+**Status:** approved on 2026-11-14. Steps 1, 2 and 3 are built (step 3: `loopback` is one Worker at its root, on the vendored server and UI releases, with the deploy for one Worker, and these docs); step 4 is next. Publishing anything to npm waits for the public-footprint reset.
 
 ## Why
 

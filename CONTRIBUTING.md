@@ -16,13 +16,12 @@ You need Node 24.22 or later (or 22.23 or later) and pnpm 11.
 
 ```sh
 pnpm install
-pnpm generate
-cp apps/loopback/.dev.vars.example apps/loopback/.dev.vars
+cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
 Put yourself in `.dev.vars` first, as `LOOPBACK_TOKENS={"you":"<token>"}` with a token from
-`openssl rand -hex 32`. `pnpm dev` serves the edge, its core and the inbox together, with hot reload,
+`openssl rand -hex 32`. `pnpm dev` serves the Worker and the inbox together, with hot reload,
 at the address Vite prints. Sign in with your token. Connect an agent to the same address's `/mcp` to
 try asks end to end.
 
@@ -31,7 +30,6 @@ try asks end to end.
 A pull request has to pass what CI runs:
 
 ```sh
-pnpm generate         # the code generated from the TypeSpec definition, which git does not keep
 pnpm typecheck
 pnpm lint             # oxlint, warnings included
 pnpm format:check     # oxfmt; run `pnpm format` to fix
@@ -39,38 +37,23 @@ pnpm test
 pnpm build
 ```
 
-The core's and the edge's tests run inside the Workers runtime through `@cloudflare/vitest-plugin`,
-against a local Durable Object and R2 bucket; the edge's call the core through a real service
-binding. The SDK's, the inbox's and the root's architecture rules run in Node.
+The Worker's tests run inside the Workers runtime through `@cloudflare/vitest-plugin`, against a
+local Durable Object and R2 bucket, with the core reached in-process as it is deployed. The inbox's
+run in jsdom, and the deploy's, the architecture's and the release check's run in Node.
 
-## Changing the API
+## Changing what Loopback does
 
-Every shape Loopback speaks is defined once, in `packages/protocol/spec/main.tsp`. To change one,
-edit the definition and run `pnpm generate`. What it generates (the `*.gen.ts` files and the OpenAPI
-documents) is not committed: run `pnpm generate` after cloning, and after every change to the spec.
-
-A change to a message's shape is a new revision of the contract. Parts of a deployment run
-different code for a while after every deploy, so each names the revision it writes, and newer code
-upgrades what is older ([versioned messages](docs/design/versioned-messages.md)). To make one:
-
-1. Add the revision to the `Revisions` enum in the spec, and mark what changed with `@added`,
-   `@removed`, `@renamedFrom` or `@typeChangedFrom`.
-2. Run `pnpm generate`, then `pnpm --filter @loopbacktools/protocol freeze`, which freezes the new
-   revision in `packages/protocol/revisions/`.
-3. Write `packages/protocol/revisions/<n>.examples.json`: examples of the revision's messages,
-   covering what changed. Every revision's examples must go on decoding with current code.
-4. Point the protocol package's `./openapi.json` export at the new revision's document.
-
-Readers decode with the Effect schemas `pnpm generate` writes from the spec
-(`@loopbacktools/protocol/schema`), never by casting. Each union a release can grow ends in an
-`unknown` member, so a reader meeting a message from a newer revision keeps what it can show.
-
-The protocol's tests fail when a shape changes without a new revision, or a frozen one changes.
-Changing only wording (descriptions, titles, examples) needs no revision.
+The server, the contract and the inbox are not built here. This repository composes releases of them
+that are vendored in `vendor/`, pinned in `vendor/SOURCE`, and `test/release.test.ts` fails when an
+install is not those releases. A change to an API shape, to what the core does, or to the inbox's
+components is made in `LoopBackTools/loopback-server` or `LoopBackTools/loopback-ui`, which pack a new
+release; vendor it here (commit the other repository first and pack from its clean tree, then update
+`vendor/SOURCE`). What is made here is the Worker's own: its settings, its config, its deploy, and
+the sign-in of its inbox.
 
 ## Code
 
-- TypeScript throughout. The core, the edge and the SDK are written in
+- TypeScript throughout. The server and the client are written in
   [Effect](https://effect.website): typed errors, services as layers, and no unhandled promises.
 - Formatting is oxfmt's (tabs, 100 columns). Don't hand-format around it.
 - Comments say why, not what. Name things by what they mean to someone using Loopback.

@@ -1,39 +1,43 @@
 # Architecture
 
 ```
- agent (Claude Code, …)              browser, or any frontend on the SDK
+ agent (Claude Code, …)              browser, or any frontend on the client
       │  MCP over HTTP                      │  REST + WebSocket
       ▼                                     ▼
- ┌──────────────────── edge: loopback (apps/loopback) ────────────────────┐
- │ routes and MCP tools generated from the contract (typespec-hono,        │
- │ typespec-http-mcp) · gate: LOOPBACK_TOKENS or JWT → { space, actor }    │
- │ /mcp · /api/v1/* · /api/v1/events · /llms.txt · the inbox               │
- └───────────────┬─────────────────────────────────────────────────────────┘
-                 │ service binding CORE → entrypoint Core (Workers RPC)
-                 │ CoreRpc: the contract's operations by id, the agent's
-                 │ operations (with a wait and a progress callback),
-                 │ fetch (event sockets, by ticket), erase, revision
-                 ▼
- ┌──────────── core: loopback-core (@loopbacktools/core) ─────────────────┐
- │ no public address · Core: one runtime per environment                   │
+ ┌────────────────────────── Worker: loopback ────────────────────────────┐
+ │ edge (createEdge, @loopbacktools/server/edge)                           │
+ │ routes and MCP tools generated from the contract · gate: LOOPBACK_TOKENS │
+ │ or JWT → { space, actor } · /mcp · /api/v1/* · /api/v1/events · /llms.txt│
+ │ · the inbox, as assets                                                  │
+ │            │ exports.Core, in-process (Workers RPC)                     │
+ │            │ CoreRpc: the contract's operations by id, the agent's      │
+ │            │ operations (with a wait and a progress callback),          │
+ │            │ fetch (event sockets, by ticket), erase, revision          │
+ │            ▼                                                            │
+ │ core (@loopbacktools/server/core) · Core: one runtime per environment   │
  └───────────────┬──────────────────────────────┬──────────────────────────┘
                  ▼ RPC                           ▼
-         Space Durable Object (SQLite)       R2 (images)
+         Space Durable Object (SQLite)       R2 (images, FILES)
          asks, threads, upload tickets,
          waiting agents, connected inboxes
 ```
 
-Every dependency points inward, towards the contract, and the root architecture test
-(`scripts/architecture.test.ts`) holds each arrow:
+The Worker is `src/worker.ts`: the edge, with the core reached through the Worker's own `Core`
+export. The runtime binds each entrypoint a Worker exports, so no binding names the Worker and no
+call crosses to another one. The edge and the core are built and released by the server
+(`@loopbacktools/server`), on the contract (`@loopbacktools/contract`); the inbox is
+`@loopbacktools/app` on `@loopbacktools/client`. This repository holds what is this deployment's
+own: its settings (`src/settings.ts`), its config and its deploy. It is built on the releases in
+`vendor/`, pinned in `vendor/SOURCE`, and `test/release.test.ts` fails when an install is not those
+releases.
+
+This repository's own code has two parts, each built on our packages and on nothing of the other's,
+and the root architecture test (`scripts/architecture.test.ts`) holds each rule:
 
 ```
-protocol  ←  core  ←  apps/loopback-core
-   ↑   ↖______________  apps/loopback's edge (@loopbacktools/core/rpc only)
-  sdk  ←  inbox  ←  app  ←  apps/loopback's inbox
+src/worker.ts, settings.ts, inbox-origin.ts  →  @loopbacktools/server/edge, /core
+src/web                                      →  @loopbacktools/app, inbox, client, contract
 ```
-
-The core is built verbatim from `@loopbacktools/core` by every deployment, this one and any host's.
-Each deployment owns its edge: the code it generates from the contract, its gate, its limits.
 
 ## Asks
 
@@ -51,7 +55,7 @@ gives one thread entry per point, which may break the point into sub-points (`3.
 three levels at most). Resolving a point resolves everything beneath it; writing on a point beneath
 a resolved one reopens it. The briefing closes once every point is resolved, and the person may
 dismiss it even while it is the agent's move. Where each point stands is never stored: one pure
-fold, `foldBriefing` in the protocol package, reads it from the prompt and thread, and the server
+fold, `foldBriefing` in the contract package, reads it from the prompt and thread, and the server
 validates with the same fold every inbox renders with.
 
 ## Spaces and the gate
@@ -69,8 +73,8 @@ class Gate extends Context.Service<
 >()("loopback/Gate") {}
 ```
 
-The gate is the edge's, and the core believes what its edge tells it: it has no public address, so
-only the edge can call it. The deployment's settings choose between two gates. The token gate reads
+The gate is the edge's, and the core believes what its edge tells it: it has no address of its own,
+because it is not a separate Worker, and only the edge reaches it, in-process. The deployment's settings choose between two gates. The token gate reads
 `LOOPBACK_TOKENS`, a map from each person to their token, and opens the deployment's one space as
 the person whose token it is; every entry is compared in constant time, all of them every time. The
 JWT gate opens a space per tenant behind any login that issues JWTs: a token signed by
@@ -78,44 +82,42 @@ one of the login's keys opens the space a configured claim names, as the person 
 clients discover the login through the gate's `authorizationServers`. One deployment then serves
 every tenant, each in its own Durable Object. [`hosting.md`](hosting.md) explains how to set it up.
 
-A host builds its own edge in front of the core rather than wrapping a server: it calls the core's
-RPC, `@loopbacktools/core/rpc`, with its own gate, limits and metering around each call. Inside the
-core, the domain knows nothing else, the space (the `Space` object and its operations) knows only
-the domain, and the core's own architecture test fails the build if any of it reaches outward.
+A host composes the shared edge with its own gate, limits and metering, as `createEdge` takes them as
+ports; the core's RPC is `@loopbacktools/server/rpc`. Inside the core, the domain knows nothing
+else, the space (the `Space` object and its operations) knows only the domain, and the server's
+architecture test fails its build if any of it reaches outward.
 
 ## The contract
 
-`packages/protocol/spec/main.tsp` is the single definition of every shape Loopback speaks: the REST
-operations a frontend uses, the operations an agent calls, the frames the event socket sends, and the
-messages each carries. `pnpm generate` produces, from it:
+`@loopbacktools/contract` holds the single definition of every shape Loopback speaks, in TypeSpec: the
+REST operations a frontend uses, the operations an agent calls, the frames the event socket sends,
+and the messages each carries. From it the server generates, and releases inside `@loopbacktools/server`:
 
-- framework-free types for clients and the core (`packages/protocol/src/generated`);
-- the OpenAPI document, served at `/api/v1/openapi.json`;
-- in each edge, the Hono routes, the MCP tools and the zod validators both use
-  (`apps/loopback/src/generated`), each tool named by its operation id, titled by its summary and
-  described by its doc, word for word.
+- the Hono routes, the MCP tools and the zod validators both use, each tool named by its operation
+  id, titled by its summary and described by its doc, word for word;
+- the OpenAPI document, served at `/api/v1/openapi.json`.
 
-Nothing generated is committed; `revisions/` keeps each revision of the contract frozen, and the
-protocol's tests fail when a shape changes without a new one.
+A change to the contract is made in the server's repository, `LoopBackTools/loopback-server`, which
+freezes each revision of it. This repository takes the release.
 
 ## The edge and the core
 
-Both are written in Effect. The edge checks who is calling and hands each operation to the core, with
+Both are written in Effect, and run in one Worker. The edge checks who is calling and hands each operation to the core, with
 the caller (`{ space, actor }`) as the first argument. The inbox's operations go straight through:
 the core answers each with the status and body the contract declares. The agent's go to the core's
 agent operations, which wait for the person and answer in the words agents are given, the same
 through every edge. A failure the core can't answer is thrown back over RPC, logged where it
 happened, and the edge answers it as an incident to quote.
 
-**What crosses the binding** is the core's RPC, `CoreRpc`, typed with the contract's messages only:
+**What crosses to the core** is its RPC, `CoreRpc`, typed with the contract's messages only:
 the contract's operations by id, `askQuestion` and the other agent operations with a `Wait` (a
 budget, a keep-alive and a progress callback, which is a stub back into the edge), `createUpload`,
 `fetch` for an inbox's socket by ticket, `erase` for a host removing a tenant, and `revision`.
 
-**Deploy order and additive changes.** The core is deployed first, then the edge. A core serves edges
-at its own revision of the contract or older, so a revision only adds, and a method an older edge
-calls is never taken away (`packages/core/test/contract-freeze.test.ts`). An edge newer than its core
-asks again for three seconds, then answers "deploy loopback-core first".
+**One deploy, no skew.** The edge and the core are one Worker, so they are always the same release:
+no deploy order, and no edge that is newer than its core. A host that runs a core of its own as a
+separate Worker keeps the server's check: an edge newer than its core asks again for three seconds,
+then answers 503 `core.retry_later`.
 
 **Builds** are compared inside the core only: it calls each space as its own code, revision and
 build, and a space on older code restarts onto newer. The edge names its own build on every answer,
@@ -166,11 +168,11 @@ change. Browsers cannot set headers on a WebSocket, so an inbox first asks for a
 A ticket is spent on use and lapses within a minute, so the copy Cloudflare logs with the upgrade is
 of no use; the token itself never leaves the header, which Cloudflare redacts. A client that can set
 headers may instead send `Authorization` with the upgrade.
-`@loopbacktools/sdk` wraps the REST calls and the socket, reconnects with backoff, and folds events
+`@loopbacktools/client` wraps the REST calls and the socket, reconnects with backoff, and folds events
 into an inbox state with a pure reducer. The web inbox, `@loopbacktools/inbox`, is built only on it: its
 state is kept per client, so handing it another client follows another space, and which ask is
 open is the host's to keep. `@loopbacktools/app` is the app around it, routed by path, which every
-deployment composes with its own sign-in and workspaces; `apps/loopback` composes it with a token
+deployment composes with its own sign-in and workspaces; `src/web` composes it with a token
 sign-in. The edge hands an inbox's socket to the core with the ticket, and the core spends it.
 
 ## Images

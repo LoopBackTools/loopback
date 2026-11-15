@@ -1,6 +1,6 @@
 # One inbox app for every deployment
 
-**Status:** built: `@loopbacktools/app`, with `apps/loopback` composed on it. Hosts move onto it next.
+**Status:** built: `@loopbacktools/app`, with self-host's inbox (`src/web` in the `loopback` repository) composed on it. The package now lives in `loopback-ui`, and hosts move onto it next.
 
 The inbox components are already one package, `@loopbacktools/inbox`, and every deployment renders the
 same asks. What isn't shared is the app around them: the header, the connection status, the
@@ -14,7 +14,7 @@ writes its own. This proposes one app that every deployment composes, as the ser
   edge per deployment) is the whole server, and a deployment supplies only what differs: who may
   call it, and how. A host that signs
   people in its own way composes the same server with its own gate in a few dozen lines.
-- **The front end doesn't.** `apps/loopback` has its own shell (about 280 lines), and a host with
+- **The front end doesn't.** The self-host app (`apps/loopback`, now `src/web`) had its own shell (about 280 lines), and a host with
   its own sign-in writes another. Every change to the shell is made once per deployment, and they
   drift apart.
 - **Versioning needs it.** The reload when a tab falls behind the server, and drawing what can't be
@@ -66,7 +66,7 @@ SDK asks the server, which serves the MCP endpoint's protected resource metadata
 
 ## What each deployment supplies
 
-**Self-host** (`apps/loopback`), about the same code it has today, moved behind the interfaces:
+**Self-host** (`apps/loopback`, now `src/web`), about the same code it has today, moved behind the interfaces:
 
 - `session`: the token pasted on the sign-in page, or nothing to do when a Worker in front vouches
   for its callers;
@@ -97,9 +97,9 @@ the only workspace, so links already in agents' transcripts keep working.
 
 Alongside the versioning work, released with it in 0.4.0, the first npm release:
 
-1. `@loopbacktools/app` with the interfaces, the shell moved out of `apps/loopback`, path routing,
+1. `@loopbacktools/app` with the interfaces, the shell moved out of `apps/loopback` (now `src/web`), path routing,
    and the old links followed. Tested with fake adapters. Done.
-2. `apps/loopback` becomes its entry file and its token adapters. Done.
+2. Self-host's app becomes its entry file and its token adapters. Done.
 3. The reload signal and "can't be shown" built into the app, when versioning's steps 3 to 5 land.
    Done: both live in the inbox, so every deployment has them through the app.
 4. Hosts move onto it.

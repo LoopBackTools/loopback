@@ -2,12 +2,24 @@
 
 ## Unreleased
 
-Loopback is now two Workers: the core, which holds every inbox and its images and has no public
-address, and the edge in front of it, which serves agents, the API and the inbox. `pnpm run deploy`
-installs both, or upgrades a 0.7 deployment in place, moving its Durable Object namespace and its
-bucket into the core without copying them; a deploy stopped partway finishes when run again. See
-"Upgrade, move or remove" in the README.
+Loopback is still one Worker, now built on the server and the inbox as packages of their own. The
+Worker's edge reaches the core in-process, through its own `Core` export, so the core has no address
+of its own and no second Worker holds the spaces. `pnpm run deploy` installs it, or upgrades a 0.7
+deployment in place, keeping its Durable Objects and its image bucket by name; it reads the account
+first, needs `CLOUDFLARE_ACCOUNT_ID`, and has `--dry-run`. A deploy stopped partway finishes when
+run again. See "Upgrade, move or remove" in the README.
 
+- **One Worker at the repository root.** `apps/` and `packages/` are gone, with the two-Worker
+  deploy and the release workflow. `src/worker.ts` is the Worker, `src/settings.ts` its settings,
+  `src/web` its inbox, and `vendor/` the server and UI releases it is built on, pinned in
+  `vendor/SOURCE` and held by `test/release.test.ts`.
+- **The root `package.json` version is no longer read.** The OpenAPI document's and the MCP server's
+  versions come from `@loopbacktools/server`. The root is `0.8.0-dev.0`, to match the packages it
+  vendors.
+- **`LOOPBACK_INBOX_URL`** serves the API alone, with the inbox on an origin of your own and CORS
+  for that origin; unset, the Worker serves its inbox as assets.
+- **Deploy button.** After the packages are on npm and the repository is public, the repository's
+  root is the whole install (README, "Deploy button").
 - **Tokens for each person.** `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`: a map from each person to
   their token, each opening the same inbox as that person, so you can let friends in and see whose
   agent asked what. Put your current token in it under `owner` when you upgrade. A map Loopback
@@ -18,9 +30,9 @@ bucket into the core without copying them; a deploy stopped partway finishes whe
   message }`, where `message` is what the reply means.
 - **Every call waits.** MCP background tasks are not offered until the generator supports them, so
   a client that used them now waits on the call, kept alive by progress every 25 seconds.
-- **Packages.** `@loopbacktools/core` is new: the core, built verbatim by every deployment.
-  `@loopbacktools/server` is replaced by it; a host writes its own edge in front of the core
-  (`docs/hosting.md`). `@loopbacktools/sdk` takes `effect` as a peer, like the others.
+- **Packages.** `@loopbacktools/server` is the core, its RPC and the edge every deployment
+  composes (`docs/hosting.md`), on `@loopbacktools/contract`; `@loopbacktools/client` replaces
+  `@loopbacktools/sdk`, and takes `effect` as a peer, like the others.
 
 The inbox is redesigned for reading and answering, dark and light alike, with contrast well past the
 minimum and no text under 14px. The list wraps titles instead of cutting them off, shows "Agent

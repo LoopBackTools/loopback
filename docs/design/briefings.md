@@ -50,7 +50,7 @@ consistent, structured way to reply, where each point keeps its own thread.
   expected.
 - **No storage migration.** `asks.kind` is free text and prompts and entries are stored as JSON, so
   a briefing fits the existing tables.
-- **Contract first.** Every new shape goes in `packages/protocol/spec/main.tsp`, then `pnpm generate`.
+- **Contract first.** Every new shape goes in the contract's `main.tsp` (now `loopback-server`'s `packages/contract`), then is generated.
 - **The thread stays an append-only log.** Point state (resolved, needs you, sub-points) is folded
   from the prompt and the thread, never stored separately.
 
@@ -166,10 +166,8 @@ model BriefingAnswerInput { @minLength(1) askId: string; @minItems(1) answers: P
   256 KiB, the same as `answer_follow_up`. A briefing's total isn't capped.
 
 The fold from prompt plus thread to a tree of points and their states is a pure function in
-`@loopbacktools/sdk`. The server uses it to validate, and every frontend uses it to render, so the
-two can never disagree. (The server already depends on the protocol, so if importing the SDK
-crosses a layering rule, the fold lives in the protocol package instead. That's the builder's
-call.)
+`@loopbacktools/contract` (`foldBriefing`, which the client re-exports). The server uses it to
+validate, and every frontend uses it to render, so the two can never disagree.
 
 ### What the agent sees
 
@@ -220,8 +218,7 @@ Through the real entry points, not only unit tests:
   answer on a resolved point, an unknown point, a duplicate, depth past three, a non-closing
   reply that owes nothing, and `responded` sent to a question.
 - Inbox tests cover the fold, the tree, drafts, _Next_ and the send bar.
-- The architecture suite stays green, and `pnpm generate:check`, typecheck, lint and test all
-  pass.
+- The architecture suite stays green, and typecheck, lint and test all pass.
 - One real run: `pnpm dev`, a real MCP client sends a briefing, and the person works it in a real
   browser through two rounds with sub-points, until it closes.
 
