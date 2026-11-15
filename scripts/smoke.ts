@@ -46,6 +46,15 @@ const json = async (response: Response) => {
 	}
 };
 
+/** A tool's text, read as the JSON it should be, or a failure that quotes it. */
+const parsed = (text: string): unknown => {
+	try {
+		return JSON.parse(text);
+	} catch {
+		throw new Error(`the tool answered text that isn't JSON: ${text.slice(0, 200)}`);
+	}
+};
+
 /** The open ask whose question is `text`, once it appears: looked for every 200 ms, fifty times. */
 const openAsk = async (text: string, tries = 50): Promise<string> => {
 	const snapshot = await json(await fetch(`${api}/snapshot`, { headers: auth }));
@@ -112,7 +121,7 @@ await check("a blocking ask_question wakes within 5 s of the reply", async () =>
 	const text = (result.content as { type: string; text?: string }[] | undefined)?.find(
 		(block) => block.type === "text",
 	)?.text;
-	const body = (result.structuredContent ?? JSON.parse(text ?? "{}")) as {
+	const body = (result.structuredContent ?? parsed(text ?? "{}")) as {
 		askId?: string;
 		reply?: { text?: string };
 	};
