@@ -292,3 +292,26 @@ Each step leaves every repo green, and nothing is published until the footprint 
   an unknown workspace cheaply.
 - Remove the `typespec-http-mcp@0.9.0` age exclude from `pnpm-workspace.yaml` in `loopback-server`
   once the release is a day old.
+
+## Calls made while building step 2 (each can be overruled)
+
+- **The UI release is checked by `@loopbacktools/server/release`,** generalised to release lines.
+  `loopback-ui` uses it as a devDependency to pack; its published packages import only client and
+  contract. The check is written once. Cost if wrong: moving it to its own package, which is mechanical.
+- **A peer from another checked line is held to the declaring line's range,** and its files are
+  verified by its own line. An exact pin would force a UI re-release with every server release.
+- **HITL is untouched in step 2, apart from this note.** Its inbox and app copies go in step 3, with
+  `packages/{protocol,core,sdk}`. Until then two copies exist.
+- **UI takes our packages as vendored tarballs** from the server's `pack:release`, as hosted does.
+  Cost if wrong: re-vendoring after each server change until the reset.
+- **UI is on Effect 4.1.4,** matching the client's peer `^4.1.4`.
+- **UI packages are 0.8.0-dev.0,** one dev line with the server until the reset picks versions.
+- **The canvas inbox is built in UI,** on branch `inbox-canvas`, and merged by fast-forward. It adds the
+  private `packages/playground`.
+- **The UI pin is valid only for the commit it names,** so step 3 packs UI again, and the README says
+  to commit first and pack from a clean tree.
+- **Step 3 drops the edge-to-core transfer machinery** and plans no reverse transfer: the live
+  self-host is the 0.7 shape (one Worker holding `Space`), the two-Worker shape was never released,
+  and a 0.7 install upgrades in place. Measured 2026-11-15.
+- **The self-host Worker lives at the repo root,** so the deploy button points at the repo, with our
+  packages vendored until the reset.
