@@ -1,2 +1,2 @@
 loopback-server 4d4a51e30e123eb5fa5a2e0fc45c35846c7efb78 { version: "0.8.0-dev.0", commit: "4d4a51e30e123eb5fa5a2e0fc45c35846c7efb78", manifest: "41c93009211840881f5034b309082bbf788d9d9d429ab66d2eba340cab820a0c" }
-loopback-ui 6ab438e8fc70ae067118c782ea5b42e6baff29ae { version: "0.8.0-dev.0", commit: "6ab438e8fc70ae067118c782ea5b42e6baff29ae", manifest: "95d8af9f918068d16c0f98dea51db46ae4950ce1d23420409eba9c42da00b620" }
+loopback-ui ed6f68f31a661f6de6fda8b0ccbd52c3a5eff7e8 { version: "0.8.0-dev.0", commit: "ed6f68f31a661f6de6fda8b0ccbd52c3a5eff7e8", manifest: "7e40fb381e80eb632fc76d0ab497506f5c4e1591bc8b5b3221ff8d3c62944d0d" }
