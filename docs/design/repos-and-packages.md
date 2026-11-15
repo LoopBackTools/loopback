@@ -1,6 +1,6 @@
 # Loopback's repos and packages: each part defined once
 
-**Status:** approved on 2026-11-14. Not built. Publishing anything to npm waits for the public-footprint reset.
+**Status:** approved on 2026-11-14. Steps 1 and 2 are built; steps 3 and 4 are next. Publishing anything to npm waits for the public-footprint reset.
 
 ## Why
 
@@ -298,6 +298,10 @@ Each step leaves every repo green, and nothing is published until the footprint 
 - **The UI release is checked by `@loopbacktools/server/release`,** generalised to release lines.
   `loopback-ui` uses it as a devDependency to pack; its published packages import only client and
   contract. The check is written once. Cost if wrong: moving it to its own package, which is mechanical.
+  - Step 1's `checkRelease(root, release, pin)` became `checkReleases(root, lines)`, each line
+    `{ release, pin }`, all checked in one call: a package of ours installed that no line given
+    releases fails it. `readRelease()` reads the server line's release, and `releaseOf(root, carrier)`
+    another line's, from the carrier as the folder of a package depending on it imports it.
 - **A peer from another checked line is held to the declaring line's range,** and its files are
   verified by its own line. An exact pin would force a UI re-release with every server release.
 - **HITL is untouched in step 2, apart from this note.** Its inbox and app copies go in step 3, with
