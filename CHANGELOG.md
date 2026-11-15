@@ -3,11 +3,13 @@
 ## Unreleased
 
 Loopback is still one Worker, now built on the server and the inbox as packages of their own. The
-Worker's edge reaches the core in-process, through its own `Core` export, so the core has no address
-of its own and no second Worker holds the spaces. `pnpm run deploy` installs it, or upgrades a 0.7
-deployment in place, keeping its Durable Objects and its image bucket by name; it reads the account
-first, needs `CLOUDFLARE_ACCOUNT_ID`, and has `--dry-run`. A deploy stopped partway finishes when
-run again. See "Upgrade, move or remove" in the README.
+Worker's edge reaches the core in-process, through its own `Core` export, so no second Worker holds
+the spaces. `pnpm run deploy` installs it, or upgrades a 0.7 deployment in place, keeping its
+Durable Objects and its image bucket by name. It checks the install is the release it pins, reads
+the account first, needs `CLOUDFLARE_ACCOUNT_ID`, prints what it changes from the version running,
+and checks the account again after it deploys. `--dry-run` builds and stops; any argument it doesn't
+know is refused. A deploy stopped partway finishes when run again. See "Upgrade, move or remove" in
+the README.
 
 - **One Worker at the repository root.** `apps/` and `packages/` are gone, with the two-Worker
   deploy and the release workflow. `src/worker.ts` is the Worker, `src/settings.ts` its settings,
@@ -18,18 +20,28 @@ run again. See "Upgrade, move or remove" in the README.
   vendors.
 - **`LOOPBACK_INBOX_URL`** serves the API alone, with the inbox on an origin of your own and CORS
   for that origin; unset, the Worker serves its inbox as assets.
-- **Deploy button.** After the packages are on npm and the repository is public, the repository's
-  root is the whole install (README, "Deploy button").
+- **Deploy button.** Once our packages are on npm, the repository's root is the whole install, for a
+  Deploy to Cloudflare button (README, "Deploy button").
 - **Tokens for each person.** `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`: a map from each person to
   their token, each opening the same inbox as that person, so you can let friends in and see whose
   agent asked what. Put your current token in it under `owner` when you upgrade. A map Loopback
   can't trust is refused before anything is deployed.
 - **The edge is generated from the contract.** The agent's operations are declared in the TypeSpec
-  contract (revision 2), and the edge's routes and MCP tools are generated from it. The tools say
-  what they always said, with one result added: a call that waits answers with `{ askId, reply,
-  message }`, where `message` is what the reply means.
-- **Every call waits.** MCP background tasks are not offered until the generator supports them, so
-  a client that used them now waits on the call, kept alive by progress every 25 seconds.
+  contract, now at revision 3, and the edge's routes and MCP tools are generated from it. The tools
+  say what they always said, with one result added: a call that waits answers with `{ askId, reply,
+  message }`, where `message` is what the reply means. Revision 3's event tickets and upload
+  addresses carry the workspace, in three parts: `<workspace>.<spaceId>.<secret>` and
+  `/api/v1/uploads/<workspace>/<spaceId>/<token>`. Revision 2's two-part forms are still read.
+- **MCP Tasks.** `ask_question`, `request_review` and `send_briefing` answer with a task when the
+  client declares the Tasks extension (`io.modelcontextprotocol/tasks`), so the agent carries on
+  while it waits; a client that doesn't declare it waits on the call, kept alive by progress every
+  25 seconds. A task's id is `<operation>:<askId>:<turn>`, bound to the caller's space. A cancelled
+  task stays cancelled once the person replies: the ask stays open, and the agent gets the reply by
+  asking again with the same arguments.
+- **No `structuredContent` from the asking tools.** `ask_question`, `request_review` and
+  `send_briefing` no longer publish an `outputSchema` or return `structuredContent`, whether they
+  answer with a task or wait. The reply is JSON text in the result's `content`: a script that read
+  `structuredContent` from them reads and parses the text instead.
 - **Packages.** `@loopbacktools/server` is the core, its RPC and the edge every deployment
   composes (`docs/hosting.md`), on `@loopbacktools/contract`; `@loopbacktools/client` replaces
   `@loopbacktools/sdk`, and takes `effect` as a peer, like the others.
@@ -40,14 +52,17 @@ waiting" only when an agent is, and opens the ask beside it as a tab. An ask rea
 who asked, the question or title at headline size, its text and images, then numbered choices and a
 labelled reply. Orange means one thing, that an agent is blocked on you. On a phone the reply sits
 at the bottom of the screen: a composer that grows as you write, or a review's Request changes and
-Approve, with rarer moves under a menu at the top. Commands to connect an agent wrap only between
-their parts. The connection shows only while it is down.
+Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
+does, and its commands wrap only between their parts. The connection shows only while it is down.
 
 For hosts built on `@loopbacktools/inbox` and `@loopbacktools/app`:
 
 - `Inbox` takes a `header`, drawn at the top of the list. The app's header now goes there: the
   wordmark, notifications and the person's menu, which holds Connect an agent and Sign out.
 - `Section` is a heading over its content, no longer a card; a dangerous one keeps its red edge.
+- `workspaces.create` is `{ make(request), choices? }`, and the app draws the dialog that asks for
+  the name; `ExtensionPage.inApp` draws a page beside the list; the `Banner` sits above whatever is
+  open beside the list. `LoopBackTools/loopback-ui`'s changelog has the details.
 - The app's styles set Loopback's type scale (14px at the smallest, 16px inputs) and colours on
   Kumo's tokens. A primary button marked `data-primary` takes the inverse text colour, so it reads on
   the light fill dark mode gives it.

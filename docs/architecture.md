@@ -29,7 +29,10 @@ call crosses to another one. The edge and the core are built and released by the
 `@loopbacktools/app` on `@loopbacktools/client`. This repository holds what is this deployment's
 own: its settings (`src/settings.ts`), its config and its deploy. It is built on the releases in
 `vendor/`, pinned in `vendor/SOURCE`, and `test/release.test.ts` fails when an install is not those
-releases.
+releases; `pnpm run deploy` runs it before anything else. It holds our packages, their own
+dependencies and their peers, but not what those depend on in turn: the transitive dependencies
+bundled into the inbox (shiki, mdast-util-to-hast and others) resolve per deployment, from this
+repository's lockfile, and may differ from the builds `loopback-ui` tested.
 
 This repository's own code has two parts, each built on our packages and on nothing of the other's,
 and the root architecture test (`scripts/architecture.test.ts`) holds each rule:
@@ -73,8 +76,11 @@ class Gate extends Context.Service<
 >()("loopback/Gate") {}
 ```
 
-The gate is the edge's, and the core believes what its edge tells it: it has no address of its own,
-because it is not a separate Worker, and only the edge reaches it, in-process. The deployment's settings choose between two gates. The token gate reads
+The gate is the edge's, and the core believes the caller it is told. It is not a separate Worker:
+the edge reaches it in-process, and it has no route or URL. It is still a named entrypoint, `Core`,
+which another Worker on the same account can bind and call as any caller, so the boundary is the
+account: whoever can deploy a Worker to it is trusted. The deployment's settings choose between two
+gates. The token gate reads
 `LOOPBACK_TOKENS`, a map from each person to their token, and opens the deployment's one space as
 the person whose token it is; every entry is compared in constant time, all of them every time. The
 JWT gate opens a space per tenant behind any login that issues JWTs: a token signed by
@@ -145,8 +151,11 @@ deployment on Workers Free ends a wait after ten minutes with "no reply yet: cal
 arguments", and the call again rejoins the ask; on Paid a wait lasts until the reply. The wait's
 budget is the edge's, which knows its plan and its clients.
 
-Background tasks (the MCP Tasks extension) return once the tool generator supports them; until then,
-every client waits.
+A client that declares the MCP Tasks extension doesn't hold a request open: `ask_question`,
+`request_review` and `send_briefing` answer it at once with a task, `<operation>:<askId>:<turn>`,
+which it polls until the reply. The core keeps the task, since it is the ask and the agent's turn on
+it, so the edge stores nothing; a task is bound to the caller's space. These three tools publish no
+`outputSchema` and return no `structuredContent`, whichever way they answer: the reply is JSON text.
 
 Everything is stored in SQLite. The core's calls into a space are retried on a fresh
 stub when Cloudflare marks a failure retryable, as a reset by a deploy is, and the operation is safe

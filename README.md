@@ -76,18 +76,28 @@ printf 'LOOPBACK_TOKENS={"owner":"%s"}\n' "$(openssl rand -hex 32)" > ~/loopback
 pnpm run deploy --secrets-file ~/loopback.secrets
 ```
 
-The deploy creates one Worker, `loopback`, which holds your inbox and its images, with your token as
-its secret. It needs `CLOUDFLARE_ACCOUNT_ID`, so it reads and changes that account and no other. It
-prints what it found and what it is about to do first; `pnpm run deploy --dry-run` stops there.
+The deploy creates one Worker, `loopback`, which holds your inbox, with your token as its secret,
+and an R2 bucket for its images, `loopback-files` (`<name>-files` under another name). It needs
+`CLOUDFLARE_ACCOUNT_ID`, so it reads and changes that account and no other; keep it exported, as
+above, for every `cf` command in this README too.
+
+Before it reads the account, the deploy checks that the install is the release `vendor/SOURCE`
+pins. Then it prints what the account holds and what it is about to do: the bucket it keeps or
+provisions, where the tokens come from, and what changes from the version running now, such as
+`LOOPBACK_PLAN` going from `paid` to `free`. `pnpm run deploy --dry-run` stops there, after building
+with `cf deploy --dry-run`, which lists the bindings. The deploy takes `--dry-run` and
+`--secrets-file <file>` (or `--secrets-file=<file>`), and refuses any other argument rather than
+deploy for real. After `cf deploy` it reads the account again, and stops with a report if the Worker
+doesn't hold the spaces, bind the bucket it kept, and still have its tokens.
 
 Open the `workers.dev` URL the deploy printed, and sign in with the token from `~/loopback.secrets`.
 Keep the token somewhere safe, such as a password manager, then delete the file. Each token must be
 at least 32 characters, and it only ever travels in the `Authorization` header, which Cloudflare
 keeps out of its logs.
 
-Later deploys keep the tokens, so `pnpm run deploy` is enough. Always deploy with it, never with a
-bare `cf deploy`: it reads the account first, keeps the bucket your images are in, and refuses an
-install it can't carry on from.
+Later deploys keep the tokens, so `pnpm run deploy` is enough, and the check after it confirms the
+Worker still has them. Always deploy with it, never with a bare `cf deploy`: it reads the account
+first, keeps the bucket your images are in, and refuses an install it can't carry on from.
 
 ## Give someone access
 
@@ -123,15 +133,18 @@ it plans. It refuses an install it can't carry on from, and says why.
 **Under another name.** Set `LOOPBACK_NAME` on every deploy to run a deployment as `<name>`, beside
 another on the same account.
 
-**Remove it.** Delete the Worker. It asks you to confirm, and deletes every ask in it:
+**Remove it.** First note the bucket your images are in: `pnpm run deploy --dry-run` prints it as
+`filesBucket`, and in "keeping the bucket <bucket>". Once the Worker is gone a dry run can't find
+it. It is `<name>-files` for an install made fresh, and whatever 0.7 provisioned for one upgraded
+from it; the deploy also printed it in "After the deploy, loopback holds Space and binds <bucket>".
+
+Then delete the Worker. It asks you to confirm, and deletes every ask in it:
 
 ```sh
 pnpm exec cf workers delete loopback
 ```
 
-Then empty its bucket and delete it. A bucket that still holds images can't be deleted. The bucket
-is the one the deploy printed as bound to `FILES`, in "After the deploy, loopback holds Space and
-binds <bucket>", and `pnpm run deploy --dry-run` prints it again:
+Then empty the bucket and delete it. A bucket that still holds images can't be deleted:
 
 ```sh
 bucket=<the bucket>
@@ -145,27 +158,29 @@ before you delete the bucket.
 
 **An unreleased two-Worker install.** A deployment with a `<name>-core` Worker holding the spaces is
 the shape that was never released. The deploy refuses it, and says to move `Space` from `<name>-core`
-into `<name>` first.
+into `<name>` first. No doc covers that move, so ask in the
+[issues](https://github.com/LoopBackTools/loopback/issues).
 
 ## Deploy button
 
-Once our packages are on npm and this repository is public, a Deploy to Cloudflare button will install
-Loopback from the repository alone, with no clone: the repository's root is the Worker, its inbox
-and everything it builds, so there is nothing else to fetch. Until then, deploy with the Quick start
-above. There is no button yet.
+Once our packages are on npm, a Deploy to Cloudflare button will install Loopback from the
+repository alone, with no clone: the repository's root is the Worker, its inbox and everything it
+builds, so there is nothing else to fetch. Until then, deploy with the Quick start above. There is
+no button yet.
 
 ## Serve the inbox elsewhere
 
-By default the Worker serves our inbox from its assets. To serve the API alone, with the inbox on an
-origin of your own, set `LOOPBACK_INBOX_URL` to that origin on every deploy:
+By default the Worker serves our inbox from its assets. To serve the API alone, with a front end of
+your own on an origin of your own, set `LOOPBACK_INBOX_URL` to that origin on every deploy:
 
 ```sh
 LOOPBACK_INBOX_URL=https://inbox.example.com pnpm run deploy
 ```
 
-The Worker then carries no assets, answers CORS for that origin only, and links to
-`/w/<space>` and `/w/<space>/asks/<id>` on it. Your inbox has to serve those paths: build it with
-`@loopbacktools/app`.
+The Worker then carries no assets, answers CORS for that origin only, and links to `/w/<space>` and
+`/w/<space>/asks/<id>` on it. Any front end that serves those paths works with those links: build it
+on `@loopbacktools/client`, or on the OpenAPI document in any language ("Build your own inbox",
+below). Our inbox and app are an optional layer on the client, and serve those paths as they are.
 
 ## Free or Paid
 
@@ -194,8 +209,14 @@ CLOUDFLARE_ACCOUNT_ID=<your account id> \
   node scripts/cpu-report.ts loopback-cpu-check <when the check began>
 ```
 
-The copy is a Worker of its own, `loopback-cpu-check`, with its own inbox. Delete it afterwards with
-`pnpm exec cf workers delete loopback-cpu-check`.
+The copy is a Worker of its own, `loopback-cpu-check`, with its own inbox and its own bucket,
+`loopback-cpu-check-files`, which its first deploy provisions. `pnpm run deploy` refuses `--mode`,
+since it deploys the live Worker. Delete the copy afterwards, then empty and delete its bucket as in
+"Remove it" above, with `bucket=loopback-cpu-check-files`:
+
+```sh
+pnpm exec cf workers delete loopback-cpu-check
+```
 
 ## Connect an agent
 
@@ -240,11 +261,18 @@ header. Most clients take a configuration like this:
 Behind a login, through the JWT gate, agents sign in with OAuth instead and need no token in their
 configuration: [`docs/hosting.md`](docs/hosting.md) explains it.
 
-Every call that brings your reply waits for it, which can take minutes. Loopback sends a progress
-update every 25 seconds to keep the call alive, so a client that resets its timeout on progress, as
-Claude Code does, waits as long as it takes; one that caps tool calls at a fixed timeout needs that
-limit raised. Background tasks (`io.modelcontextprotocol/tasks`), which let an agent carry on while
-it waits, return once the generator Loopback's tools are built with supports them.
+A call that brings your reply waits for it, which can take minutes. Loopback sends a progress update
+every 25 seconds to keep the call alive, so a client that resets its timeout on progress, as Claude
+Code does, waits as long as it takes; one that caps tool calls at a fixed timeout needs that limit
+raised.
+
+A client that declares MCP's Tasks extension (`io.modelcontextprotocol/tasks`) needn't wait.
+`ask_question`, `request_review` and `send_briefing` answer it at once with a task, which it polls
+until you reply, so the agent carries on meanwhile. The other tools answer as before.
+
+Those three tools publish no `outputSchema` and return no `structuredContent`, whether they answer
+with a task or wait: the reply is JSON text in the result's `content`. A script that read
+`structuredContent` from them reads and parses the text instead.
 
 ## How it works
 
@@ -258,14 +286,19 @@ tools are generated from one TypeSpec contract, `@loopbacktools/contract`.
 
 ## Build your own inbox
 
-The whole web app is `@loopbacktools/app`: compose it with your own sign-in and workspaces, and it brings the inbox, its header, routing and the
-page on connecting agents. The inbox alone is React components,
-`@loopbacktools/inbox`, to render inside an app
-of your own: it reads and answers through the client you hand it, and moves between asks through
-your routes. It is built only on `@loopbacktools/client`,
-a client for the REST calls, the live event socket and the inbox state, with a promise API for any
-framework and an Effect service. The API is also described by an OpenAPI document, served at
-`/api/v1/openapi.json`, for clients in any language. The server (with the contract), and the client, inbox and web app, are built in
+Build a front end of your own on `@loopbacktools/client`: the REST calls, the live event socket and
+the inbox's state, with a promise API for any framework and an Effect service. It knows nothing of
+React or of our inbox. For a client in any language, the API is described by an OpenAPI document,
+served at `/api/v1/openapi.json`. Serve it with the API alone ("Serve the inbox elsewhere", above),
+and the Worker links to it.
+
+Our inbox is two optional layers on the client, to use as much of as suits you. `@loopbacktools/inbox`
+is React components, to render inside an app of your own: it reads and answers through the client
+you hand it, and moves between asks through your routes. `@loopbacktools/app` is the whole web app
+around them, composed with your own sign-in and workspaces: the inbox, its header, routing and the
+page on connecting agents. It is what this Worker serves.
+
+The server (with the contract), and the client, inbox and app, are built in
 `LoopBackTools/loopback-server` and `LoopBackTools/loopback-ui`; `vendor/` holds the releases this
 builds on, until they are on npm.
 
@@ -300,7 +333,7 @@ pnpm format           # oxfmt
 | `src/settings.ts`          | The settings that choose the gate, and where the inbox is, with the messages a bad one is answered by. |
 | `src/web`                  | The inbox this Worker serves: `@loopbacktools/app` on `@loopbacktools/client`.                         |
 | `cloudflare.config.ts`     | The Worker's config: `Space`, the `FILES` bucket, its settings, and the inbox as assets.               |
-| `scripts/deploy.ts`        | `pnpm run deploy`: reads the account, then one `cf deploy`.                                            |
+| `scripts/deploy.ts`        | `pnpm run deploy`: checks the install, reads the account, then one `cf deploy`.                        |
 | `vendor/`                  | The server and UI releases this builds on, held by `vendor/SOURCE` and `test/release.test.ts`.         |
 | `integrations/claude-code` | The Claude Code plugin.                                                                                |
 

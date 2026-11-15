@@ -34,6 +34,9 @@ pnpm run deploy
 Set either `LOOPBACK_TOKENS` or the JWT settings, never both: the deploy refuses both, or a JWT
 setting missing, before it deploys anything, with the words the Worker would answer with. A Worker
 moving from tokens to a login has its `LOOPBACK_TOKENS` secret deleted first; the deploy says how.
+The token gate keeps everything in one space, `default`, and the JWT gate opens the space a token's
+claim names, so after the move that space, its asks and its images, is reached only by a token whose
+space claim is `default`. Issue one for whoever should keep it, or the space is stranded.
 
 Keep `CF_VERSION_METADATA` in the Worker, under that name. For a while after a deploy, a space can
 go on running the code it started with while the new core calls it; with the core's version to
@@ -80,9 +83,10 @@ in, so an agent reading it on a JWT-gated deployment is told to use OAuth, and n
 token.
 
 The app this repository deploys signs in with a pasted credential, which suits the token gate.
-Behind a login, compose `@loopbacktools/app` with your own sign-in and
-workspaces, giving each workspace a client from `@loopbacktools/client`
-whose `token` is a function that returns a fresh JWT; the SDK calls it for every request.
+Behind a login, give your front end a client from `@loopbacktools/client` whose `token` is a
+function that returns a fresh JWT; the client calls it for every request. Build the front end on
+that client ("Bring your own head", below), or compose `@loopbacktools/app` with your own sign-in
+and workspaces, giving each workspace such a client.
 
 ## Bring your own edge
 

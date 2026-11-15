@@ -25,8 +25,11 @@ These are the boundaries a report is most useful against:
   it in constant time with every person's, and refuses a map with a short, guessable or shared
   token. The inbox's event socket opens with a single-use ticket that lapses within a minute, never
   a token.
-- **The core.** The core has no address of its own, because it is not a separate Worker: it is
-  reached in-process, by the edge in the same Worker. It believes the caller its edge names.
+- **The core.** The core is not a separate Worker: the edge reaches it in-process, through the
+  Worker's own `Core` export, and the core believes the caller it is handed. It has no route or URL,
+  but `Core` is a named entrypoint, so another Worker on the same Cloudflare account can bind it and
+  name any caller. That is same-account trust: whoever can deploy a Worker to the account can open
+  every space in the deployment.
 - **Image uploads.** An upload URL is a single-use capability, valid for fifteen minutes, for one
   image type and a fixed size limit. A review can show only images its own space holds.
 - **The inbox.** Its files are served with a content security policy that allows scripts only from
