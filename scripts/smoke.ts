@@ -108,7 +108,14 @@ await check("a blocking ask_question wakes within 5 s of the reply", async () =>
 	const result = await call;
 	const woke = Date.now() - replied;
 	expect(result.isError !== true, `the tool failed: ${JSON.stringify(result.content)}`);
-	const body = result.structuredContent as { askId?: string; reply?: { text?: string } };
+	// From 0.8 the reply is JSON text, with no structured content; 0.7 sent both.
+	const text = (result.content as { type: string; text?: string }[] | undefined)?.find(
+		(block) => block.type === "text",
+	)?.text;
+	const body = (result.structuredContent ?? JSON.parse(text ?? "{}")) as {
+		askId?: string;
+		reply?: { text?: string };
+	};
 	expect(body.askId === askId && body.reply?.text === "Smoke.", JSON.stringify(body));
 	expect(woke < 5_000, `woke ${woke} ms after the reply`);
 	return `${askId}, woke ${woke} ms after the reply`;
