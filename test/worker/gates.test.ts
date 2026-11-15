@@ -125,6 +125,9 @@ describe("the gate a deployment's settings choose", () => {
 				'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": "<token>"} with a token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.',
 			),
 		);
+		// It is a token gate still, with no tokens: what it tells agents needs none.
+		const llms = await fetchWorker(`${ORIGIN}/llms.txt`, {}, { LOOPBACK_TOKENS: undefined });
+		expect(llms.status).toBe(200);
 	});
 
 	it("says how to move from LOOPBACK_TOKEN when only that is set", async () => {
@@ -148,6 +151,30 @@ describe("the gate a deployment's settings choose", () => {
 			expect(await response.json()).toEqual(
 				notConfigured(`${setting} is not set; a JWT-gated deployment needs it.`),
 			);
+		},
+	);
+
+	// Settings that choose no gate can't say where an agent signs in either, so what the deployment
+	// tells agents is the same 500.
+	it.each([
+		[
+			"both gates' settings",
+			{ ...JWT, LOOPBACK_TOKENS: JSON.stringify(TOKENS) },
+			"Both LOOPBACK_TOKENS and LOOPBACK_JWKS_URL are set. Set one: tokens for a single space, or the JWT settings for a space per tenant.",
+		],
+		[
+			"a missing JWT setting",
+			{ ...JWT, LOOPBACK_JWT_ISSUER: undefined },
+			"LOOPBACK_JWT_ISSUER is not set; a JWT-gated deployment needs it.",
+		],
+	])(
+		"answers llms.txt and its resource metadata with the 500, given %s",
+		async (_case, settings, message) => {
+			for (const path of ["/llms.txt", "/.well-known/oauth-protected-resource"]) {
+				const response = await fetchWorker(`${ORIGIN}${path}`, {}, settings);
+				expect(response.status, path).toBe(500);
+				expect(await response.json(), path).toEqual(notConfigured(message));
+			}
 		},
 	);
 

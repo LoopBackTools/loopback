@@ -60,18 +60,28 @@ export const missingJwtSetting = (name: string) =>
 const valueOf = (value: string | undefined) => (value === "" ? undefined : value);
 
 /**
- * The gate of a deployment that can't say who anyone is: every call it is asked to let in is answered
- * as a 500 that says why, as the token gate answers a map it can't trust.
+ * A token gate with no tokens to take: every call it is asked to let in is answered as a 500 that
+ * says why, as the token gate answers a map it can't trust. Like any token gate, it sends no one to an
+ * authorization server.
  */
-const refused = (message: string): Gate => ({
+const tokensRefused = (message: string): Gate => ({
 	authenticate: () => Effect.die(new NotConfigured(message)),
 	authorizationServers: Effect.succeed([]),
 });
 
-/** The JWT gate, from its settings, or refused for the first required one missing. */
+/**
+ * Settings that choose no gate, or a JWT gate without what it needs: the deployment can say neither
+ * who anyone is nor where they sign in, so both are answered as a 500 that says why.
+ */
+const noGate = (message: string): Gate => {
+	const dies = Effect.die(new NotConfigured(message));
+	return { authenticate: () => dies, authorizationServers: dies };
+};
+
+/** The JWT gate, from its settings, or no gate for the first required one missing. */
 const jwtGateFrom = (settings: Settings): Gate => {
 	const missing = JWT_REQUIRED.find((name) => valueOf(settings[name]) === undefined);
-	if (missing !== undefined) return refused(missingJwtSetting(missing));
+	if (missing !== undefined) return noGate(missingJwtSetting(missing));
 	// Each is set: the defaults are never taken.
 	const {
 		LOOPBACK_JWKS_URL: jwksUrl = "",
@@ -100,11 +110,11 @@ const jwtGateFrom = (settings: Settings): Gate => {
 export const gateFrom = (settings: Settings): Gate => {
 	const tokens = settings.LOOPBACK_TOKENS;
 	const jwks = valueOf(settings.LOOPBACK_JWKS_URL);
-	if (valueOf(tokens) !== undefined && jwks !== undefined) return refused(BOTH_GATES);
+	if (valueOf(tokens) !== undefined && jwks !== undefined) return noGate(BOTH_GATES);
 	if (jwks !== undefined) return jwtGateFrom(settings);
 	if (tokens !== undefined) return tokensGate(tokens);
-	if (valueOf(settings.LOOPBACK_TOKEN) !== undefined) return refused(OLD_TOKEN);
-	return refused(NO_TOKENS);
+	if (valueOf(settings.LOOPBACK_TOKEN) !== undefined) return tokensRefused(OLD_TOKEN);
+	return tokensRefused(NO_TOKENS);
 };
 
 /**

@@ -2,12 +2,13 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { inboxOrigin } from "./scripts/inbox.ts";
 
 /**
- * Whether the deploy serves the API alone, its inbox elsewhere: `LOOPBACK_INBOX_URL` is set, as
+ * Whether the deploy serves the API alone, its inbox elsewhere: `LOOPBACK_INBOX_URL` names it, read as
  * cloudflare.config.ts reads it, and the Worker has no assets.
  */
-const apiAlone = (process.env["LOOPBACK_INBOX_URL"] ?? "") !== "";
+const apiAlone = inboxOrigin() !== undefined;
 
 // The Worker and its inbox, from cloudflare.config.ts: one build, and one Worker in `pnpm dev`. Serving
 // the API alone, the build is the Worker's alone: the inbox's page isn't built, so nothing is uploaded

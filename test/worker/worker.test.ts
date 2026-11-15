@@ -1,6 +1,31 @@
 import type { UploadTicket } from "@loopbacktools/contract";
 import { describe, expect, it } from "vitest";
-import { api, BASE, connect, fetchWorker, opened, ORIGIN, reply, textOf } from "./helpers.ts";
+import {
+	api,
+	BASE,
+	connect,
+	fetchWorker,
+	opened,
+	ORIGIN,
+	reply,
+	textOf,
+	TOKENS,
+} from "./helpers.ts";
+
+/** The first message an accepted event socket receives, after which the socket is closed. */
+const firstFrame = async (response: Response): Promise<{ readonly type?: string }> => {
+	const socket = response.webSocket;
+	if (socket === null) throw new Error(`No socket: HTTP ${response.status}`);
+	const arrived = new Promise<{ readonly type?: string }>((resolve) => {
+		socket.addEventListener("message", (event) => resolve(JSON.parse(String(event.data))), {
+			once: true,
+		});
+	});
+	socket.accept();
+	const frame = await arrived;
+	socket.close();
+	return frame;
+};
 
 /**
  * The Worker as a deployment runs it, called through its own `fetch`: the edge in front, and the
@@ -80,11 +105,37 @@ describe("the Worker", () => {
 		await client.close();
 	}, 30_000);
 
-	it("answers a route the API doesn't have with its JSON 404, not the inbox's page", async () => {
+	// That the API's routes run before the inbox's page is the deployed config's `runWorkerFirst`,
+	// which test/config.test.ts holds; this Worker has no assets.
+	it("answers a route the API doesn't have with its JSON 404", async () => {
 		const response = await api("/nope");
 		expect(response.status).toBe(404);
 		expect(response.headers.get("Content-Type")).toMatch(/^application\/json\b/);
 		expect(await response.json()).toEqual({ code: "not_found", message: "No such route." });
+	});
+
+	it("opens the inbox's event socket from the core in the Worker, with a token or a ticket", async () => {
+		const opened = await fetchWorker(`${BASE}/events`, {
+			headers: {
+				Upgrade: "websocket",
+				"Sec-WebSocket-Protocol": "loopback.v1",
+				Authorization: `Bearer ${TOKENS.owner}`,
+			},
+		});
+		expect(opened.status).toBe(101);
+		expect((await firstFrame(opened)).type).toBe("snapshot");
+
+		const issued = await api("/events/tickets", { method: "POST" });
+		expect(issued.status).toBe(201);
+		const { ticket } = (await issued.json()) as { ticket: string };
+		const ticketed = await fetchWorker(`${BASE}/events`, {
+			headers: {
+				Upgrade: "websocket",
+				"Sec-WebSocket-Protocol": `loopback.v1, loopback.ticket.${ticket}`,
+			},
+		});
+		expect(ticketed.status).toBe(101);
+		expect((await firstFrame(ticketed)).type).toBe("snapshot");
 	});
 
 	it("links an agent to the inbox on its own origin", async () => {

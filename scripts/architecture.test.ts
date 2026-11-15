@@ -18,7 +18,8 @@ import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "..");
 
-const SOURCE = /\.(ts|tsx)$/;
+/** Code a part can hold: TypeScript, JSX, and JavaScript a file may be written in instead. */
+const SOURCE = /\.(ts|tsx|js|mjs)$/;
 
 /** Every source file under a folder, relative to the repo, leaving out installed packages. */
 const filesIn = async (folder: string): Promise<string[]> =>
@@ -71,7 +72,8 @@ const allows = (allowed: readonly string[], specifier: string) =>
 /**
  * The modules a file names, read by a JavaScript lexer from the file with TypeScript's own syntax
  * erased, type-only imports kept as imports: a type is a dependency too. JSX is erased with it, so
- * the lexer reads only the imports at the top of a `.tsx` file.
+ * the lexer reads only the imports at the top of a `.tsx` file, and every `import("…")` of a named
+ * module, wherever it is.
  */
 const importsOf = async (file: string): Promise<string[]> => {
 	await init();
@@ -86,9 +88,15 @@ const importsOf = async (file: string): Promise<string[]> => {
 				) ?? []
 			).join("\n")
 		: typesAsValues;
-	return parse(stripTypeScriptTypes(imports, { mode: "strip" }))[0].flatMap((entry) =>
+	const read = parse(stripTypeScriptTypes(imports, { mode: "strip" }))[0].flatMap((entry) =>
 		typeof entry.specifier === "string" ? [entry.specifier] : [],
 	);
+	const dynamic = file.endsWith(".tsx")
+		? [...source.matchAll(/import\(\s*["']([^"']+)["']/g)].flatMap(([, specifier]) =>
+				specifier === undefined ? [] : [specifier],
+			)
+		: [];
+	return [...read, ...dynamic];
 };
 
 /** Where a relative import in `file` leads, relative to the repo. */
@@ -115,7 +123,7 @@ const offenders = async ({ files, holds, allowed }: Part) => {
 /** Where code that isn't a test lives: the Worker, its scripts, the integrations, and the root's configs. */
 const untested = async () => [
 	...(await filesIn("src")),
-	...(await filesIn("scripts")).filter((file) => !/\.test\.tsx?$/.test(file)),
+	...(await filesIn("scripts")).filter((file) => !/\.test\.(ts|tsx|js|mjs)$/.test(file)),
 	...(await filesIn("integrations")).filter((file) => !file.split("/").includes("test")),
 	...(await readdir(root)).filter((name) => SOURCE.test(name)),
 ];
