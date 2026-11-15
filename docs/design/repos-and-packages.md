@@ -239,3 +239,56 @@ Each step leaves every repo green, and nothing is published until the footprint 
 - **`loopback-ui` for the UI repo,** and `inbox` and `app` keeping their names. The front-end names were
   left for the front-end talk.
 - **Hosted's dispatch router stays in hosted, behind the `cores` port.** Only hosted dispatches.
+
+## Calls made while building step 1 (each can be overruled)
+
+- **Ports are plain interfaces,** each `(env) => X`, built once per env object. The gate keeps its
+  Effect signature.
+- **Routes and tools are generated once,** inside `server`. A deployment writes none.
+- **Every gate sets `workspace = space` today.** A workspace names a core, a space is where its asks
+  live.
+- **Revision 3 puts the workspace first** in tickets and upload addresses:
+  `/uploads/<workspace>/<space object id>/<token>`. The middle part is the core's object id for the
+  space, not its name.
+- **A revision 2 address is read with `workspace = spaceId`.** Only one-core deployments issued
+  them, and their `cores.of` ignores the workspace, so routing is still right. A core per workspace
+  never issued one.
+- **The inbox port is a URL builder.** "No inbox of ours" is a deployment pointing it at its own
+  front end. That needed no contract change.
+- **A core that is behind answers 503 `core.retry_later`** with `Retry-After`, in every deployment.
+- **The core is reached on first use.** `initialize`, `tools/list` and `open_inbox` never resolve it
+  or check its revision, so an agent connects while a core updates and is told to retry on its first
+  tool call.
+- **An MCP task is bound to the caller's space.** Its id is `<operation>:<askId>:<turn>`, and the core
+  holds the task, so the edge stores nothing.
+- **`ask_question`, `request_review` and `send_briefing` publish no `outputSchema`.** The SDK refuses a
+  task from a tool that publishes one. Every client reads the reply as JSON text, with no
+  `structuredContent`. It is in the release notes.
+- **`admit` answers a structured `Refusal`,** which each surface words in its own terms, and
+  `Admitted` carries the token's `claims`. On MCP a refused agent still connects, lists tools and
+  collects replies to asks it opened; each new tool call is answered with the refusal's message. An
+  entitlement stamped at login is read with no per-request lookup.
+- **The release check hashes installed files against the manifest `server` ships,** so it reads the
+  same before and after publishing.
+  - `checkRelease(root, release, pin)` takes the release the deployment pins, so a fork packed with
+    our script does not pass on its own manifest.
+  - The manifest also records each direct dependency and peer: its version and a digest of its
+    folder. Judging by contents, not folder names, catches patches, overrides, other registries and
+    forks installed by `file:`, git or alias.
+  - A workspace root with no readable pnpm state fails the check.
+- **The check's limits:** transitive dependencies, a fork hidden in a nested folder or under another
+  letter case, bundler and runtime aliasing (`alias`, tsconfig `paths`), a `link:` folder's own
+  `node_modules`, and an install script that writes into its own folder. It covers drift made
+  through the package manager, which is what the condition names.
+
+### For step 4
+
+- A deployment's `Cores` adapter rethrows its retry signal as `RetryLater`. The edge recognises the
+  class. A plain `Error` from a core or a control plane crosses RPC and answers 500.
+- Measure on the real edge that `env` is the same object across requests, and the CPU saved by
+  building once. Both held in workerd and are unmeasured on the edge.
+- A request that needs no login (ticket, upload) feeds the revision memo workspace names the caller
+  chooses. Each new one costs a `revision()` call, and 10,000 flush the memo. `cores.of` should answer
+  an unknown workspace cheaply.
+- Remove the `typespec-http-mcp@0.9.0` age exclude from `pnpm-workspace.yaml` in `loopback-server`
+  once the release is a day old.
