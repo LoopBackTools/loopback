@@ -21,7 +21,18 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { allPages, type Observed, observedFrom, planDeploy } from "./deploy-plan.ts";
+import {
+	allPages,
+	checkDeployed,
+	latestVersionId,
+	namespacesPage,
+	type Observed,
+	observedFrom,
+	planDeploy,
+	secretsOf,
+	Unreadable,
+	versionOf,
+} from "./deploy-plan.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const CF = join(root, "node_modules/.bin/cf");
@@ -60,42 +71,30 @@ const cf = (args: readonly string[], about: "account" | "worker" = "account"): u
 	}
 };
 
-const records = (value: unknown, key?: string): readonly Record<string, unknown>[] => {
-	const list =
-		key !== undefined && typeof value === "object" && value !== null && key in value
-			? (value as Record<string, unknown>)[key]
-			: value;
-	return Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
-};
-
-/** The Worker's current version: the one its latest deployment sends all its traffic to. */
+/**
+ * The Worker's current version, or `undefined` when the Worker doesn't exist. A Worker that does
+ * exist must give a deployment, a version and its bindings (scripts/deploy-plan.ts), or the read stops.
+ */
 const currentVersion = (worker: string): Record<string, unknown> | undefined => {
-	const deployments = records(
-		cf(["workers", "deployments", "list", "--worker", worker], "worker"),
-		"deployments",
-	);
-	const latest = deployments.toSorted((a, b) =>
-		String(b["created_on"]).localeCompare(String(a["created_on"])),
-	)[0];
-	const versionId = records(latest?.["versions"])[0]?.["version_id"];
-	if (typeof versionId !== "string") return undefined;
-	const version = cf(["workers", "versions", "get", "--worker-id", worker, versionId], "worker");
-	return typeof version === "object" && version !== null
-		? (version as Record<string, unknown>)
-		: undefined;
+	const deployments = cf(["workers", "deployments", "list", "--worker", worker], "worker");
+	if (deployments === undefined) return undefined;
+	const versionId = latestVersionId(deployments);
+	return versionOf(cf(["workers", "versions", "get", "--worker-id", worker, versionId]));
 };
 
 /** What the account holds of the deployment named `name`. */
-const observe = (name: string): Observed =>
-	observedFrom(name, {
+const observe = (name: string): Observed => {
+	const secrets = cf(["workers", "secrets", "list", "--worker", name], "worker");
+	return observedFrom(name, {
 		namespaces: allPages((page) =>
-			records(
+			namespacesPage(
 				cf(["durable-objects", "namespaces", "list", "--page", String(page), "--per-page", "100"]),
 			),
 		),
 		version: currentVersion(name),
-		secrets: records(cf(["workers", "secrets", "list", "--worker", name], "worker")),
+		secrets: secrets === undefined ? [] : secretsOf(secrets),
 	});
+};
 
 /**
  * `LOOPBACK_TOKENS` as the secrets file gives it, as `cf deploy` reads the file: JSON, or dotenv,
@@ -126,6 +125,12 @@ const tokensIn = (file: string | undefined): string | undefined => {
 
 const main = () => {
 	const name = process.env["LOOPBACK_NAME"] || "loopback";
+	const account = process.env["CLOUDFLARE_ACCOUNT_ID"];
+	if (account === undefined || account === "") {
+		throw new Failed(
+			"CLOUDFLARE_ACCOUNT_ID is not set. Set it to the account to deploy to, so the deploy reads and changes that account and no other.",
+		);
+	}
 	const dryRun = process.argv.includes("--dry-run");
 	const secretsFile = argument("--secrets-file");
 	const tokens = tokensIn(secretsFile);
@@ -144,23 +149,34 @@ const main = () => {
 	const plan = planDeploy(observed, { name, jwt, ...(tokens === undefined ? {} : { tokens }) });
 	if (plan.kind === "refuse") throw new Failed(plan.reason);
 	console.log(
-		`The plan: deploy ${name}${plan.filesBucket === undefined ? ", provisioning its bucket" : `, keeping the bucket ${plan.filesBucket}`}.`,
+		`The plan: deploy ${name} to account ${account}${plan.filesBucket === undefined ? ", provisioning its bucket" : `, keeping the bucket ${plan.filesBucket}`}.`,
 	);
 	if (dryRun) return;
 
 	const env: NodeJS.ProcessEnv = { ...process.env, LOOPBACK_NAME: name };
 	if (plan.filesBucket !== undefined) env["LOOPBACK_FILES_BUCKET"] = plan.filesBucket;
-	const args = ["deploy"];
+	// Upgrading, `cf` refuses rather than provisions a new bucket if the name never reaches the config.
+	const args = plan.filesBucket === undefined ? ["deploy"] : ["deploy", "--no-provision"];
 	if (secretsFile !== undefined) args.push("--secrets-file", resolve(secretsFile));
 	const done = spawnSync(CF, args, { cwd: root, env, stdio: "inherit" });
 	if (done.status !== 0) throw new Failed("Stopped: `cf deploy` failed. Run the deploy again.");
+	const after = observe(name);
+	const wrong = checkDeployed(after, plan.filesBucket);
+	console.log(
+		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space and binds ${after.filesBucket ?? "no FILES bucket"}.`,
+	);
+	if (wrong !== undefined) {
+		throw new Failed(
+			`The deploy ran, but ${wrong}: ${JSON.stringify(after)}. Stop, and report it.`,
+		);
+	}
 	console.log(`Deployed ${name}.`);
 };
 
 try {
 	main();
 } catch (error) {
-	if (error instanceof Failed) {
+	if (error instanceof Failed || error instanceof Unreadable) {
 		console.error(error.message);
 		process.exitCode = 1;
 	} else {

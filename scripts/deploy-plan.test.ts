@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
 	allPages,
+	checkDeployed,
 	filesBucketOf,
+	latestVersionId,
+	namespacesPage,
 	type Observed,
 	observedFrom,
 	planDeploy,
+	secretsOf,
 	spaceHolders,
+	Unreadable,
+	versionOf,
 } from "./deploy-plan.ts";
 
 /**
@@ -16,10 +22,11 @@ import {
 const TOKENS = JSON.stringify({ owner: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c" });
 
 /** An account holding nothing of this deployment. */
-const nothing: Observed = { holdsSpace: false, coreHoldsSpace: false, secrets: [] };
+const nothing: Observed = { exists: false, holdsSpace: false, coreHoldsSpace: false, secrets: [] };
 
 /** An install of 0.7 or later: the Worker holds the spaces and the bucket, with its tokens. */
 const installed: Observed = {
+	exists: true,
 	holdsSpace: true,
 	coreHoldsSpace: false,
 	filesBucket: "loopback-files",
@@ -39,6 +46,20 @@ describe("a deploy's plan", () => {
 		expect(planDeploy(installed, { tokens: TOKENS })).toEqual({
 			kind: "deploy",
 			filesBucket: "loopback-files",
+		});
+	});
+
+	it("upgrades a live 0.7 install: its LOOPBACK_TOKEN is replaced by the tokens given, keeping its bucket", () => {
+		expect(planDeploy({ ...installed, secrets: ["LOOPBACK_TOKEN"] }, { tokens: TOKENS })).toEqual({
+			kind: "deploy",
+			filesBucket: "loopback-files",
+		});
+	});
+
+	it("refuses a Worker that exists but holds no Space, which no deploy of this shape leaves", () => {
+		expect(planDeploy({ ...installed, holdsSpace: false }, {})).toEqual({
+			kind: "refuse",
+			reason: expect.stringMatching(/loopback exists but holds no Space/),
 		});
 	});
 
@@ -130,11 +151,12 @@ describe("a JWT-gated deploy", () => {
 });
 
 describe("the account, as `cf` prints it", () => {
-	// Shapes recorded from cf 1.0.0-beta.24 on GingerBelle, 2026-11-11, as the vault's Cloudflare
-	// tooling notes record them: `workers versions get` prints bindings, annotations and exports at
-	// the top level; a FILES R2 binding is { name, type: "r2_bucket", bucket_name }; the namespace
-	// list is paged with --page and --per-page until a page is empty; a namespace names its class
-	// and the Worker (script) that holds it.
+	// Measured (the vault's Cloudflare tooling note, cf 1.0.0-beta.24 on GingerBelle, 2026-11-11):
+	// `workers versions get` prints bindings, annotations and exports at the top level, and a FILES
+	// R2 binding is { name, type: "r2_bucket", bucket_name }. Carried from the old `observe`, never
+	// recorded again: a namespace's `class` and `script`, the deployments list's `deployments` with
+	// each one's `versions[].version_id`, and the secrets list's `name`. Unmeasured: that
+	// `--page`/`--per-page` paging ends with an empty array, and a record's `id`.
 	const version = {
 		id: "9294caec-ef88-404c-a6f0-9853a08094a7",
 		annotations: { "workers/triggered_by": "upload" },
@@ -179,6 +201,7 @@ describe("the account, as `cf` prints it", () => {
 				secrets: [{ name: "LOOPBACK_TOKENS", type: "secret_text" }, { type: "odd" }],
 			}),
 		).toEqual({
+			exists: true,
 			holdsSpace: true,
 			coreHoldsSpace: true,
 			filesBucket: "loopback-rehearsal-files",
@@ -190,6 +213,7 @@ describe("the account, as `cf` prints it", () => {
 		expect(
 			observedFrom("loopback", { namespaces: page1.slice(0, 1), version: undefined, secrets: [] }),
 		).toEqual({
+			exists: false,
 			holdsSpace: false,
 			coreHoldsSpace: false,
 			secrets: [],
@@ -205,5 +229,89 @@ describe("the account, as `cf` prints it", () => {
 		});
 		expect(all).toEqual([...page1, ...page2]);
 		expect(asked).toEqual([1, 2, 3]);
+	});
+
+	it("stops when a page repeats a record already seen, rather than loop", () => {
+		expect(() => allPages(() => page1)).toThrow(Unreadable);
+	});
+});
+
+describe("an account read that can't be trusted stops the deploy", () => {
+	it("refuses a namespaces page that isn't an array, as an envelope that changed would be", () => {
+		expect(() => namespacesPage({ data: [] })).toThrow(Unreadable);
+		expect(() => namespacesPage(undefined)).toThrow(Unreadable);
+		expect(namespacesPage([])).toEqual([]);
+	});
+
+	it("refuses a secrets list that isn't an array", () => {
+		expect(() => secretsOf({ data: [{ name: "LOOPBACK_TOKENS" }] })).toThrow(Unreadable);
+		expect(secretsOf([{ name: "LOOPBACK_TOKENS" }])).toEqual([{ name: "LOOPBACK_TOKENS" }]);
+	});
+
+	const deployment = (versions: unknown) => ({
+		deployments: [
+			{
+				id: "old",
+				created_on: "2026-11-01T00:00:00Z",
+				versions: [{ version_id: "v0", percentage: 100 }],
+			},
+			{ id: "new", created_on: "2026-11-10T00:00:00Z", versions },
+		],
+	});
+
+	it("takes the latest deployment's one version, sent all the traffic", () => {
+		expect(latestVersionId(deployment([{ version_id: "v1", percentage: 100 }]))).toBe("v1");
+	});
+
+	it("refuses a deployments result without a deployments array, or an empty one", () => {
+		expect(() => latestVersionId({ data: [] })).toThrow(Unreadable);
+		expect(() => latestVersionId({ deployments: [] })).toThrow(Unreadable);
+	});
+
+	it("refuses a latest deployment that gives no version_id", () => {
+		expect(() => latestVersionId(deployment([{ percentage: 100 }]))).toThrow(Unreadable);
+		expect(() => latestVersionId(deployment([]))).toThrow(Unreadable);
+	});
+
+	it("refuses a split deployment: more than one version, or one below 100%", () => {
+		expect(() =>
+			latestVersionId(
+				deployment([
+					{ version_id: "v1", percentage: 50 },
+					{ version_id: "v2", percentage: 50 },
+				]),
+			),
+		).toThrow(/split/);
+		expect(() => latestVersionId(deployment([{ version_id: "v1", percentage: 90 }]))).toThrow(
+			/split/,
+		);
+	});
+
+	it("refuses a version without a bindings array", () => {
+		expect(() => versionOf({ id: "v1", annotations: {} })).toThrow(Unreadable);
+		expect(() => versionOf({ result: { bindings: [] } })).toThrow(Unreadable);
+		expect(() => versionOf(undefined)).toThrow(Unreadable);
+		expect(versionOf({ bindings: [] })).toEqual({ bindings: [] });
+	});
+});
+
+describe("the account after a deploy", () => {
+	it("holds the spaces and binds the bucket the deploy kept", () => {
+		expect(checkDeployed(installed, "loopback-files")).toBeUndefined();
+		expect(checkDeployed(installed, undefined)).toBeUndefined();
+	});
+
+	it("is wrong when the Worker holds no Space", () => {
+		expect(checkDeployed({ ...installed, holdsSpace: false }, "loopback-files")).toMatch(
+			/doesn't hold the spaces/,
+		);
+	});
+
+	it("is wrong when the version binds another bucket, or none, than the one kept", () => {
+		expect(checkDeployed({ ...installed, filesBucket: "fresh" }, "loopback-files")).toMatch(
+			/binds fresh.*loopback-files/,
+		);
+		const { filesBucket: _, ...none } = installed;
+		expect(checkDeployed(none, "loopback-files")).toMatch(/binds no FILES bucket/);
 	});
 });

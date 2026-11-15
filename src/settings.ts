@@ -104,15 +104,18 @@ const jwtGateFrom = (settings: Settings): Gate => {
 };
 
 /**
- * Why `LOOPBACK_INBOX_URL` can't be read, if it can't: the deploy refuses such a value before it
- * builds anything, and a Worker given one by hand is answered as any misconfigured deployment is.
+ * `LOOPBACK_INBOX_URL`, read once: the origin it names (none when it is unset), or why it can't be
+ * read. The deploy refuses such a value before it builds anything, and a Worker given one by hand is
+ * answered as any misconfigured deployment is.
  */
-const inboxProblem = (settings: Settings): string | undefined => {
+const inboxSetting = (
+	settings: Settings,
+): { readonly origin?: string; readonly problem?: string } => {
 	try {
-		inboxOrigin(settings.LOOPBACK_INBOX_URL);
-		return undefined;
+		const origin = inboxOrigin(settings.LOOPBACK_INBOX_URL);
+		return origin === undefined ? {} : { origin };
 	} catch (error) {
-		return error instanceof Error ? error.message : String(error);
+		return { problem: error instanceof Error ? error.message : String(error) };
 	}
 };
 
@@ -123,8 +126,8 @@ const inboxProblem = (settings: Settings): string | undefined => {
  * person to.
  */
 export const gateFrom = (settings: Settings): Gate => {
-	const badInbox = inboxProblem(settings);
-	if (badInbox !== undefined) return noGate(badInbox);
+	const { problem } = inboxSetting(settings);
+	if (problem !== undefined) return noGate(problem);
 	const tokens = settings.LOOPBACK_TOKENS;
 	const jwks = valueOf(settings.LOOPBACK_JWKS_URL);
 	if (valueOf(tokens) !== undefined && jwks !== undefined) return noGate(BOTH_GATES);
@@ -139,9 +142,8 @@ export const gateFrom = (settings: Settings): Gate => {
  * unless `LOOPBACK_INBOX_URL` names another, which serves the app's paths.
  */
 export const inboxFrom = (settings: Settings): Inbox => {
-	// A value that can't be read is already every call's 500 (gateFrom); here it links nowhere new.
-	const elsewhere =
-		inboxProblem(settings) === undefined ? inboxOrigin(settings.LOOPBACK_INBOX_URL) : undefined;
+	// A value that can't be read is already every call's 500 (gateFrom): it has no origin here.
+	const elsewhere = inboxSetting(settings).origin;
 	if (elsewhere === undefined) return APP_INBOX;
 	return {
 		home: () => elsewhere,

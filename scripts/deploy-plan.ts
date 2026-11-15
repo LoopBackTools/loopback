@@ -18,6 +18,8 @@ import {
 
 /** What the account holds of a deployment, as `scripts/deploy.ts` reads it. */
 export interface Observed {
+	/** `<name>` exists: it has a deployment. */
+	readonly exists: boolean;
 	/** A `Space` namespace belongs to `<name>`: it exists and holds the spaces. */
 	readonly holdsSpace: boolean;
 	/** A `Space` namespace belongs to `<name>-core`: the unreleased two-Worker shape. */
@@ -75,6 +77,11 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 			`This install runs the unreleased two-Worker shape: move Space from ${name}-core into ${name} first (see docs).`,
 		);
 	}
+	if (observed.exists && !observed.holdsSpace) {
+		return refuse(
+			`${name} exists but holds no Space namespace, which no deploy of one Worker leaves, and deploying would give it new spaces beside whatever it held. Stop, and report it with the output of \`cf durable-objects namespaces list\`.`,
+		);
+	}
 	if (observed.holdsSpace && observed.filesBucket === undefined) {
 		return refuse(
 			`${name} holds the spaces but binds no FILES bucket, so a deploy would leave their images behind. Stop, and report it.`,
@@ -124,6 +131,7 @@ export const observedFrom = (name: string, read: Read): Observed => {
 	const holders = spaceHolders(read.namespaces);
 	const filesBucket = filesBucketOf(read.version);
 	return {
+		exists: read.version !== undefined,
 		holdsSpace: holders.has(name),
 		coreHoldsSpace: holders.has(`${name}-core`),
 		...(filesBucket === undefined ? {} : { filesBucket }),
@@ -133,14 +141,105 @@ export const observedFrom = (name: string, read: Read): Observed => {
 	};
 };
 
-/** Every record of a paged list, read page by page from 1 until a page is empty. */
+/**
+ * A read of the account that can't be trusted: `cf` printed something other than what was asked for,
+ * as an envelope that changed would. Reading nothing where something is would plan the spaces away,
+ * so the deploy stops instead.
+ */
+export class Unreadable extends Error {
+	override readonly name = "Unreadable";
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const arrayOf = (value: unknown, what: string): readonly Record<string, unknown>[] => {
+	if (!Array.isArray(value) || !value.every(isRecord)) {
+		throw new Unreadable(
+			`${what} was not a list of records: ${JSON.stringify(value)?.slice(0, 200)}`,
+		);
+	}
+	return value;
+};
+
+/** One page of the account's Durable Object namespaces, which must be a list. */
+export const namespacesPage = (value: unknown): readonly Record<string, unknown>[] =>
+	arrayOf(value, "`cf durable-objects namespaces list`");
+
+/** The Worker's secrets, which must be a list. */
+export const secretsOf = (value: unknown): readonly Record<string, unknown>[] =>
+	arrayOf(value, "`cf workers secrets list`");
+
+/**
+ * The version the Worker's latest deployment sends all its traffic to, from the deployments result:
+ * an object with a `deployments` list, the latest of which holds exactly one version at 100%. A
+ * deployment split between versions has no one current version, so it is refused.
+ */
+export const latestVersionId = (value: unknown): string => {
+	const what = "`cf workers deployments list`";
+	if (!isRecord(value)) throw new Unreadable(`${what} was not an object with deployments`);
+	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
+	const latest = deployments.toSorted((a, b) =>
+		String(b["created_on"]).localeCompare(String(a["created_on"])),
+	)[0];
+	if (latest === undefined) throw new Unreadable(`${what} gave no deployment`);
+	const versions = arrayOf(latest["versions"], `${what}'s latest deployment's versions`);
+	const [only, ...others] = versions;
+	if (
+		others.length > 0 ||
+		(only !== undefined && only["percentage"] !== undefined && only["percentage"] !== 100)
+	) {
+		throw new Unreadable(
+			`The latest deployment is split between versions, so no one version is current: ${JSON.stringify(versions)}`,
+		);
+	}
+	const id = only?.["version_id"];
+	if (typeof id !== "string")
+		throw new Unreadable(`${what}'s latest deployment gave no version_id`);
+	return id;
+};
+
+/** A version as `cf workers versions get` prints it: an object with its `bindings` at the top level. */
+export const versionOf = (value: unknown): Record<string, unknown> => {
+	if (!isRecord(value) || !Array.isArray(value["bindings"])) {
+		throw new Unreadable(
+			`\`cf workers versions get\` printed no bindings at its top level: ${JSON.stringify(value)?.slice(0, 200)}`,
+		);
+	}
+	return value;
+};
+
+/**
+ * Every record of a paged list, read page by page from 1 until a page is empty. A page that repeats
+ * a record already read (by its `id`) is a list that would not end, and stops the read.
+ */
 export const allPages = (
 	read: (page: number) => readonly Record<string, unknown>[],
 ): readonly Record<string, unknown>[] => {
 	const all: Record<string, unknown>[] = [];
+	const seen = new Set<unknown>();
 	for (let page = 1; ; page++) {
 		const records = read(page);
 		if (records.length === 0) return all;
+		for (const record of records) {
+			const id = record["id"];
+			if (id !== undefined) {
+				if (seen.has(id))
+					throw new Unreadable(`Page ${page} repeats the record ${JSON.stringify(id)}.`);
+				seen.add(id);
+			}
+		}
 		all.push(...records);
 	}
+};
+
+/** What is wrong with the account after the deploy, if anything: the Worker holds the spaces, and binds the bucket kept. */
+export const checkDeployed = (after: Observed, kept: string | undefined): string | undefined => {
+	if (!after.holdsSpace) return "the Worker doesn't hold the spaces";
+	if (kept !== undefined && after.filesBucket !== kept) {
+		return after.filesBucket === undefined
+			? `it binds no FILES bucket, not ${kept}`
+			: `it binds ${after.filesBucket} as FILES, not ${kept}`;
+	}
+	return undefined;
 };
