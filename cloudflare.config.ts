@@ -80,10 +80,9 @@ export default defineConfig(({ mode }) => ({
 		...(mode === CPU_CHECK ? { limits: { cpuMs: 10 } } : {}),
 		entrypoint,
 		compatibilityDate: "2026-10-19",
-		// enable_request_signal: a request's signal aborts when its client goes away. It is the only way
-		// the edge learns an agent has left mid-wait, since a callback into its request still answers:
-		// without it, a reply that lands after the agent left is handed to no one, and the agent's retry
-		// opens a second ask. A compatibility date of 2026-11-17 or later turns it on too.
+		// enable_request_signal: a request's signal aborts when its client goes away. The edge reads it
+		// to hear that an agent left mid-wait, and leave the reply for its retry: without it, the signal
+		// never fires on a disconnect. A compatibility date of 2026-11-17 or later turns it on too.
 		compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
 		observability: {
 			enabled: true,
