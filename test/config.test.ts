@@ -42,6 +42,10 @@ const load = async (
 
 type Worker = Awaited<ReturnType<typeof load>>;
 
+/**
+ * Every deployment's date and flags. Without `enable_request_signal`, at this date, the edge can't
+ * tell an agent that left mid-wait, and hands the reply that lands next to no one.
+ */
 const COMPATIBILITY = {
 	compatibilityDate: "2026-10-19",
 	compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
