@@ -801,7 +801,7 @@ packages:
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
   '@loopbacktools/app@file:vendor/loopbacktools-app-0.8.0-dev.0.tgz':
-    resolution: {integrity: sha512-j3eQInXil3xc/YYwnJAUThqiGtoDIX5eQneTaepTt8nOhj9KWCwKnrK1w7lJu2ctbySczC8vpUN8ImE+YIinJw==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.tgz}
+    resolution: {integrity: sha512-fJxdDAo+YU+bgEe13pQEXqyiV4b15XGKD7fUHI7ATT5mtGfSo0HDIHQS+sJQflhu850mqWtRLyOdA8vsioUkAw==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.tgz}
     version: 0.8.0-dev.0
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
