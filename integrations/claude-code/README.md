@@ -27,16 +27,18 @@ once, named `loopback`.
 - **Permission prompts.** When Claude Code would ask your permission for a tool call, the call comes
   to you as a question with Allow and Deny, through `ask_permission`. It might be a command, an edit,
   a fetch or another MCP server's tool. Only Allow allows: words without it deny, and the agent reads
-  them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above.
+  them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above, and Loopback's own tools to
+  the next.
+- **Loopback's own tools are allowed** without asking you. They only reach you, so asking your
+  permission for one would only ask you twice. In plan mode, Claude Code asks permission for every
+  call that isn't read-only, even one you've allowed, so without this an agent's question would reach
+  you first as a permission ask. A command a Loopback tool hands back, such as the upload
+  `create_upload` gives, is a call of its own, and asks like any other.
 
 Claude Code's own prompt still shows in the terminal while you're asked in the inbox, and the first
 answer wins. A plan review or permission ask you dismiss gives no decision, so the terminal's prompt
 decides. Either hook waits up to an hour. A deployment's own limit on a wait can end it sooner; then
 the agent calls again and rejoins the same ask.
-
-In plan mode, Claude Code asks permission for every call that isn't read-only, even one you've
-allowed, and Loopback's own tools are among them. While planning, then, an agent's question can
-reach you first as a permission ask to use `ask_question`.
 
 Every ask names its project the same way: the folder the session's repository is checked out in,
 the main checkout's from a worktree, so one project never appears in the inbox under two names.
@@ -66,7 +68,8 @@ claude plugin install loopback --marketplace LoopBackTools/loopback
 ```
 
 **Name the server `loopback`.** The plan and permission hooks call Loopback's tools on the server of
-that name. Under any other name they quietly do nothing, and Claude Code's own prompts decide. The
+that name, and only its tools are allowed without asking. Under any other name the hooks quietly do
+nothing, and Claude Code's own prompts decide. The
 other hooks name the tools as `mcp__loopback__*`, and recognise a waiting ask by its tool's name
 under any server name.
 

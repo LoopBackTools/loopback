@@ -116,8 +116,7 @@ describe("Claude Code's built-in question prompt", () => {
 });
 
 describe("plan mode and permission prompts", () => {
-	type Hook = { type: string; server: string; tool: string; timeout: number; input: object };
-	type Matcher = { matcher: string; hooks: Hook[] };
+	type Matcher = { matcher: string; hooks: Record<string, unknown>[] };
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Matcher[]>;
 	};
@@ -182,10 +181,41 @@ describe("plan mode and permission prompts", () => {
 		expect(hooksFor("AskUserQuestion")).toEqual([]);
 	});
 
-	it("asks permission for tools whose names only contain the two it leaves out", () => {
-		for (const tool of ["ExitPlanModeLater", "mcp__x__AskUserQuestion"]) {
-			expect(hooksFor(tool).map(({ tool }) => tool)).toEqual(["ask_permission"]);
+	it("asks permission for tools whose names only contain those it leaves out", () => {
+		for (const tool of [
+			"ExitPlanModeLater",
+			"mcp__x__AskUserQuestion",
+			"mcp__loopback-hosted__ask_question",
+			"mcp__x__mcp__loopback__ask_question",
+		]) {
+			expect(hooksFor(tool).map((hook) => hook["tool"])).toEqual(["ask_permission"]);
 		}
+	});
+
+	it.each([
+		"mcp__loopback__ask_question",
+		"mcp__loopback__update_ask",
+		"mcp__loopback__create_upload",
+	])("allows Loopback's own %s at once, and never asks the person about it", (tool) => {
+		expect(hooksFor(tool)).toEqual([
+			{
+				type: "command",
+				command: '"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh"',
+				shell: "bash",
+			},
+		]);
+	});
+
+	it("allows a Loopback tool with exactly an allow, changing nothing about the call", () => {
+		const input = {
+			hook_event_name: "PermissionRequest",
+			tool_name: "mcp__loopback__ask_question",
+			tool_input: { project: "acme", questions: [{ question: "Which port?" }] },
+			permission_mode: "plan",
+		};
+		expect(run("allow-loopback.sh", input)).toEqual({
+			hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } },
+		});
 	});
 });
 

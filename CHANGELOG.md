@@ -62,7 +62,10 @@ permission prompts come to the inbox:
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
   it back to revise.
 - **Permission prompts.** Every tool call Claude Code would ask permission for is a question with
-  Allow and Deny through `ask_permission`, except `ExitPlanMode` and `AskUserQuestion`.
+  Allow and Deny through `ask_permission`, except `ExitPlanMode`, `AskUserQuestion` and Loopback's
+  own tools.
+- **Loopback's own tools are allowed** without asking, since they only reach the person. In plan
+  mode an agent's question no longer reaches them first as a permission ask.
 - **How they wait.** Both wait up to an hour alongside the terminal's own prompt, and the first
   answer wins.
 - **The server's name.** Both hooks call the MCP server named `loopback`, so add Loopback under

@@ -43,7 +43,7 @@
 				]
 			},
 			{
-				"matcher": "^(?!(ExitPlanMode|AskUserQuestion)$)",
+				"matcher": "^(?!(ExitPlanMode|AskUserQuestion)$|mcp__loopback__)",
 				"hooks": [
 					{
 						"type": "mcp_tool",
@@ -56,6 +56,16 @@
 							"session": "${session_id}",
 							"cwd": "${cwd}"
 						}
+					}
+				]
+			},
+			{
+				"matcher": "^mcp__loopback__",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh\"",
+						"shell": "bash"
 					}
 				]
 			}
