@@ -1,26 +1,62 @@
 # Loopback for Claude Code
 
-A Claude Code plugin that routes every question the agent has for you to your Loopback inbox,
-without your having to ask it to. Three hooks cover the ways an agent asks:
+A Claude Code plugin that puts everything the agent needs from you in your Loopback inbox, without
+your having to ask it to: its questions, the plan it would leave plan mode with, and every permission
+prompt. It holds only hooks. The connection to Loopback is Claude Code's own MCP server, which you add
+once, named `loopback`.
 
-- **When a session starts**, the agent is told that you answer from Loopback, and to put every
-  question, choice, request for permission or piece of work to sign off there, naming the project.
-- **Claude Code's built-in question prompt** is turned away, and the agent asks through Loopback
-  instead.
+## The hooks
+
+- **When a session starts**, the agent is told that you answer from your Loopback inbox, not the
+  terminal, and to reach you through Loopback's tools, naming the project. It is also told how to
+  tell when Loopback isn't connected, and to ask in its reply then. When to use each tool is in the
+  tool's own description.
+- **Claude Code's built-in question prompt** (`AskUserQuestion`) is turned away. The agent asks with
+  Loopback's `ask_question` instead, which takes the same `questions`.
 - **A turn that ends with a question in the conversation** is sent back once, to ask it through
-  Loopback. A turn whose question is already waiting in Loopback is left alone.
+  Loopback. A turn whose ask is already waiting in the background, an `ask_question`,
+  `request_review`, `request_action` or `update_ask`, is left alone.
+- **Plan mode.** When the agent would leave plan mode, its plan comes to you as a review, through
+  `review_plan`:
+  - **Approve it**, and the agent goes ahead with the plan as you approved it. Your comment and notes
+    are added to the plan under "Notes from review". It works on in the mode you choose with your
+    approval: asking first, accepting edits, or `auto`.
+  - **Request changes**, and the agent revises the plan and puts it to you again, as the review's
+    next round.
+  - **Ask it something**, and it answers before you decide.
+- **Permission prompts.** When Claude Code would ask your permission for a tool call, the call comes
+  to you as a question with Allow and Deny, through `ask_permission`. It might be a command, an edit,
+  a fetch or another MCP server's tool. Only Allow allows: words without it deny, and the agent reads
+  them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above.
+
+Claude Code's own prompt still shows in the terminal while you're asked in the inbox, and the first
+answer wins. A plan review or permission ask you dismiss gives no decision, so the terminal's prompt
+decides. Either hook waits up to an hour. A deployment's own limit on a wait can end it sooner; then
+the agent calls again and rejoins the same ask.
+
+In plan mode, Claude Code asks permission for every call that isn't read-only, even one you've
+allowed, and Loopback's own tools are among them. While planning, then, an agent's question can
+reach you first as a permission ask to use `ask_question`.
 
 Every ask names its project the same way: the folder the session's repository is checked out in,
 the main checkout's from a worktree, so one project never appears in the inbox under two names.
 
+## The tools
+
+The plugin needs a Loopback server with these tools:
+
+- **For the agent:** `ask_question`, `request_review`, `request_action`, `send_update`, `update_ask`,
+  `close_ask`, `search_asks`, `read_ask`, `create_upload` and `open_inbox`. Each tool's description
+  says when to use it.
+- **For the hooks:** `review_plan` and `ask_permission`. Agents don't call these.
+
 ## Install
 
-The plugin holds only the hooks. The connection to Loopback is Claude Code's own MCP server, added
-once for every project, so the plugin needs no URL, token or sign-in, whichever way your deployment's
-agents sign in:
+Add Loopback's MCP server once, for every project, then install the plugin. The plugin needs no URL,
+token or sign-in, whichever way your deployment's agents sign in:
 
 ```sh
-# A deployment with a token: with the token in LOOPBACK_TOKEN.
+# A deployment with tokens: with your agents token in LOOPBACK_TOKEN.
 claude mcp add --scope user --transport http loopback https://<your-worker>/mcp \
   --header "Authorization: Bearer $LOOPBACK_TOKEN"
 # A deployment behind a login: then run /mcp in Claude Code and sign in.
@@ -29,13 +65,35 @@ claude mcp add --scope user --transport http loopback https://<your-deployment>/
 claude plugin install loopback --marketplace LoopBackTools/loopback
 ```
 
+**Name the server `loopback`.** The plan and permission hooks call Loopback's tools on the server of
+that name. Under any other name they quietly do nothing, and Claude Code's own prompts decide. The
+other hooks name the tools as `mcp__loopback__*`, and recognise a waiting ask by its tool's name
+under any server name.
+
 Your deployment's `/llms.txt` gives an agent the same steps, written for that deployment, and its
 inbox's _Connect an agent_ page gives them to you. With several Claude Code accounts, run both
 commands once for each, with `CLAUDE_CONFIG_DIR` set to that account's directory. The hooks take
-effect in sessions started afterwards; they need `jq` and `git` on your PATH.
+effect in sessions started afterwards. They need `jq` and `git` on your PATH.
 
-The hooks name Loopback's tools as `mcp__loopback__*`, the names they have when the server is added
-as `loopback`, and recognise them by their own names under any other.
+### Self-hosting: two tokens each
+
+A self-hosted deployment gives each person two tokens in `LOOPBACK_TOKENS`, one for their inbox and
+one for their agents:
+
+```json
+{ "<name>": { "inbox": "<token>", "agents": "<token>" } }
+```
+
+Generate each with `openssl rand -hex 32`. You sign in to your inbox with the inbox token. Give Claude
+Code the agents token, in `claude mcp add` above, and never the inbox's. Only the inbox token answers
+an ask: the server refuses an agent's reply with 403 `reply.not_a_person`, so an agent can't approve
+its own plan or allow its own tool call.
+
+### From 0.5
+
+0.6.0 needs a server with the tools above. On an older one, the plan and permission hooks find no
+tool to call, and Claude Code's own prompts decide as before. A self-hosted deployment moves from one
+`LOOPBACK_TOKEN` to `LOOPBACK_TOKENS`: add the MCP server again, with your agents token.
 
 ### From 0.4 and earlier
 
@@ -46,4 +104,5 @@ connects, and the token it was configured with is no longer used.
 ## Tests
 
 `pnpm test` runs each hook as Claude Code does, with the event's JSON on stdin, in real
-repositories and worktrees.
+repositories and worktrees. It reads `hooks.json` as Claude Code matches it, to check which tools
+each permission hook covers.

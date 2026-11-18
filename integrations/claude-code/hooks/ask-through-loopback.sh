@@ -7,7 +7,7 @@ source "$(dirname "$0")/project.sh"
 input=$(cat)
 project=$(project_of "$input")
 
-reason="Ask through Loopback instead: the person answers questions from their Loopback inbox, not this terminal. Call Loopback's ask_question tool (mcp__loopback__ask_question, where its MCP server was added as loopback) once for each question, with the same question and choices (multiSelect becomes multiple: true), any background in context, and project: \"$project\". If Loopback's tools are not in this session, ask in your reply instead."
+reason="Ask through Loopback's \`ask_question\`, with the same \`questions\` (it takes the same shape) and \`project: \"$project\"\`."
 
 jq -n --arg reason "$reason" '{
 	hookSpecificOutput: {

@@ -55,6 +55,27 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
+The Claude Code plugin is 0.6.0, for a server with revision 4's agent tools. Plan mode and
+permission prompts come to the inbox:
+
+- **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
+  `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
+  it back to revise.
+- **Permission prompts.** Every tool call Claude Code would ask permission for is a question with
+  Allow and Deny through `ask_permission`, except `ExitPlanMode` and `AskUserQuestion`.
+- **How they wait.** Both wait up to an hour alongside the terminal's own prompt, and the first
+  answer wins.
+- **The server's name.** Both hooks call the MCP server named `loopback`, so add Loopback under
+  that name.
+- **The other hooks.**
+  - The session's opening note now says only three things: that you answer from the inbox, to reach
+    you through Loopback's tools with the project, and how to tell when Loopback isn't connected.
+  - The built-in question prompt is turned to `ask_question` with the same `questions`.
+  - The Stop hook counts a waiting `request_action` or `update_ask` as an ask, and no longer names
+    `send_briefing`.
+- **Self-hosting.** The README gives the two tokens `LOOPBACK_TOKENS` holds for each person, with
+  the agents token for `claude mcp add`.
+
 For hosts built on `@loopbacktools/inbox` and `@loopbacktools/app`:
 
 - `Inbox` takes a `header`, drawn at the top of the list. The app's header now goes there: the

@@ -24,6 +24,42 @@
 				]
 			}
 		],
+		"PermissionRequest": [
+			{
+				"matcher": "ExitPlanMode",
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "review_plan",
+						"timeout": 3600,
+						"input": {
+							"plan": "${tool_input.plan}",
+							"planFile": "${tool_input.planFilePath}",
+							"session": "${session_id}",
+							"cwd": "${cwd}"
+						}
+					}
+				]
+			},
+			{
+				"matcher": "^(?!(ExitPlanMode|AskUserQuestion)$)",
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"cwd": "${cwd}"
+						}
+					}
+				]
+			}
+		],
 		"Stop": [
 			{
 				"hooks": [

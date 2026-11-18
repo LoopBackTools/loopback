@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -70,27 +70,122 @@ describe("the project an ask names", () => {
 });
 
 describe("as a session starts", () => {
-	it("tells the agent to ask through Loopback's tools, naming the project", () => {
-		const output = run("session-context.sh", { cwd: checkout, hook_event_name: "SessionStart" });
+	const context = (cwd: string) => {
+		const output = run("session-context.sh", { cwd, hook_event_name: "SessionStart" });
 		const hook = output?.["hookSpecificOutput"] as Record<string, string>;
 		expect(hook["hookEventName"]).toBe("SessionStart");
-		expect(hook["additionalContext"]).toContain(`project: "acme"`);
-		for (const tool of ["ask_question", "request_review", "send_briefing"]) {
-			expect(hook["additionalContext"]).toContain(`${tool} tool`);
-		}
-		expect(hook["additionalContext"]).toContain("mcp__loopback__ask_question");
-		expect(hook["additionalContext"]).not.toContain("mcp__plugin_loopback");
+		return hook["additionalContext"] ?? "";
+	};
+
+	it("tells the agent to reach the person through Loopback's tools, naming the project", () => {
+		const text = context(checkout);
+		expect(text).toContain(`project: "acme"`);
+		expect(text).toContain("Loopback inbox");
+		expect(text).toContain("mcp__loopback__ask_question");
+		expect(text).not.toContain("mcp__plugin_loopback");
+	});
+
+	it("says only what the hook can, leaving when to use each tool to its description", () => {
+		const text = context(checkout);
+		expect(text.length).toBeLessThan(1500);
+		expect(text).not.toContain("send_briefing");
+	});
+
+	it("says how to tell Loopback isn't connected, and to ask in the reply then", () => {
+		expect(context(checkout)).toMatch(/isn't connected[^.]*: ask in your reply/);
+	});
+
+	it("is the same for every project but for its name", () => {
+		const acme = context(checkout);
+		const notes = context(loose);
+		expect(notes).not.toBe(acme);
+		expect(notes.replaceAll(`"notes"`, `"acme"`)).toBe(acme);
 	});
 });
 
 describe("Claude Code's built-in question prompt", () => {
-	it("is turned away, to ask through Loopback instead", () => {
+	it("is turned away, to ask with Loopback's ask_question in the same shape", () => {
 		const output = run("ask-through-loopback.sh", { cwd: checkout, tool_name: "AskUserQuestion" });
-		expect(output?.["hookSpecificOutput"]).toMatchObject({
+		expect(output?.["hookSpecificOutput"]).toEqual({
 			hookEventName: "PreToolUse",
 			permissionDecision: "deny",
-			permissionDecisionReason: expect.stringContaining("mcp__loopback__ask_question"),
+			permissionDecisionReason:
+				'Ask through Loopback\'s `ask_question`, with the same `questions` (it takes the same shape) and `project: "acme"`.',
 		});
+	});
+});
+
+describe("plan mode and permission prompts", () => {
+	type Hook = { type: string; server: string; tool: string; timeout: number; input: object };
+	type Matcher = { matcher: string; hooks: Hook[] };
+	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
+		hooks: Record<string, Matcher[]>;
+	};
+	const requests = config.hooks["PermissionRequest"] ?? [];
+
+	/** Whether Claude Code runs a matcher's hooks for a tool, read as its hooks reference says. */
+	const matches = (matcher: string, tool: string) =>
+		matcher === "" || matcher === "*"
+			? true
+			: /^[\w\s,|-]+$/.test(matcher)
+				? matcher.split(/[|,]/).some((name) => name.trim() === tool)
+				: new RegExp(matcher).test(tool);
+	/** The hooks Claude Code runs when it would ask permission for a tool. */
+	const hooksFor = (tool: string) =>
+		requests.filter(({ matcher }) => matches(matcher, tool)).flatMap(({ hooks }) => hooks);
+
+	it("puts the plan ExitPlanMode would leave with to the person, for up to an hour", () => {
+		expect(hooksFor("ExitPlanMode")).toEqual([
+			{
+				type: "mcp_tool",
+				server: "loopback",
+				tool: "review_plan",
+				timeout: 3600,
+				input: {
+					plan: "${tool_input.plan}",
+					planFile: "${tool_input.planFilePath}",
+					session: "${session_id}",
+					cwd: "${cwd}",
+				},
+			},
+		]);
+	});
+
+	it.each([
+		"Bash",
+		"Edit",
+		"Write",
+		"WebFetch",
+		"NotebookEdit",
+		"WebSearch",
+		"Monitor",
+		"PowerShell",
+		"mcp__github__create_pull_request",
+	])("asks the person's permission for %s, for up to an hour", (tool) => {
+		expect(hooksFor(tool)).toEqual([
+			{
+				type: "mcp_tool",
+				server: "loopback",
+				tool: "ask_permission",
+				timeout: 3600,
+				input: {
+					tool: "${tool_name}",
+					input: "${tool_input}",
+					session: "${session_id}",
+					cwd: "${cwd}",
+				},
+			},
+		]);
+	});
+
+	it("leaves AskUserQuestion to the hook that turns it away", () => {
+		expect(hooksFor("AskUserQuestion")).toEqual([]);
+	});
+
+	it("asks permission for tools whose names only contain the two it leaves out", () => {
+		for (const tool of ["ExitPlanModeLater", "mcp__x__AskUserQuestion"]) {
+			expect(hooksFor(tool).map(({ tool }) => tool)).toEqual(["ask_permission"]);
+		}
 	});
 });
 
@@ -116,6 +211,14 @@ describe("a turn that ends", () => {
 		});
 	});
 
+	it("is sent back naming the tools that put something to the person, and only those", () => {
+		const reason = (stop("Shall I deploy?") as { reason: string }).reason;
+		for (const tool of ["ask_question", "request_review", "request_action"]) {
+			expect(reason).toContain(`${tool} tool`);
+		}
+		expect(reason).not.toContain("send_briefing");
+	});
+
 	it.each([
 		["with a statement", "Done. The tests pass."],
 		["with a question asked earlier in it", "Should I?\n\nNo: the tests already cover it."],
@@ -137,10 +240,19 @@ describe("a turn that ends", () => {
 	it.each([
 		["the plugin's server", "plugin:loopback:loopback/ask_question"],
 		["a server added as loopback", "loopback/request_review"],
-		["a server added under another name", "inbox/send_briefing"],
-		["a tool's full name", "mcp__loopback__answer_follow_up"],
+		["a server added under another name", "inbox/update_ask"],
+		["a tool's full name", "mcp__loopback__request_action"],
 	])("is let stop while a Loopback ask from %s waits in the background", (_, task) => {
 		expect(stop("Shall I deploy?", { background_tasks: [{ description: task }] })).toBeUndefined();
+	});
+
+	it.each([
+		["a briefing, which Loopback no longer has", "mcp__loopback__send_briefing"],
+		["an update, which waits on no one", "mcp__loopback__send_update"],
+	])("is still sent back when the only task in the background is %s", (_, task) => {
+		expect(stop("Shall I deploy?", { background_tasks: [{ description: task }] })).toMatchObject({
+			decision: "block",
+		});
 	});
 
 	it("is still sent back when a background task only mentions Loopback", () => {
