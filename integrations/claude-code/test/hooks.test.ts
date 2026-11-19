@@ -144,6 +144,7 @@ describe("plan mode and permission prompts", () => {
 					plan: "${tool_input.plan}",
 					planFile: "${tool_input.planFilePath}",
 					session: "${session_id}",
+					agent: "${agent_id}",
 					cwd: "${cwd}",
 				},
 			},
@@ -171,6 +172,7 @@ describe("plan mode and permission prompts", () => {
 					tool: "${tool_name}",
 					input: "${tool_input}",
 					session: "${session_id}",
+					agent: "${agent_id}",
 					cwd: "${cwd}",
 				},
 			},
@@ -216,6 +218,112 @@ describe("plan mode and permission prompts", () => {
 		expect(run("allow-loopback.sh", input)).toEqual({
 			hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } },
 		});
+	});
+});
+
+describe("when Claude Code's own prompt answers first", () => {
+	type Matcher = { matcher?: string; hooks: Record<string, unknown>[] };
+	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
+		hooks: Record<string, Matcher[]>;
+	};
+
+	/** Whether Claude Code runs a matcher's hooks for a tool, read as its hooks reference says. */
+	const matches = (matcher: string | undefined, tool: string) =>
+		matcher === undefined || matcher === "" || matcher === "*"
+			? true
+			: /^[\w\s,|-]+$/.test(matcher)
+				? matcher.split(/[|,]/).some((name) => name.trim() === tool)
+				: new RegExp(matcher).test(tool);
+	/** The hooks Claude Code runs on `event` for a tool. */
+	const hooksOn = (event: string, tool: string) =>
+		(config.hooks[event] ?? [])
+			.filter(({ matcher }) => matches(matcher, tool))
+			.flatMap(({ hooks }) => hooks);
+
+	/** Loopback's terminal_answered, as an `mcp_tool` hook calls it, for ten seconds at most. */
+	const answered = (input: Record<string, string>) => ({
+		type: "mcp_tool",
+		server: "loopback",
+		tool: "terminal_answered",
+		timeout: 10,
+		input: { session: "${session_id}", agent: "${agent_id}", ...input },
+	});
+	const ran = answered({ event: "call", tool: "${tool_name}", input: "${tool_input}" });
+
+	it.each([
+		"Bash",
+		"Write",
+		"Edit",
+		"MultiEdit",
+		"NotebookEdit",
+		"WebFetch",
+		"WebSearch",
+		"mcp__github__create_pull_request",
+		"mcp__loopback-hosted__ask_question",
+		"mcp__x__mcp__loopback__ask_question",
+	])("tells Loopback a %s call ran, or ran and failed, so its prompt was allowed", (tool) => {
+		expect(hooksOn("PostToolUse", tool)).toEqual([ran]);
+		expect(hooksOn("PostToolUseFailure", tool)).toEqual([ran]);
+	});
+
+	it("tells Loopback the plan ExitPlanMode went ahead with, from its response, as its input is empty then", () => {
+		expect(hooksOn("PostToolUse", "ExitPlanMode")).toEqual([
+			answered({ event: "call", plan: "${tool_response.plan}" }),
+		]);
+		expect(hooksOn("PostToolUseFailure", "ExitPlanMode")).toEqual([]);
+	});
+
+	it.each([
+		"Read",
+		"Grep",
+		"Glob",
+		"Agent",
+		"TodoWrite",
+		"AskUserQuestion",
+		"BashOutput",
+		"WebFetcher",
+		"mcp__loopback__ask_question",
+		"mcp__loopback__terminal_answered",
+	])("calls Loopback for no %s call, which never prompts or is Loopback's own", (tool) => {
+		expect(hooksOn("PostToolUse", tool)).toEqual([]);
+		expect(hooksOn("PostToolUseFailure", tool)).toEqual([]);
+	});
+
+	it("tells Loopback a turn ended, the main agent's or a subagent's, as a prompt denied fires nothing else", () => {
+		const turn = answered({ event: "turn" });
+		expect(hooksOn("Stop", "")).toEqual([
+			{
+				type: "command",
+				command: '"${CLAUDE_PLUGIN_ROOT}/hooks/stop-if-asking.sh"',
+				shell: "bash",
+			},
+			turn,
+		]);
+		expect(hooksOn("SubagentStop", "Explore")).toEqual([turn]);
+		expect(hooksOn("SubagentStop", "")).toEqual([turn]);
+	});
+
+	it("names the subagent on every hook that calls Loopback, and on its permission and plan hooks", () => {
+		const calls = Object.values(config.hooks)
+			.flat()
+			.flatMap(({ hooks }) => hooks)
+			.filter((hook) => hook["type"] === "mcp_tool");
+		expect(
+			calls.map((hook) => String(hook["tool"])).toSorted((a, b) => a.localeCompare(b)),
+		).toEqual([
+			"ask_permission",
+			"review_plan",
+			"terminal_answered",
+			"terminal_answered",
+			"terminal_answered",
+			"terminal_answered",
+			"terminal_answered",
+		]);
+		for (const hook of calls) {
+			expect((hook["input"] as Record<string, string>)["agent"], String(hook["tool"])).toBe(
+				"${agent_id}",
+			);
+		}
 	});
 });
 

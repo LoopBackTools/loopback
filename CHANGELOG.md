@@ -55,7 +55,7 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.6.0, for a server with revision 4's agent tools. Plan mode and
+The Claude Code plugin is 0.7.0, for a server with revision 4's agent tools. Plan mode and
 permission prompts come to the inbox:
 
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
@@ -68,6 +68,15 @@ permission prompts come to the inbox:
   mode an agent's question no longer reaches them first as a permission ask.
 - **How they wait.** Both wait up to an hour alongside the terminal's own prompt, and the first
   answer wins.
+- **Answered in the terminal first.** The ask closes in the inbox at once, through
+  `terminal_answered`. A call allowed there closes its ask when it runs (PostToolUse and
+  PostToolUseFailure, after `Bash`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `WebFetch`,
+  `WebSearch` and other MCP servers' tools), "Allowed in the terminal."; a plan approved there, from
+  the plan ExitPlanMode went ahead with, "Approved in the terminal."; and a prompt denied there, which
+  fires nothing, when the turn ends (Stop, or SubagentStop for a subagent), "Answered in the
+  terminal.". An ask closed so reaches nothing, and the same call again asks afresh. Every hook passes
+  the subagent it fires in (`${agent_id}`). The call hook waits for Loopback's answer, one round trip
+  per call, as an `mcp_tool` hook can't run in the background.
 - **The server's name.** Both hooks call the MCP server named `loopback`, so add Loopback under
   that name.
 - **The other hooks.**

@@ -37,6 +37,7 @@
 							"plan": "${tool_input.plan}",
 							"planFile": "${tool_input.planFilePath}",
 							"session": "${session_id}",
+							"agent": "${agent_id}",
 							"cwd": "${cwd}"
 						}
 					}
@@ -54,6 +55,7 @@
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
 							"session": "${session_id}",
+							"agent": "${agent_id}",
 							"cwd": "${cwd}"
 						}
 					}
@@ -70,6 +72,63 @@
 				]
 			}
 		],
+		"PostToolUse": [
+			{
+				"matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch)$|^mcp__(?!loopback__)",
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "terminal_answered",
+						"timeout": 10,
+						"input": {
+							"event": "call",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"tool": "${tool_name}",
+							"input": "${tool_input}"
+						}
+					}
+				]
+			},
+			{
+				"matcher": "ExitPlanMode",
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "terminal_answered",
+						"timeout": 10,
+						"input": {
+							"event": "call",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"plan": "${tool_response.plan}"
+						}
+					}
+				]
+			}
+		],
+		"PostToolUseFailure": [
+			{
+				"matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch)$|^mcp__(?!loopback__)",
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "terminal_answered",
+						"timeout": 10,
+						"input": {
+							"event": "call",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"tool": "${tool_name}",
+							"input": "${tool_input}"
+						}
+					}
+				]
+			}
+		],
 		"Stop": [
 			{
 				"hooks": [
@@ -77,6 +136,34 @@
 						"type": "command",
 						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/stop-if-asking.sh\"",
 						"shell": "bash"
+					},
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "terminal_answered",
+						"timeout": 10,
+						"input": {
+							"event": "turn",
+							"session": "${session_id}",
+							"agent": "${agent_id}"
+						}
+					}
+				]
+			}
+		],
+		"SubagentStop": [
+			{
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "terminal_answered",
+						"timeout": 10,
+						"input": {
+							"event": "turn",
+							"session": "${session_id}",
+							"agent": "${agent_id}"
+						}
 					}
 				]
 			}
