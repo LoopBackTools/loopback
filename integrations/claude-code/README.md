@@ -133,5 +133,6 @@ connects, and the token it was configured with is no longer used.
 
 `pnpm test` runs each hook as Claude Code does, with the event's JSON on stdin, in real
 repositories and worktrees. It reads `hooks.json` as Claude Code matches it, to check which tools
-each permission hook covers, and exactly what the hooks that tell Loopback the terminal answered
-first send it.
+each permission hook covers. What the hooks that tell Loopback the terminal answered first send is
+filled in as Claude Code fills it, from each event's JSON as it fires in the main agent, a subagent
+and a teammate, and checked against the server's rules for that event.

@@ -241,32 +241,19 @@ describe("when Claude Code's own prompt answers first", () => {
 			.flatMap(({ hooks }) => hooks);
 
 	/**
-	 * What each hook sends Loopback's terminal_answered, exactly: the server's tests of it
-	 * (`packages/server/test/core/hooks.test.ts` in loopback-server) send these same three, with
-	 * Claude Code's substitution, an absent field substituting as "".
+	 * Loopback's terminal_answered, as an `mcp_tool` hook calls it for `event`, for ten seconds at
+	 * most. What it sends is checked against the server's rules below, not against a copy of it.
 	 */
-	const SENDS = {
-		plan: {
-			event: "plan",
-			session: "${session_id}",
-			agent: "${agent_id}",
-			plan: "${tool_response.plan}",
-		},
-		turn: { event: "turn", session: "${session_id}" },
-		subagentTurn: { event: "subagent_turn", session: "${session_id}", agent: "${agent_id}" },
-	};
-
-	/** Loopback's terminal_answered, as an `mcp_tool` hook calls it, for ten seconds at most. */
-	const answered = (input: Record<string, string>) => ({
+	const answered = (event: string) => ({
 		type: "mcp_tool",
 		server: "loopback",
 		tool: "terminal_answered",
 		timeout: 10,
-		input,
+		input: expect.objectContaining({ event }),
 	});
 
-	it("sends the plan ExitPlanMode went ahead with, from its response, as its input is empty then", () => {
-		expect(hooksOn("PostToolUse", "ExitPlanMode")).toEqual([answered(SENDS.plan)]);
+	it("sends the plan ExitPlanMode went ahead with", () => {
+		expect(hooksOn("PostToolUse", "ExitPlanMode")).toEqual([answered("plan")]);
 	});
 
 	it.each([
@@ -288,42 +275,174 @@ describe("when Claude Code's own prompt answers first", () => {
 		},
 	);
 
-	it("sends the main agent's session alone when its turn ends, beside the hook that keeps it asking through Loopback", () => {
+	it("sends the main agent's turn when it ends, beside the hook that keeps it asking through Loopback", () => {
 		expect(hooksOn("Stop")).toEqual([
 			{
 				type: "command",
 				command: '"${CLAUDE_PLUGIN_ROOT}/hooks/stop-if-asking.sh"',
 				shell: "bash",
 			},
-			answered(SENDS.turn),
+			answered("turn"),
 		]);
 	});
 
 	it.each(["SubagentStop", "TeammateIdle"])(
-		"sends the session and the agent's id when a %s turn ends, whatever agent fired it",
+		"sends a subagent's turn when a %s turn ends, whatever agent fired it",
 		(event) => {
-			expect(hooksOn(event, "Explore")).toEqual([answered(SENDS.subagentTurn)]);
-			expect(hooksOn(event, "")).toEqual([answered(SENDS.subagentTurn)]);
+			expect(hooksOn(event, "Explore")).toEqual([answered("subagent_turn")]);
+			expect(hooksOn(event, "")).toEqual([answered("subagent_turn")]);
 		},
 	);
 
-	it("sends terminal_answered only these three inputs, and names the agent on every other hook that calls Loopback", () => {
-		const calls = Object.values(config.hooks)
-			.flat()
-			.flatMap(({ hooks }) => hooks)
-			.filter((hook) => hook["type"] === "mcp_tool");
-		const terminal = calls.filter((hook) => hook["tool"] === "terminal_answered");
-		expect(terminal.map((hook) => hook["input"])).toEqual([
-			SENDS.plan,
-			SENDS.turn,
-			SENDS.subagentTurn,
-			SENDS.subagentTurn,
-		]);
-		for (const hook of calls.filter((each) => each["tool"] !== "terminal_answered")) {
-			expect((hook["input"] as Record<string, string>)["agent"], String(hook["tool"])).toBe(
-				"${agent_id}",
-			);
-		}
+	describe("what it sends, as Claude Code fills it in, fits the server's rules for its event", () => {
+		/**
+		 * A hook's input as Claude Code fills it in from its event's JSON, as 2.1.329's `mcp_tool`
+		 * hooks do: each `${path}` in a string is the value at that dotted path, a string as it is,
+		 * anything else as its JSON, and "" when it is absent or null. Every key is kept, so a field
+		 * the event lacks is sent as "".
+		 */
+		const fill = (value: unknown, from: Record<string, unknown>): unknown => {
+			if (typeof value === "string") {
+				return value.replace(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
+					let at: unknown = from;
+					for (const key of path.split(".")) {
+						at =
+							at !== null && typeof at === "object"
+								? (at as Record<string, unknown>)[key]
+								: undefined;
+					}
+					if (at === undefined || at === null) return "";
+					return typeof at === "string" ? at : JSON.stringify(at);
+				});
+			}
+			if (Array.isArray(value)) return value.map((each) => fill(each, from));
+			if (value !== null && typeof value === "object") {
+				return Object.fromEntries(
+					Object.entries(value).map(([key, each]) => [key, fill(each, from)]),
+				);
+			}
+			return value;
+		};
+
+		const SESSION = "4e67e9aa-2f9c-4756-bf7a-65d45b36923e";
+		const PLAN = "# Plan: create hello.txt\n\n1. Write `hello.txt` containing `hi`.\n";
+
+		/**
+		 * Who a hook fires in, as its event's JSON says: the main agent, whose `agent_id` is "" (Claude
+		 * Code leaves it out, which fills in the same); a subagent, with its own; and an agent team
+		 * teammate whose TeammateIdle carries none, which its reference allows.
+		 */
+		const AGENTS: Record<string, Record<string, unknown>> = {
+			"the main agent": { agent_id: "" },
+			"a subagent": { agent_id: "a89929ac7415966fb", agent_type: "Explore" },
+			"a teammate with no agent_id": {},
+		};
+
+		/** What each event's JSON carries beside the fields every event has, as its reference says. */
+		const EVENTS: Record<string, Record<string, unknown>> = {
+			PostToolUse: {
+				tool_name: "ExitPlanMode",
+				tool_input: {},
+				tool_response: { plan: PLAN, isAgent: false, filePath: "/Users/ada/.claude/plans/a.md" },
+				tool_use_id: "toolu_013G4uHeAAx6vD7MX7ALLDp1",
+			},
+			Stop: {
+				stop_hook_active: false,
+				last_assistant_message: "Done.",
+				background_tasks: [],
+				session_crons: [],
+			},
+			SubagentStop: {
+				stop_hook_active: false,
+				agent_transcript_path: `/Users/ada/.claude/projects/acme/${SESSION}/subagents/a.jsonl`,
+				last_assistant_message: "Done.",
+				background_tasks: [],
+				session_crons: [],
+			},
+			TeammateIdle: { teammate_name: "researcher", team_name: "session-a1b2c3d4" },
+		};
+
+		/** The JSON Claude Code gives a hook on `event` that fired in `agent`. */
+		const payload = (event: string, agent: string): Record<string, unknown> => ({
+			session_id: SESSION,
+			transcript_path: `/Users/ada/.claude/projects/acme/${SESSION}.jsonl`,
+			cwd: "/Users/ada/projects/acme",
+			permission_mode: "default",
+			hook_event_name: event,
+			...AGENTS[agent],
+			...EVENTS[event],
+		});
+
+		/**
+		 * What loopback-server's terminal_answered takes for each event (its `terminalProblem`), and
+		 * its schema's: a known `event`, a `session`, and no field but `agent` and `plan`, each a
+		 * string. A subagent's turn must name its agent here, though the server takes one naming none
+		 * for a no-op: a hook that never named it would close nothing. A plan names its agent too, as
+		 * its review was opened for that agent.
+		 */
+		const RULES: Record<string, { names: string[]; namesNo: string[] }> = {
+			plan: { names: ["plan", "agent"], namesNo: [] },
+			turn: { names: [], namesNo: ["agent", "plan"] },
+			subagent_turn: { names: ["agent"], namesNo: ["plan"] },
+		};
+
+		/** Why what a hook sent, filled in from `from`, doesn't fit its event, if it doesn't. */
+		const problems = (sent: Record<string, unknown>, from: Record<string, unknown>) => {
+			const event = String(sent["event"]);
+			const rules = RULES[event];
+			const response = from["tool_response"] as Record<string, unknown> | undefined;
+			return [
+				...(rules === undefined ? [`"${event}" is no event terminal_answered takes`] : []),
+				...Object.keys(sent)
+					.filter((key) => !["event", "session", "agent", "plan"].includes(key))
+					.map((key) => `it sends ${key}, which terminal_answered refuses`),
+				...Object.entries(sent)
+					.filter(([, value]) => typeof value !== "string")
+					.map(([key]) => `its ${key} isn't a string`),
+				...(sent["session"] === from["session_id"] && sent["session"] !== ""
+					? []
+					: [`its session isn't the session's id`]),
+				...(rules?.names ?? [])
+					.filter((key) => !(key in sent))
+					.map((key) => `a "${event}" names its ${key}`),
+				...(rules?.namesNo ?? [])
+					.filter((key) => key in sent)
+					.map((key) => `a "${event}" names no ${key}`),
+				...("agent" in sent && sent["agent"] !== (from["agent_id"] ?? "")
+					? [`its agent isn't the agent's id`]
+					: []),
+				...("plan" in sent && (sent["plan"] === "" || sent["plan"] !== response?.["plan"])
+					? [`its plan isn't the plan that went ahead`]
+					: []),
+			];
+		};
+
+		/** Every hook that calls terminal_answered, with the event it is on. */
+		const answering = Object.entries(config.hooks).flatMap(([event, matchers]) =>
+			matchers
+				.flatMap(({ hooks }) => hooks)
+				.filter((hook) => hook["tool"] === "terminal_answered")
+				.map((hook) => ({ event, input: hook["input"] as Record<string, unknown> })),
+		);
+
+		it("is checked for every hook that calls it", () => {
+			expect(answering.map(({ event }) => event)).toEqual([
+				"PostToolUse",
+				"Stop",
+				"SubagentStop",
+				"TeammateIdle",
+			]);
+		});
+
+		it.each(
+			answering.flatMap(({ event, input }) =>
+				Object.keys(AGENTS).map((agent) => [event, agent, input] as const),
+			),
+		)("on %s, fired in %s", (event, agent, input) => {
+			const from = payload(event, agent);
+			const sent = fill(input, from) as Record<string, unknown>;
+			expect(problems(sent, from), JSON.stringify(sent)).toEqual([]);
+		});
 	});
 });
 
