@@ -65,8 +65,9 @@ export const AGENTS_TOKEN =
 
 /**
  * Checks a token before keeping it: the space it opens, or why it was refused. An agents token is
- * refused here, before it is stored, as whoami's `credential` names it; a server that doesn't say
- * which kind a credential is leaves it unknown, and the token is taken, as it always was.
+ * refused here, before it is stored, as whoami's `credential` names it. The contract leaves
+ * `credential` optional, so a whoami that doesn't name it says nothing against the token, which is
+ * taken.
  */
 export const signInAtom = Atom.fn((token: string) =>
 	Effect.flatMap(clientFor(token).whoami, (whoami) =>

@@ -59,8 +59,8 @@ const expectKept = (worker: Worker) => {
 		logs: { headSamplingRate: 1 },
 		traces: { enabled: true, headSamplingRate: 1 },
 	});
-	// Every store, in this Worker: the workspace's, `Space`, as it was in 0.7, with no transfer, and
-	// each person's, `Person`, beside it. No other export.
+	// Every store, in this Worker: the workspace's, `Space`, and each person's, `Person`, beside it. No
+	// other export.
 	expect(worker.exports).toEqual({
 		Space: { type: "durable-object", storage: "sqlite" },
 		Person: { type: "durable-object", storage: "sqlite" },
@@ -167,7 +167,7 @@ describe("cloudflare.config.ts", () => {
 describe("pnpm-workspace.yaml", () => {
 	// `cf deploy` refuses a workspace root that isn't one of the workspace's projects ("The Cloudflare
 	// application detection logic has been run in the root of a workspace"), before it uploads
-	// anything: the rehearsal's first upgrade stopped there. The root is the Worker, so it is listed.
+	// anything. The root is the Worker, so it is listed.
 	it("lists the root, the Worker, as one of the workspace's projects", () => {
 		const yaml = readFileSync(resolve(root, "pnpm-workspace.yaml"), "utf8");
 		const block = /^packages:\n((?:[ \t]+.*\n|[ \t]*#.*\n)*)/m.exec(yaml)?.[1] ?? "";

@@ -89,16 +89,15 @@ sign-in library and nothing about accounts, only the SDK and the interfaces.
 ## Routing
 
 The app routes by path, for every deployment. Assets already fall back to the app for any path that
-isn't the API, MCP or discovery. Links to an ask become `/w/<workspace>/asks/<id>`, which is the
-server's `inboxUrl` default too. A link in the old form, `/#/<id>`, is still followed, to the ask in
-the only workspace, so links already in agents' transcripts keep working.
+isn't the API, MCP or discovery. A link to an ask is `/w/<workspace>/asks/<id>`, which is the
+server's `inboxUrl` default too.
 
 ## Order of work
 
-Alongside the versioning work, released with it in 0.4.0, the first npm release:
+Alongside the versioning work:
 
-1. `@loopbacktools/app` with the interfaces, the shell moved out of `apps/loopback` (now `src/web`), path routing,
-   and the old links followed. Tested with fake adapters. Done.
+1. `@loopbacktools/app` with the interfaces, the shell moved out of `apps/loopback` (now `src/web`), and path
+   routing. Tested with fake adapters. Done.
 2. Self-host's app becomes its entry file and its token adapters. Done.
 3. The reload signal and "can't be shown" built into the app, when versioning's steps 3 to 5 land.
    Done: both live in the inbox, so every deployment has them through the app.

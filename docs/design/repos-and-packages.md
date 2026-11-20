@@ -118,7 +118,7 @@ declares the range of `client` it works with.
 ## Versioning (unchanged rules, one gap closed)
 
 - **Already in place:**
-  - every public message carries a TypeSpec revision (1 and 2 today), with frozen examples;
+  - every public message carries a TypeSpec revision, with frozen examples;
   - a test fails on an unversioned change;
   - `CoreRpc` only adds (`contract-freeze.test.ts`).
 - **The gap:** hosted's edge skips the core revision check (`http.ts`: "the control plane is deployed
@@ -129,11 +129,6 @@ declares the range of `client` it works with.
   - Hosted's `cores` port must say when a core is behind, rather than skip the check.
 
 ## Order of work
-
-The contract change comes first, as revision 3: uploads become
-`/api/v1/uploads/<workspace>/<space>/<secret>` and tickets `<workspace>.<space>.<secret>`. Revision 2's
-two-part forms are read as every older revision is (`versioned-messages.md`, rule 3), not as a special
-case.
 
 Each step leaves every repo green, and nothing is published until the footprint reset.
 
@@ -148,8 +143,6 @@ Each step leaves every repo green, and nothing is published until the footprint 
    - the edge, with the core reached through `ctx.exports`, and our inbox served as assets, on by
      default;
    - one Deploy button;
-   - `scripts/deploy.ts`'s two-Worker sequence retired, after the existing two-Worker installs are
-     moved;
    - `apps/loopback`'s own edge code deleted.
 
    The folder becomes `loopback`.
@@ -189,16 +182,14 @@ Each step leaves every repo green, and nothing is published until the footprint 
 
 1. **Decided:** one typed shape everywhere, with the workspace in it.
    - Self-host is a deployment with one workspace, which "could in theory be multi-tenant".
-   - The contract's revision 3 makes uploads `/api/v1/uploads/<workspace>/<space>/<secret>` and tickets
+   - The contract makes uploads `/api/v1/uploads/<workspace>/<space>/<secret>` and tickets
      `<workspace>.<space>.<secret>` for every deployment.
-   - Revision 2's two-part forms are read as every older revision is (`versioned-messages.md`, rule 3),
-     not as a fallback.
    - Hosted's OpenAPI document becomes true. The `cores` port routes by the workspace it is given, and
      mints and parses nothing.
 
    _The question as it was asked:_ **The workspace in upload addresses and event tickets.** Hosted routes both by workspace. Its upload
    route isn't in the contract, so its OpenAPI document is wrong today. Self-host never needs it.
-   - Either the contract makes both opaque, the edge mints them, and the core checks them (revision 3);
+   - Either the contract makes both opaque, the edge mints them, and the core checks them;
    - or hosted keeps its own form, behind a larger `cores` port that also mints, parses and routes
      them.
 
@@ -250,12 +241,9 @@ Each step leaves every repo green, and nothing is published until the footprint 
 - **Routes and tools are generated once,** inside `server`. A deployment writes none.
 - **Every gate sets `workspace = space` today.** A workspace names a core, a space is where its asks
   live.
-- **Revision 3 puts the workspace first** in tickets and upload addresses:
+- **The workspace comes first** in tickets and upload addresses:
   `/uploads/<workspace>/<space object id>/<token>`. The middle part is the core's object id for the
   space, not its name.
-- **A revision 2 address is read with `workspace = spaceId`.** Only one-core deployments issued
-  them, and their `cores.of` ignores the workspace, so routing is still right. A core per workspace
-  never issued one.
 - **The inbox port is a URL builder.** "No inbox of ours" is a deployment pointing it at its own
   front end. That needed no contract change.
 - **A core that is behind answers 503 `core.retry_later`** with `Retry-After`, in every deployment.
@@ -264,9 +252,8 @@ Each step leaves every repo green, and nothing is published until the footprint 
   tool call.
 - **An MCP task is bound to the caller's space.** Its id is `<operation>:<askId>:<turn>`, and the core
   holds the task, so the edge stores nothing.
-- **`ask_question`, `request_review` and `send_briefing` publish no `outputSchema`.** The SDK refuses a
-  task from a tool that publishes one. Every client reads the reply as JSON text, with no
-  `structuredContent`. It is in the release notes.
+- **`ask_question` and `request_review` publish no `outputSchema`.** The SDK refuses a task from a
+  tool that publishes one. Every client reads the reply as JSON text, with no `structuredContent`.
 - **`admit` answers a structured `Refusal`,** which each surface words in its own terms, and
   `Admitted` carries the token's `claims`. On MCP a refused agent still connects, lists tools and
   collects replies to asks it opened; each new tool call is answered with the refusal's message. An
@@ -317,8 +304,5 @@ Each step leaves every repo green, and nothing is published until the footprint 
   private `packages/playground`.
 - **The UI pin is valid only for the commit it names,** so step 3 packs UI again, and the README says
   to commit first and pack from a clean tree.
-- **Step 3 drops the edge-to-core transfer machinery** and plans no reverse transfer: the live
-  self-host is the 0.7 shape (one Worker holding `Space`), the two-Worker shape was never released,
-  and a 0.7 install upgrades in place. Measured 2026-11-15.
 - **The self-host Worker lives at the repo root,** so the deploy button points at the repo, with our
   packages vendored until the reset.

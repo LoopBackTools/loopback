@@ -88,8 +88,7 @@ gates. The token gate reads
 as the person whose token it is: their inbox's as the person, who alone answers, and their agents'
 as one of their agents; every token is compared in constant time, all of them every time. Each
 person's asks are in a store of their own, a `Person` Durable Object, and the workspace's `Space`
-holds its groups, what is shared with whom, and the asks from before people had stores of their
-own. The
+holds its groups and what is shared with whom. The
 JWT gate opens a space per tenant behind any login that issues JWTs: a token signed by
 one of the login's keys opens the space a configured claim names, as the person in `sub`, and is
 theirs to answer with only when its kind claim says `person`; MCP clients discover the login through
@@ -183,7 +182,7 @@ a reply, while the same question asked again days later opens a fresh one.
 
 The event socket (`/api/v1/events`) sends a snapshot when it connects, then every change. An inbox
 follows two: its person's own store (`feed=own`) and the workspace's (`feed=workspace`), where the
-asks shared with them and the workspace's old asks are. Browsers cannot set headers on a WebSocket, so an inbox first asks for a one-time ticket
+asks shared with them are. Browsers cannot set headers on a WebSocket, so an inbox first asks for a one-time ticket
 (`POST /api/v1/events/tickets`, with its token in `Authorization`) and offers that as a subprotocol.
 A ticket is spent on use and lapses within a minute, so the copy Cloudflare logs with the upgrade is
 of no use; the token itself never leaves the header, which Cloudflare redacts. A client that can set

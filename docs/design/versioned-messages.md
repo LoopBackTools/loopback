@@ -1,6 +1,6 @@
 # Versioned messages between Loopback's parts
 
-**Status:** built through step 5 of the order of work below; the 0.4.0 release is next.
+**Status:** built through step 5 of the order of work below; the first npm release is next.
 
 For a while after every deploy, the parts of a Loopback deployment run different versions of the
 code. Anything a deploy changes can then reach a part that doesn't understand it. This note is how
@@ -8,21 +8,11 @@ every part says which version of a message it wrote, and what the reader does ab
 
 ## Why
 
-Briefings hit this in production on 2026-10-31:
-
-- 01:25 UTC: briefings were deployed.
-- 01:28 UTC: an agent called `send_briefing`. The new Worker accepted it and passed it to the space.
-- The space was still running the code from before briefings. That code treated any kind that wasn't
-  a question as a review, so it stored the briefing as a review with no `content`, and broadcast it
-  to the open inbox.
-- The call then failed for the agent (`SchemaError` decoding the space's reply).
-- The inbox crashed drawing the review, and crashed again on every reload, because the URL pointed
-  at that ask.
-- `/snapshot`, `/asks/:id` and history returned 500, because the stored record failed the contract's
-  response check.
-
-`b103cdc` (a space refuses a kind it doesn't know, and each ask renders in an error boundary) and
-`7034b14` (migration `0005` repairs the bad records) contained it. They don't fix the cause.
+A deploy that adds a kind of ask can reach a space still running the code from before it: a new
+Worker accepts the kind and passes it on, while Cloudflare defers the space's own update. Code that
+guesses at a kind it doesn't know stores it as something else. The agent's call then fails decoding
+the space's reply, an inbox crashes drawing the ask, again on every reload while its URL points
+there, and every list or read that holds the record fails the contract's response check.
 
 **The cause is ours.** No message says which version of the contract it was written for, and the
 side receiving it doesn't check what it got:
@@ -107,8 +97,8 @@ logic changes as well as shapes. A tab only has to read the messages.
   `required` once a later revision answers or the server refuses the client as newer. It never goes
   back.
 - **A tab on an older revision reloads,** at a moment that loses nothing: question and review notes
-  are kept in `localStorage` as briefing drafts are. A tab on the same revision but an older build
-  offers a reload, without forcing one.
+  are kept in `localStorage`. A tab on the same revision but an older build offers a reload, without
+  forcing one.
 - **The SDK decodes every frame and response** with schemas generated from the contract. Each union a
   release can grow (kinds of ask, reply outcomes, content blocks, event types) gets an `unknown`
   member. The SDK's types include it, so a frontend's exhaustive `switch` has to handle it, and the
@@ -123,8 +113,8 @@ logic changes as well as shapes. A tab only has to read the messages.
 
 ### 4. Stored asks
 
-- Asks and their entries gain a `revision` column. Existing rows are revision 1. Every write stamps
-  the current revision, and an ask's is the newest any of it was written at, its thread included.
+- Asks and their entries gain a `revision` column. Every write stamps the current revision, and an
+  ask's is the newest any of it was written at, its thread included.
 - Reading decodes a row at its revision and upgrades it.
 - **A row newer than the code reading it** (after a rollback) is left out of every list and found by
   no lookup, so no operation can rewrite it. It comes back when the code that wrote it does.
@@ -147,7 +137,7 @@ logic changes as well as shapes. A tab only has to read the messages.
 TypeSpec stays the source:
 
 1. The contract declares its revisions with `@typespec/versioning` (`@versioned`, `@added`,
-   `@removed`, `@renamedFrom`, `@typeChangedFrom`). Today's contract becomes revision 1.
+   `@removed`, `@renamedFrom`, `@typeChangedFrom`).
 2. `@typespec/openapi3`, already in the build, emits one OpenAPI document per revision.
 3. Effect's OpenAPI generator (`@effect/openapi-generator`) turns each into Effect schemas,
    generated into the protocol package. Our generate step uses its library rather than its command,
@@ -215,20 +205,20 @@ Checked on 2026-10-31, against the contract as it stands:
   doesn't say what an interrupted caller sees, which is why the space answers `Outdated` first.
 
 Still to settle while building: how the self-restart meets a waiting lap or a background task, and
-the timing. The `unknown` members change the SDK's types, so shipping this in 0.4.0, the first npm
-release, means no SDK user ever meets that as a breaking change.
+the timing. The `unknown` members change the SDK's types, so shipping this in the first npm release
+means no SDK user ever meets that as a breaking change.
 
 ## Order of work
 
 1. The checks above. Done.
-2. The contract: today's becomes revision 1, its messages are frozen as examples, and the test that
-   it can't change without a new revision. Done.
+2. The contract: its revision declared, its messages frozen as examples, and the test that it can't
+   change without a new revision. Done.
 3. Generated Effect schemas, SDK decoding with `unknown` members, and the inbox drawing them. Done.
 4. Revision and build on every crossing, the self-restart, decoding arguments, and the row revision.
    Done.
 5. The reload signal, and the refusals after a rollback. Done.
-6. Release 0.4.0 to npm.
+6. Release to npm.
 
-Each step is tested by making the failure happen first. One test replays the incident itself: a call
-from a newer build reaches a space on an older one, which must refuse it as `Outdated` and restart
-rather than store anything.
+Each step is tested by making the failure happen first. One test replays the failure under Why: a
+call from a newer build reaches a space on an older one, which must refuse it as `Outdated` and
+restart rather than store anything.

@@ -277,16 +277,15 @@ turn back to you. The other tools answer at once.
 
 Every tool answers in text, with no `outputSchema` and no `structuredContent`: a reply is what you
 said, in words, naming the ask; `create_upload` is the command that uploads the file; `open_inbox`
-is the address alone. A script that read `structuredContent` reads the text instead.
+is the address alone.
 
 ## How it works
 
 The Worker's edge authenticates each request and calls the core, which is in the same Worker,
 in-process. The core hands it to a Durable Object, which holds asks, their threads and the connected
 inboxes in SQLite, and keeps images in R2: each person's own `Person` store, for their agents' asks,
-or the workspace's `Space` store, which holds its groups, what is shared with whom, and the asks
-from before people had stores of their own. Agents reach the Worker through MCP; the
-inbox through a REST API and an event socket. The edge and the core are
+or the workspace's `Space` store, which holds its groups and what is shared with whom. Agents reach
+the Worker through MCP; the inbox through a REST API and an event socket. The edge and the core are
 `@loopbacktools/server`, whose routes and MCP
 tools are generated from one TypeSpec contract, `@loopbacktools/contract`.
 [`docs/architecture.md`](docs/architecture.md) explains how it fits together.

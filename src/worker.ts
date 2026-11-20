@@ -1,7 +1,7 @@
 // Self-hosted Loopback, as one Worker: the shared edge in front, the core in this Worker behind it,
 // and the inbox served as its assets. What is this deployment's own is its settings (./settings.ts).
-// The core keeps each person's asks in a store of their own, `Person`, and the workspace's groups,
-// what is shared with whom and the asks from before people had stores of their own in `Space`.
+// The core keeps each person's asks in a store of their own, `Person`, and the workspace's groups
+// and what is shared with whom in `Space`.
 import { budgetsFor, createEdge, planOf, rpcOf } from "@loopbacktools/server/edge";
 import { exports } from "cloudflare:workers";
 import { gateFrom, inboxFrom, peopleFrom } from "./settings.ts";

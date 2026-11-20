@@ -63,8 +63,8 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   token is, `"credential": "person"` or `"agent"`.
 - **The sign-in page takes the inbox token, and refuses an agents token before it keeps it.** It
   asks for the inbox token from `LOOPBACK_TOKENS`, and an agents token pasted there is turned away
-  with what to use instead, never stored, as whoami names its credential. A browser whose kept token
-  the server names an agent's opens a page saying so, with Sign out.
+  with what to use instead, never stored, as whoami names its credential. A browser that kept a
+  token the server names an agent's opens a page saying so, with Sign out.
 - **The inbox's page runs under a content security policy that lets agent content load nothing
   from outside.** Every page and file the Worker serves from its assets carries it
   (`public/_headers`): a markdown image, or a picture or stylesheet a Mermaid diagram names, can only
@@ -85,7 +85,7 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   answers what agents ask, and follows the inbox live, from any frontend. Each of our packages takes
   `effect` as a peer.
 
-The inbox is made for reading and answering, dark and light alike, with contrast well past the
+The inbox is built for reading and answering, dark and light alike, with contrast well past the
 minimum and no text under 14px. The list wraps titles instead of cutting them off, shows "Agent
 waiting" only when an agent is, and opens the ask beside it as a tab. An ask reads top to bottom:
 who asked, the question or title at headline size, its text and images, then numbered choices and a

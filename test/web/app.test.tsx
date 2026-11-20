@@ -132,7 +132,7 @@ describe("the self-hosted app", () => {
 		expect(localStorage.getItem("loopback.token")).toBe(INBOX);
 	});
 
-	it("takes a token the server doesn't say the kind of, as it always has", async () => {
+	it("takes a token whose kind the server leaves unsaid, as the contract lets it", async () => {
 		const user = userEvent.setup();
 		serving({ vouched: false });
 		open("/", null);
