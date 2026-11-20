@@ -22,14 +22,12 @@ own.
 
 ## Features
 
-- **Questions and reviews.** Agents ask questions, with or without choices, and show you work for a
-  verdict: copy, a plan, code, a diff, a screenshot.
-- **Briefings, point by point.** When an agent explains something that breaks into several points,
-  you reply on each point on its own, drill into it through sub-points the agent adds, and resolve
-  it. Each point is one line until opened, so what still needs you is plain to see.
-- **Ways to reply that fit the ask.** Answer (pick choices, write your own words, or both), approve
-  with an optional note, request changes, ask a question back, reply on a briefing's points, or
-  dismiss.
+- **Questions, reviews, actions and updates.** Agents ask questions, with or without choices, show
+  you work for a verdict (copy, a plan, code, a diff, a screenshot), ask you to do something outside
+  the inbox, and tell you what you'd want to know without waiting on you.
+- **Ways to reply that fit the ask.** Answer (pick choices, write your own words, or both), approve,
+  request changes with notes on the parts you mean, ask a question back, mark an action done or say
+  why you can't, or dismiss.
 - **Agents wait as long as you need.** A call waits for your reply, kept alive by progress updates,
   however long you take.
 - **One inbox for every project.** Each ask names the project it comes from, so agents in many
@@ -43,22 +41,29 @@ own.
 - **Spec-first API.** The REST API, event socket and MCP tools are defined once in TypeSpec, and
   the server's routes and tools are generated from it, with a typed client for building your own
   inbox.
-- **Friends in your inbox.** Give each person a token of their own, and see whose agent asked what.
+- **Friends in your inbox.** Give each person tokens of their own. Each person's asks are theirs
+  until they share one, with everyone or with groups of people, who can ask back on it and decide it
+  when its asker lets them.
 
 ## Tools
 
-| Tool                  | What it does                                                                            |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| `ask_question`        | Asks you something, optionally with choices.                                            |
-| `request_review`      | Shows you work for your verdict: approve, request changes, ask back or dismiss.         |
-| `answer_follow_up`    | Answers a question you asked back, keeping the same ask open.                           |
-| `send_briefing`       | Explains something as points you reply on one at a time, and resolve.                   |
-| `answer_briefing`     | Answers your replies on a briefing, point by point, breaking points into sub-points.    |
-| `create_image_upload` | Hands out a one-time URL for an image to show in a review.                              |
-| `open_inbox`          | Gives the address of your inbox, or of one ask in it, so the agent can open it for you. |
+| Tool             | What it does                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `ask_question`   | Asks you up to six questions, each optionally with choices, answered together.          |
+| `request_review` | Shows you work for your verdict: approve, request changes with notes, or ask back.      |
+| `request_action` | Asks you to do something outside the inbox: you mark it done, or say why you can't.     |
+| `send_update`    | Tells you something you'd want to know, which needs no answer.                          |
+| `update_ask`     | The agent's next move on an ask it opened: answer what you asked back, or revise it.    |
+| `close_ask`      | Closes an ask that no longer needs you, saying why.                                     |
+| `search_asks`    | Finds what you already decided, and what is still open, across your asks.               |
+| `read_ask`       | Reads one ask in full, with its thread.                                                 |
+| `create_upload`  | Hands out a one-time upload command for an image or a video to show you.                |
+| `open_inbox`     | Gives the address of your inbox, or of one ask in it, so the agent can open it for you. |
 
-Loopback tells agents when to use each tool, so asking an agent to "show me the copy" or "check
-with me before you pick" is enough.
+Two more, `review_plan` and `ask_permission`, are for the Claude Code plugin's hooks: they put plan
+mode's plan and Claude Code's permission prompts to you in the inbox. Loopback tells agents when to
+use each tool, so asking an agent to "show me the copy" or "check with me before you pick" is
+enough.
 
 ## Quick start
 
@@ -72,11 +77,12 @@ cd loopback
 pnpm install
 pnpm exec cf auth login
 export CLOUDFLARE_ACCOUNT_ID=<your account id>
-printf 'LOOPBACK_TOKENS={"owner":"%s"}\n' "$(openssl rand -hex 32)" > ~/loopback.secrets
+printf 'LOOPBACK_TOKENS={"owner":{"inbox":"%s","agents":"%s"}}\n' \
+  "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > ~/loopback.secrets
 pnpm run deploy --secrets-file ~/loopback.secrets
 ```
 
-The deploy creates one Worker, `loopback`, which holds your inbox, with your token as its secret,
+The deploy creates one Worker, `loopback`, which holds your inbox, with your tokens as its secret,
 and an R2 bucket for its images, `loopback-files` (`<name>-files` under another name). It needs
 `CLOUDFLARE_ACCOUNT_ID`, so it reads and changes that account and no other; keep it exported, as
 above, for every `cf` command in this README too.
@@ -90,10 +96,11 @@ with `cf deploy --dry-run`, which lists the bindings. The deploy takes `--dry-ru
 deploy for real. After `cf deploy` it reads the account again, and stops with a report if the Worker
 doesn't hold the spaces, bind the bucket it kept, and still have its tokens.
 
-Open the `workers.dev` URL the deploy printed, and sign in with the token from `~/loopback.secrets`.
-Keep the token somewhere safe, such as a password manager, then delete the file. Each token must be
-at least 32 characters, and it only ever travels in the `Authorization` header, which Cloudflare
-keeps out of its logs.
+Open the `workers.dev` URL the deploy printed, and sign in with the `inbox` token from
+`~/loopback.secrets`; the `agents` token is for your agents ("Connect an agent", below). Keep both
+somewhere safe, such as a password manager, then delete the file. Each token must be at least 32
+characters, and it only ever travels in the `Authorization` header, which Cloudflare keeps out of
+its logs.
 
 Later deploys keep the tokens, so `pnpm run deploy` is enough, and the check after it confirms the
 Worker still has them. Always deploy with it, never with a bare `cf deploy`: it reads the account
@@ -101,28 +108,39 @@ first, keeps the bucket your images are in, and refuses an install it can't carr
 
 ## Give someone access
 
-`LOOPBACK_TOKENS` is a map from each person to their token. To let a friend in, add them with a
-token of their own, from `openssl rand -hex 32`, and deploy with the file again:
+`LOOPBACK_TOKENS` gives each person two tokens: `inbox`, which they sign in to their inbox with, and
+`agents`, which their agents connect with. To let a friend in, add them with two tokens of their
+own, each from `openssl rand -hex 32`, and deploy with the file again:
 
 ```sh
-LOOPBACK_TOKENS={"owner":"<your token>","ada":"<ada's token>"}
+LOOPBACK_TOKENS={"owner":{"inbox":"<token>","agents":"<token>"},"ada":{"inbox":"<token>","agents":"<token>"}}
 ```
 
-Each token opens the same inbox as that person: an ask names whose agent raised it, and a reply who
-gave it. To take someone's access away, delete their entry and deploy again. A map Loopback can't
-trust (empty, a token under 32 characters, one character repeated, or two people sharing a token) is
-refused before anything is deployed, naming the person and never the token.
+Each person's asks are kept apart, in a store of their own: their agents' asks are theirs, and no
+one else sees one until they share it, with everyone or with groups of the people `LOOPBACK_TOKENS`
+names, which any of them can make. Whoever it is shared with can ask back on it, and answer it only
+if its asker lets them decide. Only the inbox token answers, shares or changes a group: an agent's
+is refused with 403 `reply.not_a_person`, so an agent can't approve its own plan or allow its own
+tool call. To take someone's access away, delete their entry and deploy again. A map Loopback can't
+trust (empty, a person without both tokens, a token under 32 characters, one character repeated, a
+person's two tokens the same, or two people sharing one) is refused before anything is deployed,
+naming the person and never the token.
 
 ## Upgrade, move or remove
 
 **From 0.7.** A 0.7 deployment is one Worker holding your inbox, and so is this one: the upgrade is
-in place. The deploy keeps the Worker's Durable Objects, so every ask and id stays, and the bucket
-its images are in, by name. `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`: put your old token in it
-under `owner`, so your agents and the plugin carry on unchanged. Run it with `--dry-run` first, which
-prints what the account holds and what the deploy would keep, then without:
+in place. The deploy keeps the Worker's Durable Objects, so every ask and id stays, in the
+workspace's store, and the bucket its images are in, by name, and adds a store for each person,
+`Person`, where their agents' asks go from now on. `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`, with
+two tokens for each person. Your old token has been in your agents' hands, so keep it as your
+`agents` token, and give your inbox a new one: your agents carry on unchanged, and you sign in to
+the inbox again with the new token. Update the Claude Code plugin to 0.6.0, which calls this
+release's tools. Run the deploy with `--dry-run` first, which prints what the account holds and what
+the deploy would keep, then without:
 
 ```sh
-printf 'LOOPBACK_TOKENS={"owner":"%s"}\n' "<your current token>" > ~/loopback.secrets
+printf 'LOOPBACK_TOKENS={"owner":{"inbox":"%s","agents":"%s"}}\n' \
+  "$(openssl rand -hex 32)" "<your current token>" > ~/loopback.secrets
 pnpm run deploy --dry-run --secrets-file ~/loopback.secrets
 pnpm run deploy --secrets-file ~/loopback.secrets
 ```
@@ -203,8 +221,8 @@ with an agent's traffic, and read back what each request cost:
 
 ```sh
 pnpm exec cf deploy --mode cpu-check --secrets-file ~/loopback.secrets
-LOOPBACK_URL=https://loopback-cpu-check.<your-subdomain>.workers.dev LOOPBACK_TOKEN=... \
-  node scripts/cpu-check.ts
+LOOPBACK_URL=https://loopback-cpu-check.<your-subdomain>.workers.dev \
+  LOOPBACK_AGENTS_TOKEN=... LOOPBACK_INBOX_TOKEN=... node scripts/cpu-check.ts
 CLOUDFLARE_ACCOUNT_ID=<your account id> \
   node scripts/cpu-report.ts loopback-cpu-check <when the check began>
 ```
@@ -222,8 +240,9 @@ pnpm exec cf workers delete loopback-cpu-check
 
 ### Claude Code
 
-Add Loopback's MCP server, for every project, with your own token from `LOOPBACK_TOKENS` in the
-environment variable `LOOPBACK_TOKEN`:
+Add Loopback's MCP server, for every project, under the name `loopback`, with your own `agents`
+token from `LOOPBACK_TOKENS` in the environment variable `LOOPBACK_TOKEN`. Never give an agent your
+`inbox` token, which answers for you:
 
 ```sh
 claude mcp add --scope user --transport http loopback https://<your-worker>/mcp \
@@ -243,8 +262,8 @@ deployment, for the way its agents sign in, and how to use Loopback once it has.
 
 ### Any MCP client
 
-Loopback serves MCP over Streamable HTTP at `/mcp`, authenticated with your token as a bearer
-header. Most clients take a configuration like this:
+Loopback serves MCP over Streamable HTTP at `/mcp`, authenticated with your `agents` token as a
+bearer header. Most clients take a configuration like this:
 
 ```json
 {
@@ -252,7 +271,7 @@ header. Most clients take a configuration like this:
 		"loopback": {
 			"type": "http",
 			"url": "https://<your-worker>/mcp",
-			"headers": { "Authorization": "Bearer <your-token>" }
+			"headers": { "Authorization": "Bearer <your-agents-token>" }
 		}
 	}
 }
@@ -267,18 +286,21 @@ Code does, waits as long as it takes; one that caps tool calls at a fixed timeou
 raised.
 
 A client that declares MCP's Tasks extension (`io.modelcontextprotocol/tasks`) needn't wait.
-`ask_question`, `request_review` and `send_briefing` answer it at once with a task, which it polls
-until you reply, so the agent carries on meanwhile. The other tools answer as before.
+`ask_question`, `request_review` and `request_action` answer it at once with a task, which it polls
+until you reply, so the agent carries on meanwhile; so does `update_ask` when its move hands the
+turn back to you. The other tools answer at once.
 
-Those three tools publish no `outputSchema` and return no `structuredContent`, whether they answer
-with a task or wait: the reply is JSON text in the result's `content`. A script that read
-`structuredContent` from them reads and parses the text instead.
+Every tool answers in text, with no `outputSchema` and no `structuredContent`: a reply is what you
+said, in words, naming the ask; `create_upload` is the command that uploads the file; `open_inbox`
+is the address alone. A script that read `structuredContent` reads the text instead.
 
 ## How it works
 
 The Worker's edge authenticates each request and calls the core, which is in the same Worker,
-in-process. The core hands it to a `Space` Durable Object, which holds the asks, their threads and
-the connected inboxes in SQLite, and keeps images in R2. Agents reach the Worker through MCP; the
+in-process. The core hands it to a Durable Object, which holds asks, their threads and the connected
+inboxes in SQLite, and keeps images in R2: each person's own `Person` store, for their agents' asks,
+or the workspace's `Space` store, which holds its groups, what is shared with whom, and the asks
+from before people had stores of their own. Agents reach the Worker through MCP; the
 inbox through a REST API and an event socket. The edge and the core are
 `@loopbacktools/server`, whose routes and MCP
 tools are generated from one TypeSpec contract, `@loopbacktools/contract`.
@@ -332,7 +354,7 @@ pnpm format           # oxfmt
 | `src/worker.ts`            | The Worker: `createEdge` from `@loopbacktools/server`, with the core reached in-process.               |
 | `src/settings.ts`          | The settings that choose the gate, and where the inbox is, with the messages a bad one is answered by. |
 | `src/web`                  | The inbox this Worker serves: `@loopbacktools/app` on `@loopbacktools/client`.                         |
-| `cloudflare.config.ts`     | The Worker's config: `Space`, the `FILES` bucket, its settings, and the inbox as assets.               |
+| `cloudflare.config.ts`     | The Worker's config: `Space` and `Person`, the `FILES` bucket, its settings, and the inbox as assets.  |
 | `scripts/deploy.ts`        | `pnpm run deploy`: checks the install, reads the account, then one `cf deploy`.                        |
 | `vendor/`                  | The server and UI releases this builds on, held by `vendor/SOURCE` and `test/release.test.ts`.         |
 | `integrations/claude-code` | The Claude Code plugin.                                                                                |

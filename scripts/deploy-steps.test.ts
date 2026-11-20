@@ -10,7 +10,12 @@ import { deploy, Failed, type Ran, type RunOptions } from "./deploy-steps.ts";
  * account. Each case names what the deploy runs, and what it never gets to.
  */
 
-const TOKENS = JSON.stringify({ owner: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c" });
+const TOKENS = JSON.stringify({
+	owner: {
+		inbox: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+		agents: "3c2d1e0f5a4b69788796a5b4c3d2e1f00f1e2d3c4b",
+	},
+});
 const ACCOUNT = { CLOUDFLARE_ACCOUNT_ID: "abc123" };
 
 /** A command the deploy ran: the program's file name and its arguments, with what it was given. */

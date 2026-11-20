@@ -3,9 +3,9 @@
 One Loopback deployment can serve many tenants. Every space is its own Durable Object with its own
 SQLite database, so tenants never share storage, and what decides which space a request opens is the
 deployment's gate. The token gate opens a single space to the people `LOOPBACK_TOKENS` names, each
-with a token of their own. The JWT gate opens a space
-per tenant behind any login that issues JWTs (your own, Better Auth, Auth0, WorkOS, Clerk, Cloudflare
-Access), reading the space and the person from each token's claims.
+with two tokens of their own, one for their inbox and one for their agents. The JWT gate opens a
+space per tenant behind any login that issues JWTs (your own, Better Auth, Auth0, WorkOS, Clerk,
+Cloudflare Access), reading the space and the person from each token's claims.
 
 Loopback ships no login of its own. People sign in to yours; Loopback checks what it issued.
 
@@ -30,6 +30,7 @@ pnpm run deploy
 | `LOOPBACK_JWT_AUDIENCE` | The audiences a token may be for, comma-separated. It must carry one in `aud`.   |
 | `LOOPBACK_SPACE_CLAIM`  | The claim that names the space a token opens: an organisation or workspace id.   |
 | `LOOPBACK_NAME_CLAIM`   | Optional. The claim holding the person's display name; `name` unless you say so. |
+| `LOOPBACK_KIND_CLAIM`   | Optional. The claim that says whose a token is; `kind` unless you say so.        |
 
 Set either `LOOPBACK_TOKENS` or the JWT settings, never both: the deploy refuses both, or a JWT
 setting missing, before it deploys anything, with the words the Worker would answer with. A Worker
@@ -51,11 +52,19 @@ compare, such a space refuses the call and restarts onto the new code, and the c
 - `iss`, `aud` and `exp`, checked against the settings and the clock.
 - `sub`, the person. It becomes the actor Loopback records on what they ask and answer.
 - The space claim, a non-empty string. A token without it is refused, never sent to a default space.
+- The kind claim, `"person"`, on the person's own token, the one your inbox signs them in with. Only
+  that token answers an ask, shares one or changes a group; any other value, or none, makes a token
+  one of their agents', which can ask and read but is refused those with 403 `reply.not_a_person`,
+  so an agent can't approve its own plan. Leave it off the tokens your login issues agents for
+  `/mcp`.
+- The role claim, `role`, if your login has one: `owner` or `admin` may make and change the
+  workspace's groups, and anyone else is a `member`.
 
-Everyone whose token names a space shares it: they see the same inbox, each ask records whose agent
-raised it (`raisedBy`), and each reply records who gave it (`by`). An expired token is refused with a
-message saying so, so a client knows to refresh it. If the key set cannot be fetched, the request
-fails as a fault, not a refusal.
+Everyone whose token names a space is in the same workspace. Each person's agents' asks are theirs,
+in a store of their own, until they share one with the workspace or with some of its groups; each
+ask records whose agent raised it (`raisedBy`), and each reply records who gave it (`by`). An
+expired token is refused with a message saying so, so a client knows to refresh it. If the key set
+cannot be fetched, the request fails as a fault, not a refusal.
 
 ## Agents sign in with OAuth
 

@@ -29,11 +29,11 @@ export function SignIn() {
 	return (
 		<CardPage
 			title="Sign in to Loopback"
-			description="Paste the token this deployment was set up with."
+			description="Paste your inbox token, the one that answers."
 		>
 			<form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2.5">
 				<Field
-					label="Token"
+					label="Inbox token"
 					size="lg"
 					type="password"
 					autoComplete="current-password"
@@ -46,7 +46,7 @@ export function SignIn() {
 				</Action>
 			</form>
 			<p className="text-[14px] leading-[21px] text-kumo-subtle">
-				Your own token, from LOOPBACK_TOKENS when Loopback was deployed. It stays in this browser.
+				Your inbox token, from LOOPBACK_TOKENS when Loopback was deployed. It stays in this browser.
 			</p>
 		</CardPage>
 	);

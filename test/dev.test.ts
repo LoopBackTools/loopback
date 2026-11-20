@@ -27,7 +27,12 @@ beforeAll(async () => {
 	}
 	Object.assign(process.env, {
 		LOOPBACK_PLAN: "free",
-		LOOPBACK_TOKENS: JSON.stringify({ owner: "0123456789abcdef0123456789abcdef-dev" }),
+		LOOPBACK_TOKENS: JSON.stringify({
+			owner: {
+				inbox: "0123456789abcdef0123456789abcdef-dev-inbox",
+				agents: "0123456789abcdef0123456789abcdef-dev-agents",
+			},
+		}),
 	});
 	server = await createServer({ root, logLevel: "silent", server: { port: 0, host: "127.0.0.1" } });
 	await server.listen();

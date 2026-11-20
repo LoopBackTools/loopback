@@ -59,8 +59,12 @@ const expectKept = (worker: Worker) => {
 		logs: { headSamplingRate: 1 },
 		traces: { enabled: true, headSamplingRate: 1 },
 	});
-	// Every space, in this Worker, as it was in 0.7: no other export, and no transfer.
-	expect(worker.exports).toEqual({ Space: { type: "durable-object", storage: "sqlite" } });
+	// Every store, in this Worker: the workspace's, `Space`, as it was in 0.7, with no transfer, and
+	// each person's, `Person`, beside it. No other export.
+	expect(worker.exports).toEqual({
+		Space: { type: "durable-object", storage: "sqlite" },
+		Person: { type: "durable-object", storage: "sqlite" },
+	});
 	const env = worker.env ?? {};
 	expect(env["CF_VERSION_METADATA"]).toEqual({ type: "version-metadata" });
 	// The core is in this Worker: nothing binds another, or this one.
@@ -140,6 +144,19 @@ describe("cloudflare.config.ts", () => {
 			type: "text",
 			value: "https://login.example",
 		});
+		// The optional claims are bound only when the deploy's environment names them.
+		expect(worker.env).not.toHaveProperty("LOOPBACK_KIND_CLAIM");
+	});
+
+	it("binds the claim that says a token is the person's own, when the deploy names one", async () => {
+		const worker = await load("cloudflare.config.ts", {
+			LOOPBACK_JWKS_URL: "https://login.example/.well-known/jwks.json",
+			LOOPBACK_JWT_ISSUER: "https://login.example",
+			LOOPBACK_JWT_AUDIENCE: "https://loopback.example/mcp",
+			LOOPBACK_SPACE_CLAIM: "workspace",
+			LOOPBACK_KIND_CLAIM: "loopback_kind",
+		});
+		expect(worker.env?.["LOOPBACK_KIND_CLAIM"]).toEqual({ type: "text", value: "loopback_kind" });
 	});
 
 	it("is what the Worker's tests run on, in its date and flags", async () => {

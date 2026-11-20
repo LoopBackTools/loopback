@@ -20,10 +20,11 @@ cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
-Put yourself in `.dev.vars` first, as `LOOPBACK_TOKENS={"you":"<token>"}` with a token from
-`openssl rand -hex 32`. `pnpm dev` serves the Worker and the inbox together, with hot reload,
-at the address Vite prints. Sign in with your token. Connect an agent to the same address's `/mcp` to
-try asks end to end.
+Put yourself in `.dev.vars` first, as
+`LOOPBACK_TOKENS={"you":{"inbox":"<token>","agents":"<token>"}}` with each token from
+`openssl rand -hex 32`. `pnpm dev` serves the Worker and the inbox together, with hot reload, at the
+address Vite prints. Sign in with your inbox token. Connect an agent to the same address's `/mcp`,
+with your agents token, to try asks end to end.
 
 ## The checks
 

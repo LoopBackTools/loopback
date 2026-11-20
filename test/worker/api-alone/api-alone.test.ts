@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { api, connect, fetchWorker, ORIGIN } from "../helpers.ts";
+import { api, connect, fetchWorker, ORIGIN, textOf } from "../helpers.ts";
 
 /** Where the API-alone deployment's inbox is: another origin, which serves the app's paths. */
 const INBOX = "https://inbox.example";
@@ -17,9 +17,9 @@ describe("a Worker serving the API alone", () => {
 	it("links an agent to the inbox on that origin, at the app's paths", async () => {
 		const client = await connect();
 		const result = await client.callTool({ name: "open_inbox", arguments: {} });
-		expect(result.structuredContent).toEqual({ url: `${INBOX}/w/default` });
+		expect(textOf(result)).toBe(`${INBOX}/w/default`);
 		const ask = await client.callTool({ name: "open_inbox", arguments: { askId: "ask-1" } });
-		expect(ask.structuredContent).toEqual({ url: `${INBOX}/w/default/asks/ask-1` });
+		expect(textOf(ask)).toBe(`${INBOX}/w/default/asks/ask-1?owner=owner`);
 		await client.close();
 	});
 

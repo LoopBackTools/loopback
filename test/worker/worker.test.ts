@@ -1,13 +1,17 @@
-import type { UploadTicket } from "@loopbacktools/contract";
 import { describe, expect, it } from "vitest";
 import {
 	api,
+	asking,
 	BASE,
 	connect,
+	drain,
 	fetchWorker,
+	json,
 	opened,
 	ORIGIN,
+	ownerQuery,
 	reply,
+	snapshotOf,
 	textOf,
 	TOKENS,
 } from "./helpers.ts";
@@ -61,44 +65,50 @@ describe("the Worker", () => {
 		const question = "Ship it as one Worker?";
 		const call = client.callTool({
 			name: "ask_question",
-			arguments: { question, options: [{ label: "Yes" }, { label: "No" }], project: "self-host" },
+			arguments: {
+				questions: [{ question, options: [{ label: "Yes" }, { label: "No" }] }],
+				project: "self-host",
+			},
 		});
-		const ask = await opened(
-			(open) => open.kind === "question" && open.prompt.question === question,
-		);
-		const replied = await reply(ask.id, {
+		const ask = await opened(asking(question));
+		const replied = await reply(ask, {
 			outcome: "answered",
-			selected: ["Yes"],
-			text: "One deploy.",
+			version: 1,
+			answers: [{ question: "1", selected: ["Yes"], text: "One deploy." }],
 		});
 		expect(replied.status).toBe(200);
 		const result = await call;
 		expect(result.isError).toBeFalsy();
-		// The answer is the tool's text, as JSON: a waiting call publishes no output schema.
-		expect(JSON.parse(textOf(result))).toMatchObject({
-			askId: ask.id,
-			reply: { outcome: "answered", selected: ["Yes"], text: "One deploy." },
-		});
+		// The answer is the tool's text: what the reply means, in words.
+		expect(result.structuredContent).toBeUndefined();
+		expect(textOf(result)).toBe(
+			`Answered: question "${question}" (${ask.id}).\nQuestion 1: "Yes". They wrote: "One deploy."`,
+		);
 		await client.close();
 	}, 30_000);
 
-	it("stores an image an agent uploads, and serves it back to the space", async () => {
+	it("stores an image an agent uploads, and serves it back to the person whose store holds it", async () => {
 		const client = await connect();
 		const issued = await client.callTool({
-			name: "create_image_upload",
+			name: "create_upload",
 			arguments: { contentType: "image/png" },
 		});
 		expect(issued.isError).toBeFalsy();
-		const ticket = issued.structuredContent as UploadTicket;
-		expect(ticket.uploadUrl.startsWith(`${BASE}/uploads/default/`)).toBe(true);
+		// The ticket is the tool's text: the upload's id, then the command that uploads to its address.
+		const text = textOf(issued);
+		const uploadId = /^Upload ready \(([a-z2-7]{8})\)/.exec(text)?.[1] ?? "";
+		const uploadUrl = /@FILE '([^']+)'/.exec(text)?.[1] ?? "";
+		expect(uploadId).not.toBe("");
+		expect(uploadUrl.startsWith(`${BASE}/uploads/default/`)).toBe(true);
 		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-		const stored = await fetchWorker(ticket.uploadUrl, {
+		const stored = await fetchWorker(uploadUrl, {
 			method: "PUT",
 			body: png,
 			headers: { "Content-Type": "image/png" },
 		});
 		expect(stored.status).toBe(201);
-		const file = await api(`/files/${ticket.uploadId}`);
+		// In the owner's store, as their agent uploaded it there: read back by naming them.
+		const file = await api(`/files/${uploadId}${ownerQuery({ id: uploadId, owner: "owner" })}`);
 		expect(file.status).toBe(200);
 		expect(file.headers.get("Content-Type")).toBe("image/png");
 		expect(new Uint8Array(await file.arrayBuffer())).toEqual(png);
@@ -115,17 +125,18 @@ describe("the Worker", () => {
 	});
 
 	it("opens the inbox's event socket from the core in the Worker, with a token or a ticket", async () => {
-		const opened = await fetchWorker(`${BASE}/events`, {
+		const opened = await fetchWorker(`${BASE}/events?feed=own`, {
 			headers: {
 				Upgrade: "websocket",
 				"Sec-WebSocket-Protocol": "loopback.v1",
-				Authorization: `Bearer ${TOKENS.owner}`,
+				Authorization: `Bearer ${TOKENS.owner.inbox}`,
 			},
 		});
 		expect(opened.status).toBe(101);
 		expect((await firstFrame(opened)).type).toBe("snapshot");
 
-		const issued = await api("/events/tickets", { method: "POST" });
+		// An inbox follows two feeds, its person's store and the workspace's: a ticket names one.
+		const issued = await api("/events/tickets?feed=workspace", { method: "POST" });
 		expect(issued.status).toBe(201);
 		const { ticket } = (await issued.json()) as { ticket: string };
 		const ticketed = await fetchWorker(`${BASE}/events`, {
@@ -141,9 +152,95 @@ describe("the Worker", () => {
 	it("links an agent to the inbox on its own origin", async () => {
 		const client = await connect();
 		const result = await client.callTool({ name: "open_inbox", arguments: {} });
-		expect(result.structuredContent).toEqual({ url: `${ORIGIN}/w/default` });
+		expect(textOf(result)).toBe(`${ORIGIN}/w/default`);
+		// An agent's asks are its person's: a link to one names them as its owner.
 		const ask = await client.callTool({ name: "open_inbox", arguments: { askId: "ask-1" } });
-		expect(ask.structuredContent).toEqual({ url: `${ORIGIN}/w/default/asks/ask-1` });
+		expect(textOf(ask)).toBe(`${ORIGIN}/w/default/asks/ask-1?owner=owner`);
 		await client.close();
 	});
+});
+
+/**
+ * The people `LOOPBACK_TOKENS` names, each with a store of their own in this Worker: their agents'
+ * asks are theirs, a group holds any of them, and an ask shared with a group reaches the people in
+ * it, who answer it from their own inbox.
+ */
+describe("the Worker's people", () => {
+	it("keeps each person's asks in their own store", async () => {
+		const client = await connect({ token: TOKENS.owner.agents });
+		const question = "Kept in the owner's store?";
+		const call = client.callTool({
+			name: "ask_question",
+			arguments: { questions: [{ question }], project: "self-host" },
+		});
+		const ask = await opened(asking(question));
+		expect(ask.owner).toBe("owner");
+		const adas = await snapshotOf(TOKENS.ada.inbox);
+		expect([...adas.open, ...adas.recent].filter(asking(question))).toEqual([]);
+		expect((await reply(ask, { outcome: "dismissed" })).status).toBe(200);
+		expect((await call).isError).toBeFalsy();
+		await client.close();
+	}, 30_000);
+
+	it("lists each named person once for a group", async () => {
+		const response = await api("/people");
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			people: [
+				{ id: "owner", name: "owner" },
+				{ id: "ada", name: "ada" },
+			],
+		});
+	});
+
+	it("lets a person's inbox manage groups, and turns their agents away", async () => {
+		const made = await api("/groups", { ...json({ name: "Backend" }), token: TOKENS.ada.inbox });
+		expect(made.status).toBe(201);
+		expect(await made.json()).toMatchObject({ name: "Backend", members: [] });
+		const refused = await api("/groups", {
+			...json({ name: "Backend" }),
+			token: TOKENS.ada.agents,
+		});
+		expect(refused.status).toBe(403);
+		expect(await refused.json()).toEqual({
+			code: "reply.not_a_person",
+			message: "Only the person can change groups: this credential is an agent's.",
+		});
+	});
+
+	it("shares an ask with a group, and its people find it and answer it", async () => {
+		const client = await connect({ token: TOKENS.owner.agents });
+		const question = "Shared with the reviewers?";
+		const call = client.callTool({
+			name: "ask_question",
+			arguments: {
+				questions: [{ question, options: [{ label: "Yes" }, { label: "No" }] }],
+				project: "self-host",
+			},
+		});
+		const ask = await opened(asking(question));
+		const made = await api("/groups", json({ name: "Reviewers" }));
+		expect(made.status).toBe(201);
+		const group = (await made.json()) as { readonly id: string };
+		const filled = await api(`/groups/${group.id}/members`, json({ members: ["ada"] }, "PUT"));
+		expect(filled.status).toBe(200);
+		const shared = await api(
+			`/asks/${ask.id}/audience${ownerQuery(ask)}`,
+			json({ workspace: false, groups: [group.id], canDecide: true }, "PUT"),
+		);
+		expect(shared.status).toBe(200);
+		await drain("owner");
+		const found = await opened(asking(question), TOKENS.ada.inbox);
+		expect(found).toMatchObject({ id: ask.id, owner: "owner" });
+		const answered = await reply(
+			found,
+			{ outcome: "answered", version: 1, answers: [{ question: "1", selected: ["Yes"] }] },
+			TOKENS.ada.inbox,
+		);
+		expect(answered.status).toBe(200);
+		const result = await call;
+		expect(result.isError).toBeFalsy();
+		expect(textOf(result)).toBe(`Answered: question "${question}" (${ask.id}).\nQuestion 1: "Yes"`);
+		await client.close();
+	}, 30_000);
 });

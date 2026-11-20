@@ -1,6 +1,11 @@
-import type { Ask, Reply, Snapshot } from "@loopbacktools/contract";
+import type { Ask, AskRef, Reply, Snapshot } from "@loopbacktools/contract";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import {
+	createExecutionContext,
+	runDurableObjectAlarm,
+	runInDurableObject,
+	waitOnExecutionContext,
+} from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import worker from "../../src/worker.ts";
 import { TOKENS } from "./tokens.ts";
@@ -31,12 +36,12 @@ export const fetchWorker = async (
 	return response;
 };
 
-/** An API call, with the owner's token unless another, or none, is given. */
+/** An API call, with the owner's inbox token unless another, or none, is given. */
 export const api = (
 	path: string,
 	init: RequestInit & { readonly token?: string | null; readonly settings?: Settings } = {},
 ) => {
-	const { token = TOKENS.owner, settings, ...rest } = init;
+	const { token = TOKENS.owner.inbox, settings, ...rest } = init;
 	const headers = new Headers(rest.headers);
 	if (token !== null) headers.set("Authorization", `Bearer ${token}`);
 	return fetchWorker(`${BASE}${path}`, { ...rest, headers }, settings);
@@ -48,17 +53,26 @@ export const json = (body: unknown, method = "POST") => ({
 	headers: { "Content-Type": "application/json" },
 });
 
-/** The person replies to an ask through the API, as the inbox does. */
-export const reply = (askId: string, body: Reply, token: string = TOKENS.owner) =>
-	api(`/asks/${askId}/reply`, { ...json(body), token });
+/** `?owner=<owner>` for an ask named by its owner, as every call on one ask names it. */
+export const ownerQuery = (ask: AskRef) =>
+	ask.owner === undefined ? "" : `?owner=${encodeURIComponent(ask.owner)}`;
 
-/** An MCP client connected to the Worker's `/mcp`, as an agent connects, waiting on each call. */
+/** A person replies to an ask through the API, as the inbox does, with the owner's inbox token unless another. */
+export const reply = (ask: AskRef, body: Reply, token: string = TOKENS.owner.inbox) =>
+	api(`/asks/${ask.id}/reply${ownerQuery(ask)}`, { ...json(body), token });
+
+/**
+ * An MCP client connected to the Worker's `/mcp`, as an agent connects, with the owner's agents token
+ * unless another, waiting on each call.
+ */
 export const connect = async (options: { readonly token?: string } = {}) => {
 	const client = new Client({ name: "loopback-test", version: "1.0.0" });
 	await client.connect(
 		new StreamableHTTPClientTransport(new URL(`${ORIGIN}/mcp`), {
 			fetch: (url, init) => fetchWorker(String(url), init),
-			requestInit: { headers: { Authorization: `Bearer ${options.token ?? TOKENS.owner}` } },
+			requestInit: {
+				headers: { Authorization: `Bearer ${options.token ?? TOKENS.owner.agents}` },
+			},
 		}),
 	);
 	return client;
@@ -70,17 +84,55 @@ export const textOf = (result: { readonly content?: unknown }) =>
 		? result.content.map((part: { readonly text?: string }) => part.text ?? "").join("\n")
 		: "";
 
-/** The open ask in the owner's inbox matching `test`, once it appears, read as the inbox reads it. */
-export const opened = async (test: (ask: Ask) => boolean): Promise<Ask> => {
+/** The inbox `token` opens, read as the inbox reads it first. */
+export const snapshotOf = async (token: string = TOKENS.owner.inbox): Promise<Snapshot> => {
+	const response = await api("/snapshot", { token });
+	if (response.status !== 200) {
+		throw new Error(`The snapshot answered ${response.status}: ${await response.text()}`);
+	}
+	return response.json();
+};
+
+/**
+ * The open ask matching `test` in the inbox `token` opens, the owner's unless another, once it
+ * appears, read as the inbox reads it.
+ */
+export const opened = async (
+	test: (ask: Ask) => boolean,
+	token: string = TOKENS.owner.inbox,
+): Promise<Ask> => {
 	for (let attempt = 0; attempt < 100; attempt += 1) {
-		const response = await api("/snapshot");
-		if (response.status !== 200) {
-			throw new Error(`The snapshot answered ${response.status}: ${await response.text()}`);
-		}
-		const snapshot: Snapshot = await response.json();
-		const found = snapshot.open.find(test);
+		const found = (await snapshotOf(token)).open.find(test);
 		if (found !== undefined) return found;
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
 	throw new Error("The ask never opened.");
+};
+
+/** Whether an ask is a question asking `question` first. */
+export const asking = (question: string) => (ask: Ask) =>
+	ask.kind === "question" && ask.prompt.questions[0]?.question === question;
+
+/**
+ * Sends what a person's store has waiting for the workspace's store, through its alarm, until its
+ * `relay` table is empty: what a test does before it reads what the relay made, as none relies on
+ * whether the runtime runs a due alarm by itself. The store is the one the core names for `person`
+ * in the space the owner's whoami names. Ten alarms at most, failing past that.
+ */
+export const drain = async (person: string): Promise<void> => {
+	const { space } = (await (await api("/whoami")).json()) as { readonly space: string };
+	const store = exports.Person.getByName(JSON.stringify([space, person]));
+	const waiting = () =>
+		runInDurableObject(
+			store,
+			(_object, state) =>
+				state.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM relay").one().n,
+		);
+	for (let run = 0; run < 10; run += 1) {
+		if ((await waiting()) === 0) return;
+		await runDurableObjectAlarm(store);
+	}
+	const left = await waiting();
+	if (left > 0)
+		throw new Error(`${person}'s store's relay still holds ${left} rows after ten alarms.`);
 };

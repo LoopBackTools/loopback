@@ -64,6 +64,7 @@ const JWT_SETTINGS = [
 	"LOOPBACK_JWT_AUDIENCE",
 	"LOOPBACK_SPACE_CLAIM",
 	"LOOPBACK_NAME_CLAIM",
+	"LOOPBACK_KIND_CLAIM",
 ] as const;
 const gate = process.env["LOOPBACK_JWKS_URL"]
 	? Object.fromEntries(
@@ -102,8 +103,8 @@ export default defineConfig(({ mode }) => ({
 		env: {
 			// The images agents upload, under the space that holds them.
 			FILES: bucket === undefined || bucket === "" ? bindings.r2() : bindings.r2({ name: bucket }),
-			// Who may use this Loopback: {"<person>": "<token>"}, each token from `openssl rand -hex 32`,
-			// or the JWT gate's settings.
+			// Who may use this Loopback: {"<person>": {"inbox": "<token>", "agents": "<token>"}}, each
+			// token from `openssl rand -hex 32`, or the JWT gate's settings.
 			...gate,
 			LOOPBACK_PLAN: bindings.text(plan(mode)),
 			...(inbox === undefined ? {} : { LOOPBACK_INBOX_URL: bindings.text(inbox) }),
@@ -111,9 +112,13 @@ export default defineConfig(({ mode }) => ({
 			// code restarts onto.
 			CF_VERSION_METADATA: bindings.versionMetadata(),
 		},
-		// Every space, as a SQLite Durable Object. The core reaches it through the runtime's binding for
-		// this export, and the edge reaches the core through its own (src/worker.ts), so no binding names
-		// this Worker.
-		exports: { Space: exports.durableObject({ storage: "sqlite" }) },
+		// Every store, as a SQLite Durable Object: the workspace's, `Space`, and each person's, `Person`,
+		// whose migration cf derives from this export. The core reaches them through the runtime's
+		// binding for each export, and the edge reaches the core through its own (src/worker.ts), so no
+		// binding names this Worker.
+		exports: {
+			Space: exports.durableObject({ storage: "sqlite" }),
+			Person: exports.durableObject({ storage: "sqlite" }),
+		},
 	},
 }));

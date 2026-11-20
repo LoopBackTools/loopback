@@ -210,6 +210,7 @@ export const deploy = (
 			"LOOPBACK_JWT_AUDIENCE",
 			"LOOPBACK_SPACE_CLAIM",
 			"LOOPBACK_NAME_CLAIM",
+			"LOOPBACK_KIND_CLAIM",
 		].map((setting) => [setting, environment[setting]]),
 	);
 	const behindLogin = (environment["LOOPBACK_JWKS_URL"] ?? "") !== "";

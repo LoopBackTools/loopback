@@ -1,7 +1,9 @@
 /**
- * Checks a deployed Loopback end to end, through its own URL, as an agent and an inbox reach it.
+ * Checks a deployed Loopback end to end, through its own URL, as an agent and an inbox reach it: the
+ * agent with one person's agents token, and their inbox with the same person's inbox token, which
+ * alone answers.
  *
- *     node scripts/smoke.ts <edge-origin> <token> [--existing <askId>]
+ *     node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token> [--existing <askId>]
  *
  * It stops at the first check that fails, with a non-zero exit. What it opens it closes: each ask is
  * answered or dismissed. With `--existing`, it also reads that ask, and the first image it shows,
@@ -9,15 +11,27 @@
  */
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
-const [origin, token] = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
+const [origin, inboxToken, agentsToken] = process.argv
+	.slice(2)
+	.filter((argument, index, all) => !argument.startsWith("--") && all[index - 1] !== "--existing");
 const existingAt = process.argv.indexOf("--existing");
 const existing = existingAt === -1 ? undefined : process.argv[existingAt + 1];
-if (origin === undefined || token === undefined || (existingAt !== -1 && existing === undefined)) {
-	console.error("Usage: node scripts/smoke.ts <edge-origin> <token> [--existing <askId>]");
+if (
+	origin === undefined ||
+	inboxToken === undefined ||
+	agentsToken === undefined ||
+	(existingAt !== -1 && existing === undefined)
+) {
+	console.error(
+		"Usage: node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token> [--existing <askId>]",
+	);
 	process.exit(2);
 }
 const api = `${origin}/api/v1`;
-const auth = { Authorization: `Bearer ${token}` };
+/** The person's inbox, which reads and answers. */
+const auth = { Authorization: `Bearer ${inboxToken}` };
+/** Their agent, which asks. */
+const agent = { Authorization: `Bearer ${agentsToken}` };
 const project = "loopback-smoke";
 
 const check = async (what: string, test: () => Promise<string | void>) => {
@@ -46,28 +60,44 @@ const json = async (response: Response) => {
 	}
 };
 
-/** A tool's text, read as the JSON it should be, or a failure that quotes it. */
-const parsed = (text: string): unknown => {
-	try {
-		return JSON.parse(text);
-	} catch {
-		throw new Error(`the tool answered text that isn't JSON: ${text.slice(0, 200)}`);
-	}
-};
+/** A tool's text, its blocks joined. */
+const textOf = (result: { readonly content?: unknown }): string =>
+	((result.content as { type: string; text?: string }[] | undefined) ?? [])
+		.map((block) => block.text ?? "")
+		.join("\n");
 
-/** The open ask whose question is `text`, once it appears: looked for every 200 ms, fifty times. */
-const openAsk = async (text: string, tries = 50): Promise<string> => {
+/** An ask as the inbox names it: its id, and the person whose store holds it, if anyone's. */
+interface AskRef {
+	readonly id: string;
+	readonly owner?: string | undefined;
+}
+
+/** `?owner=<owner>` for an ask named by its owner, as every call on one ask names it. */
+const ownerQuery = (ask: AskRef) =>
+	ask.owner === undefined ? "" : `?owner=${encodeURIComponent(ask.owner)}`;
+
+/** The open ask whose first question is `text`, once it appears: looked for every 200 ms, fifty times. */
+const openAsk = async (
+	text: string,
+	tries = 50,
+): Promise<AskRef & { readonly version: number }> => {
 	const snapshot = await json(await fetch(`${api}/snapshot`, { headers: auth }));
-	const open = snapshot["open"] as { id: string; prompt: { question?: string } }[];
-	const found = open.find((ask) => ask.prompt.question === text);
-	if (found !== undefined) return found.id;
+	const open = snapshot["open"] as {
+		id: string;
+		owner?: string;
+		version: number;
+		prompt: { questions?: { question: string }[] };
+	}[];
+	const found = open.find((ask) => ask.prompt.questions?.[0]?.question === text);
+	if (found !== undefined) return found;
 	if (tries === 0) throw new Error(`The ask "${text}" never opened.`);
 	await new Promise((resolve) => setTimeout(resolve, 200));
 	return openAsk(text, tries - 1);
 };
 
-const reply = async (askId: string, body: unknown) => {
-	const response = await fetch(`${api}/asks/${askId}/reply`, {
+/** The person replies to an ask from their inbox, the only credential that may. */
+const reply = async (ask: AskRef, body: unknown) => {
+	const response = await fetch(`${api}/asks/${ask.id}/reply${ownerQuery(ask)}`, {
 		method: "POST",
 		headers: { ...auth, "Content-Type": "application/json" },
 		body: JSON.stringify(body),
@@ -95,107 +125,168 @@ await check("/mcp refuses a request without a token, with a challenge", async ()
 	expect(response.headers.get("WWW-Authenticate") !== null, "no WWW-Authenticate");
 });
 
+/** Who the two tokens are: one person, whose store holds what their agent asks and uploads. */
+let person = "";
+
+await check("the two tokens are one person's", async () => {
+	const [inbox, agents] = await Promise.all(
+		[auth, agent].map(async (headers) => {
+			const whoami = await json(await fetch(`${api}/whoami`, { headers }));
+			return (whoami["actor"] as { id?: string } | undefined)?.id;
+		}),
+	);
+	expect(inbox !== undefined && inbox === agents, `the inbox's is ${inbox}, the agents' ${agents}`);
+	person = inbox ?? "";
+	return person;
+});
+
 const client = new Client({ name: "loopback-smoke", version: "1.0.0" });
 await client.connect(
-	new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), { requestInit: { headers: auth } }),
+	new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), { requestInit: { headers: agent } }),
 );
 
-await check("MCP lists the seven tools", async () => {
-	const { tools } = await client.listTools();
-	expect(tools.length === 7, `${tools.length} tools: ${tools.map((tool) => tool.name).join(", ")}`);
+/** Revision 4's agent tools, by name. */
+const TOOLS = [
+	"ask_permission",
+	"ask_question",
+	"close_ask",
+	"create_upload",
+	"open_inbox",
+	"read_ask",
+	"request_action",
+	"request_review",
+	"review_plan",
+	"search_asks",
+	"send_update",
+	"update_ask",
+];
+
+await check(`MCP lists the ${TOOLS.length} tools`, async () => {
+	const names = (await client.listTools()).tools.map((tool) => tool.name).toSorted();
+	expect(names.join(", ") === TOOLS.join(", "), `the tools are ${names.join(", ")}`);
+});
+
+await check("the inbox's reply is refused to the agent's token", async () => {
+	const response = await fetch(`${api}/asks/nothing0/reply?owner=${encodeURIComponent(person)}`, {
+		method: "POST",
+		headers: { ...agent, "Content-Type": "application/json" },
+		body: JSON.stringify({ outcome: "dismissed" }),
+	});
+	const body = await json(response);
+	expect(
+		response.status === 403 && body["code"] === "reply.not_a_person",
+		`answered ${response.status} ${JSON.stringify(body)}`,
+	);
 });
 
 await check("a blocking ask_question wakes within 5 s of the reply", async () => {
 	const question = `Smoke test ${new Date().toISOString()}?`;
 	const call = client.callTool(
-		{ name: "ask_question", arguments: { question, project } },
+		{ name: "ask_question", arguments: { questions: [{ question }], project } },
 		{ timeout: 60_000, resetTimeoutOnProgress: true, onprogress: () => {} },
 	);
-	const askId = await openAsk(question);
+	const ask = await openAsk(question);
 	const replied = Date.now();
-	await reply(askId, { outcome: "answered", selected: [], text: "Smoke." });
+	await reply(ask, {
+		outcome: "answered",
+		version: ask.version,
+		answers: [{ question: "1", selected: [], text: "Smoke." }],
+	});
 	const result = await call;
 	const woke = Date.now() - replied;
 	expect(result.isError !== true, `the tool failed: ${JSON.stringify(result.content)}`);
-	// From 0.8 the reply is JSON text, with no structured content; 0.7 sent both.
-	const text = (result.content as { type: string; text?: string }[] | undefined)?.find(
-		(block) => block.type === "text",
-	)?.text;
-	const body = (result.structuredContent ?? parsed(text ?? "{}")) as {
-		askId?: string;
-		reply?: { text?: string };
-	};
-	expect(body.askId === askId && body.reply?.text === "Smoke.", JSON.stringify(body));
+	// The reply is the tool's text: what it means, in words, naming the ask.
+	const told = textOf(result);
+	expect(
+		told.includes(`(${ask.id})`) && told.includes('They wrote: "Smoke."'),
+		`the tool answered: ${told.slice(0, 200)}`,
+	);
 	expect(woke < 5_000, `woke ${woke} ms after the reply`);
-	return `${askId}, woke ${woke} ms after the reply`;
+	return `${ask.id}, woke ${woke} ms after the reply`;
 });
 
-await check("an image uploads with create_image_upload and reads back the same", async () => {
+await check("an image uploads with create_upload and reads back the same", async () => {
 	const issued = await client.callTool({
-		name: "create_image_upload",
+		name: "create_upload",
 		arguments: { contentType: "image/png" },
 	});
-	const ticket = issued.structuredContent as { uploadId: string; uploadUrl: string };
-	const stored = await fetch(ticket.uploadUrl, {
+	// The ticket is the tool's text: the upload's id, then the command that uploads to its address.
+	const ticket = textOf(issued);
+	const uploadId = /^Upload ready \(([^)]+)\)/.exec(ticket)?.[1];
+	const uploadUrl = /@FILE '([^']+)'/.exec(ticket)?.[1];
+	expect(
+		uploadId !== undefined && uploadUrl !== undefined,
+		`the ticket isn't one: ${ticket.slice(0, 200)}`,
+	);
+	const stored = await fetch(uploadUrl ?? "", {
 		method: "PUT",
 		headers: { "Content-Type": "image/png" },
 		body: png,
 	});
 	expect(stored.status === 201, `PUT answered ${stored.status}: ${await stored.text()}`);
-	const file = await fetch(`${api}/files/${ticket.uploadId}`, { headers: auth });
+	// The agent's upload is in its person's store: read back by naming them.
+	const file = await fetch(
+		`${api}/files/${uploadId ?? ""}${ownerQuery({ id: uploadId ?? "", owner: person })}`,
+		{ headers: auth },
+	);
 	expect(file.status === 200, `GET answered ${file.status}`);
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	expect(
 		bytes.length === png.length && bytes.every((byte, index) => byte === png[index]),
 		`read back ${bytes.length} bytes, not the same ${png.length}`,
 	);
-	return ticket.uploadId;
+	return uploadId;
 });
 
-await check("the event socket sends the space, then a new ask", async () => {
+await check("the event socket sends the person's store, then a new ask", async () => {
 	const issued = await json(
-		await fetch(`${api}/events/tickets`, { method: "POST", headers: auth }),
+		await fetch(`${api}/events/tickets?feed=own`, { method: "POST", headers: auth }),
 	);
 	const socket = new WebSocket(`${origin.replace(/^http/, "ws")}/api/v1/events`, [
 		"loopback.v1",
 		`loopback.ticket.${String(issued["ticket"])}`,
 	]);
-	const frames: { type: string; ask?: { id: string } }[] = [];
+	const frames: { type: string; ask?: AskRef }[] = [];
 	const question = `Socket smoke test ${new Date().toISOString()}?`;
-	const done = new Promise<string>((resolve, reject) => {
+	const done = new Promise<AskRef>((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`frames: ${JSON.stringify(frames)}`)), 15_000);
 		socket.addEventListener("error", () => reject(new Error("the socket failed to open")));
 		socket.addEventListener("message", (event) => {
-			const frame = JSON.parse(String(event.data)) as { type: string; ask?: { id: string } };
+			const frame = JSON.parse(String(event.data)) as { type: string; ask?: AskRef };
 			frames.push(frame);
 			if (frames.length === 1) {
 				expect(frame.type === "snapshot", `first frame ${frame.type}`);
 				void client
 					.callTool(
-						{ name: "ask_question", arguments: { question, project } },
+						{ name: "ask_question", arguments: { questions: [{ question }], project } },
 						{ timeout: 60_000, resetTimeoutOnProgress: true, onprogress: () => {} },
 					)
 					.catch(() => {});
-			} else if (frame.type === "ask.opened") {
+			} else if (frame.type === "ask.opened" && frame.ask !== undefined) {
 				clearTimeout(timer);
-				resolve(frame.ask?.id ?? "");
+				resolve(frame.ask);
 			}
 		});
 	});
-	const askId = await done;
+	const ask = await done;
 	socket.close();
-	await reply(askId, { outcome: "dismissed" });
-	return askId;
+	await reply(ask, { outcome: "dismissed" });
+	return ask.id;
 });
 
 if (existing !== undefined) {
+	// An ask from before the upgrade is the workspace's, named by its id alone; its image is read by
+	// the owner it names, which such an ask has none of.
 	await check(`the existing ask ${existing} reads back, with its image`, async () => {
 		const response = await fetch(`${api}/asks/${encodeURIComponent(existing)}`, { headers: auth });
 		expect(response.status === 200, `status ${response.status}`);
 		const ask = await json(response);
 		const image = JSON.stringify(ask).match(/"uploadId":"([^"]+)"/)?.[1];
 		if (image === undefined) return `${String(ask["kind"])}, no image in it`;
-		const file = await fetch(`${api}/files/${image}`, { headers: auth });
+		const owner = typeof ask["owner"] === "string" ? ask["owner"] : undefined;
+		const file = await fetch(`${api}/files/${image}${ownerQuery({ id: image, owner })}`, {
+			headers: auth,
+		});
 		expect(file.status === 200, `its image ${image} answered ${file.status}`);
 		return `${String(ask["kind"])}, image ${image} (${(await file.arrayBuffer()).byteLength} bytes)`;
 	});

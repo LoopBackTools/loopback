@@ -3,10 +3,11 @@
  * from Workers observability (scripts/cpu-report.ts). Run it against a copy deployed with
  * `pnpm exec cf deploy --mode cpu-check --secrets-file <file>`, a Worker of its own,
  * `<name>-cpu-check`, held to Workers Free's 10 ms of CPU per request (`pnpm run deploy` refuses
- * `--mode`, since it deploys the live Worker):
+ * `--mode`, since it deploys the live Worker), with one person's two tokens: their agents', which
+ * asks, and their inbox's, which answers:
  *
- *   LOOPBACK_URL=https://loopback-cpu-check.<subdomain>.workers.dev LOOPBACK_TOKEN=... \
- *     node scripts/cpu-check.ts
+ *   LOOPBACK_URL=https://loopback-cpu-check.<subdomain>.workers.dev \
+ *     LOOPBACK_AGENTS_TOKEN=... LOOPBACK_INBOX_TOKEN=... node scripts/cpu-check.ts
  *
  * Every request names its MCP method in `Mcp-Method`, which the report groups by. It takes about
  * two minutes: one blocking question waits 90 seconds for its answer, or `CPU_CHECK_WAIT_MS`.
@@ -15,9 +16,10 @@
 // oxlint-disable no-await-in-loop -- the check sends one request after another, paced as an agent's.
 
 const url = process.env["LOOPBACK_URL"]?.replace(/\/$/, "");
-const token = process.env["LOOPBACK_TOKEN"];
-if (url === undefined || token === undefined) {
-	console.error("Set LOOPBACK_URL and LOOPBACK_TOKEN.");
+const agentsToken = process.env["LOOPBACK_AGENTS_TOKEN"];
+const inboxToken = process.env["LOOPBACK_INBOX_TOKEN"];
+if (url === undefined || agentsToken === undefined || inboxToken === undefined) {
+	console.error("Set LOOPBACK_URL, LOOPBACK_AGENTS_TOKEN and LOOPBACK_INBOX_TOKEN.");
 	process.exit(2);
 }
 
@@ -29,7 +31,10 @@ const LISTEN_HOLD_MS = Number(process.env["CPU_CHECK_LISTEN_MS"] ?? 300_000);
 
 /** How long the blocking question waits for its answer: longer waits show the CPU each lap costs. */
 const BLOCKING_WAIT_MS = Number(process.env["CPU_CHECK_WAIT_MS"] ?? 90_000);
-const auth = { Authorization: `Bearer ${token}` };
+/** The agent's credential, on every MCP request. */
+const auth = { Authorization: `Bearer ${agentsToken}` };
+/** The person's inbox's, on every API call: only it answers. */
+const inbox = { Authorization: `Bearer ${inboxToken}` };
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface Message {
@@ -125,28 +130,43 @@ const rpc = async (
 
 const api = (path: string, init: RequestInit = {}) => {
 	const headers = new Headers(init.headers);
-	headers.set("Authorization", auth.Authorization);
+	headers.set("Authorization", inbox.Authorization);
 	return fetch(`${url}/api/v1${path}`, { ...init, headers });
 };
 
-const reply = (askId: string, text: string) =>
-	api(`/asks/${askId}/reply`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ outcome: "answered", selected: [], text }),
-	});
+/** An open ask as the inbox reads it: its id, its owner, whose store holds it, and its version. */
+interface OpenAsk {
+	readonly id: string;
+	readonly owner?: string;
+	readonly version: number;
+}
 
-/** The open ask whose question is `question`, once it appears. */
-const openAsk = async (question: string): Promise<string> => {
+const reply = (ask: OpenAsk, text: string) =>
+	api(
+		`/asks/${ask.id}/reply${ask.owner === undefined ? "" : `?owner=${encodeURIComponent(ask.owner)}`}`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				outcome: "answered",
+				version: ask.version,
+				answers: [{ question: "1", selected: [], text }],
+			}),
+		},
+	);
+
+/** The open ask whose first question is `question`, once it appears. */
+const openAsk = async (question: string): Promise<OpenAsk> => {
 	for (let attempt = 0; attempt < 50; attempt += 1) {
 		const snapshot = (await (await api("/snapshot")).json()) as {
-			readonly open: ReadonlyArray<{
-				readonly id: string;
-				readonly prompt: { readonly question?: string };
-			}>;
+			readonly open: ReadonlyArray<
+				OpenAsk & {
+					readonly prompt: { readonly questions?: ReadonlyArray<{ readonly question: string }> };
+				}
+			>;
 		};
-		const found = snapshot.open.find((ask) => ask.prompt.question === question);
-		if (found !== undefined) return found.id;
+		const found = snapshot.open.find((ask) => ask.prompt.questions?.[0]?.question === question);
+		if (found !== undefined) return found;
 		await pause(200);
 	}
 	throw new Error(`The ask "${question}" never opened.`);
@@ -173,7 +193,10 @@ report(
 const blockingQuestion = `CPU check wait ${run}?`;
 const blocking = rpc(
 	"tools/call",
-	{ name: "ask_question", arguments: { question: blockingQuestion, project: "cpu-check" } },
+	{
+		name: "ask_question",
+		arguments: { questions: [{ question: blockingQuestion }], project: "cpu-check" },
+	},
 	{ name: "ask_question", progress: true },
 );
 const blockingAsk = await openAsk(blockingQuestion);
@@ -184,20 +207,28 @@ report(
 	`blocking wait: ${waited.ms} ms, ${waited.messages.length - 1} progress frames, ${waited.answer?.error === undefined ? "answered" : `error ${waited.answer.error.message}`}`,
 );
 
-// One image upload: a 1×1 PNG.
+// One image upload: a 1×1 PNG, to the address the ticket's text gives in its command.
 const ticketCall = await rpc(
 	"tools/call",
-	{ name: "create_image_upload", arguments: { contentType: "image/png" } },
-	{ name: "create_image_upload" },
+	{ name: "create_upload", arguments: { contentType: "image/png" } },
+	{ name: "create_upload" },
 );
-const ticket = ticketCall.answer?.result?.["structuredContent"] as { readonly uploadUrl: string };
+const ticketText = (
+	(ticketCall.answer?.result?.["content"] as
+		| ReadonlyArray<{ readonly text?: string }>
+		| undefined) ?? []
+)
+	.map((block) => block.text ?? "")
+	.join("\n");
+const uploadUrl = /@FILE '([^']+)'/.exec(ticketText)?.[1];
+if (uploadUrl === undefined) throw new Error(`create_upload answered no ticket: ${ticketText}`);
 const png = Uint8Array.from(
 	atob(
 		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 	),
 	(c) => c.charCodeAt(0),
 );
-const put = await fetch(ticket.uploadUrl, {
+const put = await fetch(uploadUrl, {
 	method: "PUT",
 	headers: { "Content-Type": "image/png" },
 	body: png,

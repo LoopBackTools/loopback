@@ -23,7 +23,12 @@ import {
  * whether it goes ahead, and with which bucket, or refuses and says why; these are its cases.
  */
 
-const TOKENS = JSON.stringify({ owner: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c" });
+const TOKENS = JSON.stringify({
+	owner: {
+		inbox: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+		agents: "3c2d1e0f5a4b69788796a5b4c3d2e1f00f1e2d3c4b",
+	},
+});
 
 /** An account holding nothing of this deployment. */
 const nothing: Observed = {
@@ -111,17 +116,33 @@ describe("a deploy's tokens", () => {
 		expect(planDeploy({ ...installed, secrets: ["LOOPBACK_TOKEN"] }, {})).toEqual({
 			kind: "refuse",
 			reason:
-				'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS: put your token in it as {"owner": "<token>"} and deploy again.',
+				'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS, which gives each person two tokens: keep yours for your agents, and give your inbox a new one from `openssl rand -hex 32`, as {"owner": {"inbox": "<new token>", "agents": "<your token>"}}, then deploy again.',
 		});
 	});
 
 	it("refuses tokens the gate would refuse, naming the person and never the token", () => {
 		const shared = "5a4b3c2d1e0f5a4b3c2d1e0f5a4b3c2d1e0f";
-		const refused = planDeploy(nothing, { tokens: JSON.stringify({ ada: shared, owner: shared }) });
+		const refused = planDeploy(nothing, {
+			tokens: JSON.stringify({
+				ada: { inbox: shared, agents: "0e1f2a3b4c5d6e7f8091a2b3c4d5e6f70819" },
+				owner: { inbox: "7f6e5d4c3b2a19087f6e5d4c3b2a19087f6e", agents: shared },
+			}),
+		});
 		expect(refused).toMatchObject({ kind: "refuse" });
 		const reason = "reason" in refused ? refused.reason : "";
-		expect(reason).toMatch(/"ada" and "owner" have the same token/);
+		expect(reason).toMatch(
+			/the inbox token for "ada" and the agents token for "owner" are the same/,
+		);
 		expect(reason).not.toContain(shared);
+	});
+
+	it("refuses the one token for each person of earlier releases, as the gate would", () => {
+		const one = "5a4b3c2d1e0f5a4b3c2d1e0f5a4b3c2d1e0f";
+		const refused = planDeploy(nothing, { tokens: JSON.stringify({ owner: one }) });
+		expect(refused).toMatchObject({ kind: "refuse" });
+		const reason = "reason" in refused ? refused.reason : "";
+		expect(reason).toMatch(/^LOOPBACK_TOKENS gives "owner" a single token/);
+		expect(reason).not.toContain(one);
 	});
 });
 

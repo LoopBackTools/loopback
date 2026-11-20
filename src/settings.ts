@@ -5,8 +5,11 @@ import {
 	type Gate,
 	type Inbox,
 	jwtGate,
+	NO_PEOPLE,
 	NotConfigured,
+	type People,
 	tokensGate,
+	tokensPeople,
 } from "@loopbacktools/server/edge";
 import { Effect } from "effect";
 
@@ -16,7 +19,10 @@ import { Effect } from "effect";
  * refuse with the same words, which name a setting and never a token.
  */
 export interface Settings {
-	/** Who may use this Loopback: a JSON object from each person's id to their token. */
+	/**
+	 * Who may use this Loopback: a JSON object from each person's id to their two tokens, `{ "inbox":
+	 * "<token>", "agents": "<token>" }`. Their inbox's answers their asks; their agents' only asks.
+	 */
 	readonly LOOPBACK_TOKENS?: string;
 	/** The one token a deployment took before `LOOPBACK_TOKENS`, read only to say how to move off it. */
 	readonly LOOPBACK_TOKEN?: string;
@@ -28,6 +34,11 @@ export interface Settings {
 	readonly LOOPBACK_SPACE_CLAIM?: string;
 	readonly LOOPBACK_NAME_CLAIM?: string;
 	/**
+	 * The claim that says whose a token is: `person` on the person's own, which their inbox signs in
+	 * with, and any other value, or none, on one of their agents'. `kind` unless set.
+	 */
+	readonly LOOPBACK_KIND_CLAIM?: string;
+	/**
 	 * The origin the inbox is served from, when it isn't this Worker: set, the Worker serves the API
 	 * alone, and links to the inbox's `/w/<space>` paths there.
 	 */
@@ -36,11 +47,14 @@ export interface Settings {
 
 /** What a deployment with no tokens is told. */
 export const NO_TOKENS =
-	'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": "<token>"} with a token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.';
+	'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": {"inbox": "<token>", "agents": "<token>"}} with each token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.';
 
-/** What a deployment with only the one token of 0.7 is told. */
+/**
+ * What a deployment with only the one token of 0.7 is told. That token has been in its agents'
+ * hands, so it stays theirs, and the inbox, which answers, is given a token they have never held.
+ */
 export const OLD_TOKEN =
-	'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS: put your token in it as {"owner": "<token>"} and deploy again.';
+	'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS, which gives each person two tokens: keep yours for your agents, and give your inbox a new one from `openssl rand -hex 32`, as {"owner": {"inbox": "<new token>", "agents": "<your token>"}}, then deploy again.';
 
 /** What a deployment with both gates' settings is told. */
 export const BOTH_GATES =
@@ -60,6 +74,9 @@ export const missingJwtSetting = (name: string) =>
 
 /** A setting's value, or `undefined` when it is not set or set to nothing. */
 const valueOf = (value: string | undefined) => (value === "" ? undefined : value);
+
+/** The claim that says whose a JWT is, unless `LOOPBACK_KIND_CLAIM` names another. */
+const KIND_CLAIM = "kind";
 
 /**
  * A token gate with no tokens to take: every call it is asked to let in is answered as a 500 that
@@ -92,6 +109,7 @@ const jwtGateFrom = (settings: Settings): Gate => {
 		LOOPBACK_SPACE_CLAIM: spaceClaim = "",
 	} = settings;
 	const nameClaim = valueOf(settings.LOOPBACK_NAME_CLAIM);
+	const kindClaim = valueOf(settings.LOOPBACK_KIND_CLAIM) ?? KIND_CLAIM;
 	return jwtGate({
 		jwksUrl,
 		issuer,
@@ -101,6 +119,9 @@ const jwtGateFrom = (settings: Settings): Gate => {
 			.filter((each) => each.length > 0),
 		spaceClaim,
 		...(nameClaim === undefined ? {} : { nameClaim }),
+		// Only the person's own token answers an ask: a token is theirs only when the login says so,
+		// and an agent's otherwise, so a login that says nothing lets no agent answer for anyone.
+		as: (claims) => (claims[kindClaim] === "person" ? "person" : "agent"),
 	});
 };
 
@@ -138,6 +159,17 @@ export const gateFrom = (settings: Settings): Gate => {
 	if (tokens !== undefined) return tokensGate(tokens);
 	if (valueOf(settings.LOOPBACK_TOKEN) !== undefined) return tokensRefused(OLD_TOKEN);
 	return tokensRefused(NO_TOKENS);
+};
+
+/**
+ * Who a group can hold: behind tokens, each person `LOOPBACK_TOKENS` names, once, as the token gate
+ * names them; behind a login, no one, as the login names its people only as they sign in. Settings
+ * that choose no gate are every call's 500 already (gateFrom), before anyone is listed.
+ */
+export const peopleFrom = (settings: Settings): People => {
+	const tokens = settings.LOOPBACK_TOKENS;
+	if (valueOf(settings.LOOPBACK_JWKS_URL) !== undefined || tokens === undefined) return NO_PEOPLE;
+	return tokensPeople(tokens);
 };
 
 /**

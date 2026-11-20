@@ -20,11 +20,12 @@ deploying the release that carries the fix.
 
 These are the boundaries a report is most useful against:
 
-- **The tokens.** Each person in a deployment's `LOOPBACK_TOKENS` has a credential of their own for
-  its inbox and its MCP endpoint. Loopback accepts one only in the `Authorization` header, compares
-  it in constant time with every person's, and refuses a map with a short, guessable or shared
-  token. The inbox's event socket opens with a single-use ticket that lapses within a minute, never
-  a token.
+- **The tokens.** Each person in a deployment's `LOOPBACK_TOKENS` has two credentials of their own:
+  one for their inbox, which alone answers, shares or changes a group, and one for their agents,
+  which can do everything else, so an agent can't answer its own ask. Loopback accepts one only in
+  the `Authorization` header, compares it in constant time with every person's, and refuses a map
+  with a short, guessable or shared token, or a person whose two tokens are the same. The inbox's
+  event socket opens with a single-use ticket that lapses within a minute, never a token.
 - **The core.** The core is not a separate Worker: the edge reaches it in-process, through the
   Worker's own `Core` export, and the core believes the caller it is handed. It has no route or URL,
   but `Core` is a named entrypoint, so another Worker on the same Cloudflare account can bind it and

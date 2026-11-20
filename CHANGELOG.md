@@ -22,26 +22,61 @@ the README.
   for that origin; unset, the Worker serves its inbox as assets.
 - **Deploy button.** Once our packages are on npm, the repository's root is the whole install, for a
   Deploy to Cloudflare button (README, "Deploy button").
-- **Tokens for each person.** `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`: a map from each person to
-  their token, each opening the same inbox as that person, so you can let friends in and see whose
-  agent asked what. Put your current token in it under `owner` when you upgrade. A map Loopback
-  can't trust is refused before anything is deployed.
+- **Two tokens for each person.** `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`: a map from each
+  person to their two tokens, `{"<person>": {"inbox": "<token>", "agents": "<token>"}}`, so you can
+  let friends in and see whose agent asked what. The inbox's token answers; the agents' token does
+  everything else, and is refused an answer, a share or a change to a group with 403
+  `reply.not_a_person`, so an agent can't approve its own plan or allow its own tool call. When you
+  upgrade, keep your current token as your `agents` token, which your agents already hold, and give
+  your inbox a new one. A map Loopback can't trust, the one token for each person of earlier
+  development builds among them, is refused before anything is deployed.
+- **A store for each person, groups and sharing.** Each person's agents' asks are kept in a store of
+  their own, a `Person` Durable Object the Worker now exports beside `Space`, which keeps the
+  workspace's groups, what is shared with whom, and every ask from before the upgrade. A person's
+  asks are theirs until they share one, with the whole workspace or some of its groups
+  (`/api/v1/groups`, made from the people `GET /api/v1/people` lists: everyone `LOOPBACK_TOKENS`
+  names, or no one behind a login), and those it is shared with can ask back on it, and decide it
+  when its asker lets them. Every call on one ask names its owner, `?owner=<person>`, as the asks
+  the API answers with do; the inbox follows two event feeds, its person's own (`feed=own`) and the
+  workspace's (`feed=workspace`).
 - **The edge is generated from the contract.** The agent's operations are declared in the TypeSpec
-  contract, now at revision 3, and the edge's routes and MCP tools are generated from it. The tools
-  say what they always said, with one result added: a call that waits answers with `{ askId, reply,
-  message }`, where `message` is what the reply means. Revision 3's event tickets and upload
-  addresses carry the workspace, in three parts: `<workspace>.<spaceId>.<secret>` and
-  `/api/v1/uploads/<workspace>/<spaceId>/<token>`. Revision 2's two-part forms are still read.
-- **MCP Tasks.** `ask_question`, `request_review` and `send_briefing` answer with a task when the
-  client declares the Tasks extension (`io.modelcontextprotocol/tasks`), so the agent carries on
-  while it waits; a client that doesn't declare it waits on the call, kept alive by progress every
-  25 seconds. A task's id is `<operation>:<askId>:<turn>`, bound to the caller's space. A cancelled
-  task stays cancelled once the person replies: the ask stays open, and the agent gets the reply by
-  asking again with the same arguments.
-- **No `structuredContent` from the asking tools.** `ask_question`, `request_review` and
-  `send_briefing` no longer publish an `outputSchema` or return `structuredContent`, whether they
-  answer with a task or wait. The reply is JSON text in the result's `content`: a script that read
-  `structuredContent` from them reads and parses the text instead.
+  contract, now at revision 4, and the edge's routes and MCP tools are generated from it. Event
+  tickets and upload addresses carry the workspace and the store, in three parts:
+  `<workspace>.<store>.<secret>` and `/api/v1/uploads/<workspace>/<store>/<token>`. Revision 2's
+  two-part tickets are still read.
+- **Revision 4's agent tools.** `ask_question` asks up to six questions at once, and agents can now
+  ask for an action (`request_action`), send an update (`send_update`), make their next move on an
+  ask (`update_ask`), close one (`close_ask`), and search and read the person's asks (`search_asks`,
+  `read_ask`). `send_briefing`, `answer_briefing` and `answer_follow_up` are gone, and
+  `create_image_upload` is `create_upload`, for videos too. `review_plan` and `ask_permission` are
+  for the Claude Code plugin's hooks.
+- **MCP Tasks.** `ask_question`, `request_review`, `request_action` and `send_update` answer with a
+  task when the client declares the Tasks extension (`io.modelcontextprotocol/tasks`), as does
+  `update_ask` when its move hands the turn back to the person, so the agent carries on while it waits; a client that
+  doesn't declare it waits on the call, kept alive by progress every 25 seconds. A task's id is
+  `<operation>:<askId>:<turn>`, bound to the caller's space. A cancelled task stays cancelled once
+  the person replies: the ask stays open, and the agent gets the reply by asking again with the same
+  arguments.
+- **Every tool answers in text.** No tool publishes an `outputSchema` or returns
+  `structuredContent`: a reply is what the person said, in words, naming the ask; `create_upload`'s
+  ticket is the command that uploads the file; `open_inbox` is the address alone, and a link to one
+  ask names its owner. A script that read `structuredContent` reads the text instead.
+  `scripts/smoke.ts` takes a person's inbox and agents tokens, and `scripts/cpu-check.ts` reads them
+  from `LOOPBACK_INBOX_TOKEN` and `LOOPBACK_AGENTS_TOKEN`.
+- **Behind a login, `LOOPBACK_KIND_CLAIM`.** A JWT is the person's own, and answers, only when its
+  `kind` claim, or the claim `LOOPBACK_KIND_CLAIM` names, is `"person"`; any other token is one of
+  their agents'. A login's `role` claim makes its holder an `owner` or `admin`, who may change the
+  workspace's groups; anyone else is a `member`. `/api/v1/whoami` names which kind of credential a
+  token is, `"credential": "person"` or `"agent"`.
+- **The sign-in page takes the inbox token, and refuses an agents token before it keeps it.** It
+  asks for the inbox token from `LOOPBACK_TOKENS`, and an agents token pasted there is turned away
+  with what to use instead, never stored, as whoami names its credential. A browser still holding an
+  agents token, as one kept from 0.7 is now, opens a page saying so, with Sign out.
+- **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
+  ce6683f and loopback-ui's at 98893e1, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.gce6683f`, `0.8.0-dev.0.r4.g98893e1`).
+  The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
+  video and Mermaid or dot diagrams, snooze, archive and search.
 - **Packages.** `@loopbacktools/server` is the core, its RPC and the edge every deployment
   composes (`docs/hosting.md`), on `@loopbacktools/contract`; `@loopbacktools/client` replaces
   `@loopbacktools/sdk`, and takes `effect` as a peer, like the others.

@@ -1,6 +1,6 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, fetchWorker, ORIGIN, type Settings, TOKENS } from "./helpers.ts";
+import { api, fetchWorker, json, ORIGIN, type Settings, TOKENS } from "./helpers.ts";
 
 /**
  * Which gate a deployment's settings choose, each case a deployment of its own: the Worker's own
@@ -25,9 +25,9 @@ const JWT: Settings = {
 	LOOPBACK_SPACE_CLAIM: "workspace",
 };
 
-/** A token from the login for Ada, in the `acme` workspace. */
-const token = () =>
-	new SignJWT({ workspace: "acme", name: "Ada" })
+/** A token from the login for Ada, in the `acme` workspace, with any other claims given. */
+const token = (claims: Readonly<Record<string, unknown>> = {}) =>
+	new SignJWT({ workspace: "acme", name: "Ada", ...claims })
 		.setProtectedHeader({ alg: "EdDSA", kid: "login-1" })
 		.setIssuer(ISSUER)
 		.setAudience(AUDIENCE)
@@ -57,38 +57,64 @@ const notConfigured = (message: string) => ({ code: "server.not_configured", mes
 
 describe("the gate a deployment's settings choose", () => {
 	it("is the token gate when LOOPBACK_TOKENS alone is set", async () => {
-		const response = await whoami(TOKENS.ada, {});
-		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({
-			space: "default",
-			actor: { id: "ada", name: "ada" },
-		});
+		// Each of a person's two tokens is that person, an owner of the deployment's one space, and
+		// whoami says which of the two it is: the inbox's is the person's own credential, which
+		// answers, and the agents' is an agent's, which the inbox's sign-in refuses.
+		for (const [bearer, credential] of [
+			[TOKENS.ada.inbox, "person"],
+			[TOKENS.ada.agents, "agent"],
+		] as const) {
+			const response = await whoami(bearer, {});
+			expect(response.status).toBe(200);
+			expect(await response.json()).toEqual({
+				space: "default",
+				actor: { id: "ada", name: "ada" },
+				role: "owner",
+				credential,
+			});
+		}
 		expect((await whoami("b".repeat(64), {})).status).toBe(401);
 		// It takes credentials from no authorization server.
 		expect((await fetchWorker(`${ORIGIN}/.well-known/oauth-protected-resource`)).status).toBe(404);
 	});
 
-	it("is the token gate's refusal of a map it can't trust", async () => {
-		const response = await whoami(TOKENS.ada, { LOOPBACK_TOKENS: "{}" });
+	it.each([
+		["an empty map", "{}", "LOOPBACK_TOKENS has no one in it"],
+		[
+			"a single token for a person, as before revision 4",
+			JSON.stringify({ owner: TOKENS.owner.inbox }),
+			'LOOPBACK_TOKENS gives "owner" a single token',
+		],
+	])("is the token gate's refusal of a map it can't trust: %s", async (_case, tokens, refusal) => {
+		const response = await whoami(TOKENS.ada.inbox, { LOOPBACK_TOKENS: tokens });
 		expect(response.status).toBe(500);
 		expect(await response.json()).toMatchObject({
 			code: "server.not_configured",
-			message: expect.stringContaining("LOOPBACK_TOKENS has no one in it"),
+			message: expect.stringContaining(refusal),
 		});
 	});
 
 	it("is the JWT gate when LOOPBACK_JWKS_URL is set, taking any of the audiences listed", async () => {
 		const response = await whoami(await token(), JWT);
 		expect(response.status).toBe(200);
+		// A token with no role claim is a member's, and one with no kind claim an agent's.
 		expect(await response.json()).toEqual({
 			space: "acme",
 			actor: { id: "person-1", name: "Ada" },
+			role: "member",
+			credential: "agent",
 		});
 		const metadata = await fetchWorker(`${ORIGIN}/.well-known/oauth-protected-resource`, {}, JWT);
 		expect(metadata.status).toBe(200);
 		expect(await metadata.json()).toMatchObject({ authorization_servers: [ISSUER] });
 		// The token gate's tokens open nothing here.
-		expect((await whoami(TOKENS.owner, JWT)).status).toBe(401);
+		expect((await whoami(TOKENS.owner.inbox, JWT)).status).toBe(401);
+	});
+
+	it("lists no one for a group to hold behind a login, which names its people only as they sign in", async () => {
+		const response = await api("/people", { token: await token(), settings: JWT });
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ people: [] });
 	});
 
 	it("reads its name claim when LOOPBACK_NAME_CLAIM names one", async () => {
@@ -96,11 +122,34 @@ describe("the gate a deployment's settings choose", () => {
 		expect(await response.json()).toEqual({
 			space: "acme",
 			actor: { id: "person-1", name: "acme" },
+			role: "member",
+			credential: "agent",
 		});
 	});
 
+	it("takes a token as the person's own only when its kind claim says person, and any other as an agent's", async () => {
+		// A reply to an ask that isn't there: the person's credential reaches the core and finds none,
+		// and an agent's is refused before it does.
+		const answer = async (claims: Readonly<Record<string, unknown>>, settings: Settings = JWT) =>
+			api("/asks/nothing0/reply?owner=person-1", {
+				...json({ outcome: "dismissed" }),
+				token: await token(claims),
+				settings,
+			});
+		expect((await answer({ kind: "person" })).status).toBe(404);
+		for (const claims of [{}, { kind: "agent" }, { kind: "Person" }, { kind: true }]) {
+			const refused = await answer(claims);
+			expect(refused.status, JSON.stringify(claims)).toBe(403);
+			expect(await refused.json()).toMatchObject({ code: "reply.not_a_person" });
+		}
+		// LOOPBACK_KIND_CLAIM names the claim, when the login puts it under another name.
+		const elsewhere = { ...JWT, LOOPBACK_KIND_CLAIM: "loopback_kind" };
+		expect((await answer({ loopback_kind: "person" }, elsewhere)).status).toBe(404);
+		expect((await answer({ kind: "person" }, elsewhere)).status).toBe(403);
+	});
+
 	it("takes a setting set to nothing as not set", async () => {
-		const response = await whoami(TOKENS.owner, { LOOPBACK_JWKS_URL: "" });
+		const response = await whoami(TOKENS.owner.inbox, { LOOPBACK_JWKS_URL: "" });
 		expect(response.status).toBe(200);
 	});
 
@@ -118,11 +167,11 @@ describe("the gate a deployment's settings choose", () => {
 	});
 
 	it("says how to set either when neither is set", async () => {
-		const response = await whoami(TOKENS.owner, { LOOPBACK_TOKENS: undefined });
+		const response = await whoami(TOKENS.owner.inbox, { LOOPBACK_TOKENS: undefined });
 		expect(response.status).toBe(500);
 		expect(await response.json()).toEqual(
 			notConfigured(
-				'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": "<token>"} with a token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.',
+				'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": {"inbox": "<token>", "agents": "<token>"}} with each token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.',
 			),
 		);
 		// It is a token gate still, with no tokens: what it tells agents needs none.
@@ -131,14 +180,14 @@ describe("the gate a deployment's settings choose", () => {
 	});
 
 	it("says how to move from LOOPBACK_TOKEN when only that is set", async () => {
-		const response = await whoami(TOKENS.owner, {
+		const response = await whoami(TOKENS.owner.agents, {
 			LOOPBACK_TOKENS: undefined,
-			LOOPBACK_TOKEN: TOKENS.owner,
+			LOOPBACK_TOKEN: TOKENS.owner.agents,
 		});
 		expect(response.status).toBe(500);
 		expect(await response.json()).toEqual(
 			notConfigured(
-				'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS: put your token in it as {"owner": "<token>"} and deploy again.',
+				'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS, which gives each person two tokens: keep yours for your agents, and give your inbox a new one from `openssl rand -hex 32`, as {"owner": {"inbox": "<new token>", "agents": "<your token>"}}, then deploy again.',
 			),
 		);
 	});
@@ -184,7 +233,7 @@ describe("the gate a deployment's settings choose", () => {
 			{
 				method: "POST",
 				headers: {
-					Authorization: `Bearer ${TOKENS.owner}`,
+					Authorization: `Bearer ${TOKENS.owner.agents}`,
 					"Content-Type": "application/json",
 					Accept: "application/json, text/event-stream",
 				},

@@ -17,7 +17,7 @@
  │ core (@loopbacktools/server/core) · Core: one runtime per environment   │
  └───────────────┬──────────────────────────────┬──────────────────────────┘
                  ▼ RPC                           ▼
-         Space Durable Object (SQLite)       R2 (images, FILES)
+  Person and Space Durable Objects (SQLite)  R2 (images, FILES)
          asks, threads, upload tickets,
          waiting agents, connected inboxes
 ```
@@ -31,8 +31,8 @@ own: its settings (`src/settings.ts`), its config and its deploy. It is built on
 `vendor/`, pinned in `vendor/SOURCE`, and `test/release.test.ts` fails when an install is not those
 releases; `pnpm run deploy` runs it before anything else. It holds our packages, their own
 dependencies and their peers, but not what those depend on in turn: the transitive dependencies
-bundled into the inbox (shiki, mdast-util-to-hast and others) resolve per deployment, from this
-repository's lockfile, and may differ from the builds `loopback-ui` tested.
+bundled into the inbox (mermaid, `@viz-js/viz`, the markdown parsers and others) resolve per
+deployment, from this repository's lockfile, and may differ from the builds `loopback-ui` tested.
 
 This repository's own code has two parts, each built on our packages and on nothing of the other's,
 and the root architecture test (`scripts/architecture.test.ts`) holds each rule:
@@ -44,22 +44,26 @@ src/web                                      →  @loopbacktools/app, inbox, cli
 
 ## Asks
 
-An **ask** is what an agent needs from a person: a question, work to review, or a briefing. It is a
+An **ask** is what an agent needs from a person, or wants them to know: questions (up to six at
+once), work to review, an action only they can take, or an update that needs no answer. It is a
 short thread. The agent's opening turn is the prompt; after that, the person's replies and the
-agent's answers take turns, a turn being one entry or, for an agent answering a briefing, one entry
-per point. An ask is `awaiting_human`, `awaiting_agent` (the agent owes an answer: to a question
-asked back, or on a briefing's points) or `closed`. Every reply to a question or review except a
-follow-up question closes it.
+agent's moves take turns. An ask is `awaiting_human`, `awaiting_agent` (the person asked something
+back, requested changes on a review, or said they can't do an action) or `closed`. A final answer
+closes it: answering, approving, done, read, or dismissing. On its own move the agent answers with
+`update_ask`, which hands the move back, or ends the ask with `close_ask`; it can change an open ask
+on the person's move too. Every change to what an ask shows makes a new version, and a reply names
+the version it answers, so it is refused (409 `ask.changed`) rather than land on options changed
+under it. A review takes notes on what it shows (a passage, lines of code, a spot on an image), and
+each comes back to the agent tied to what it is on. Briefings are gone: the upgrade closes each one,
+read as a review.
 
-A **briefing** is points the agent explains, numbered `1`, `2`, `3` straight through its sections,
-for the person to reply on one at a time. Their reply (`responded`) names points, each with words,
-resolved, or both; the agent then owes an answer on every point written on and left unresolved, and
-gives one thread entry per point, which may break the point into sub-points (`3.1`, then `3.1.2`,
-three levels at most). Resolving a point resolves everything beneath it; writing on a point beneath
-a resolved one reopens it. The briefing closes once every point is resolved, and the person may
-dismiss it even while it is the agent's move. Where each point stands is never stored: one pure
-fold, `foldBriefing` in the contract package, reads it from the prompt and thread, and the server
-validates with the same fold every inbox renders with.
+Each person's agents' asks are in that person's store, and each names its **owner**, the person
+whose store holds it. Ids are unique only within a store, so outside it an ask is named by its owner
+and id (`?owner=<person>` on every call on one ask, and on the inbox's links). An ask is its owner's
+alone until they share it with the workspace or some of its groups; those it reaches can ask back on
+it, and give a final answer only if its asker lets them decide. The server's own docs
+(`docs/agent-tools.md` and `docs/architecture.md` in `LoopBackTools/loopback-server`) give the whole
+model.
 
 ## Spaces and the gate
 
@@ -81,11 +85,16 @@ the edge reaches it in-process, and it has no route or URL. It is still a named 
 which another Worker on the same account can bind and call as any caller, so the boundary is the
 account: whoever can deploy a Worker to it is trusted. The deployment's settings choose between two
 gates. The token gate reads
-`LOOPBACK_TOKENS`, a map from each person to their token, and opens the deployment's one space as
-the person whose token it is; every entry is compared in constant time, all of them every time. The
+`LOOPBACK_TOKENS`, a map from each person to their two tokens, and opens the deployment's one space
+as the person whose token it is: their inbox's as the person, who alone answers, and their agents'
+as one of their agents; every token is compared in constant time, all of them every time. Each
+person's asks are in a store of their own, a `Person` Durable Object, and the workspace's `Space`
+holds its groups, what is shared with whom, and the asks from before people had stores of their
+own. The
 JWT gate opens a space per tenant behind any login that issues JWTs: a token signed by
-one of the login's keys opens the space a configured claim names, as the person in `sub`, and MCP
-clients discover the login through the gate's `authorizationServers`. One deployment then serves
+one of the login's keys opens the space a configured claim names, as the person in `sub`, and is
+theirs to answer with only when its kind claim says `person`; MCP clients discover the login through
+the gate's `authorizationServers`. One deployment then serves
 every tenant, each in its own Durable Object. [`hosting.md`](hosting.md) explains how to set it up.
 
 A host composes the shared edge with its own gate, limits and metering, as `createEdge` takes them as
@@ -135,10 +144,10 @@ so a typed error raised in the object arrives intact in the core.
 ## Getting a reply to the agent
 
 People take minutes to reply, and a call waits for them. `ask_question`, `request_review`,
-`send_briefing`, `answer_follow_up` and `answer_briefing` hold their request open while the core waits
-on a **wait socket**: a WebSocket from the core to the space at `/wait/<askId>`, which the space
-accepts with the hibernation API. The space holds no timer and no request for the wait, so it can
-sleep while the agent waits. When a reply lands, the space wakes and sends the socket one frame,
+`request_action`, and `update_ask` when its move hands the ask back, hold their request open while
+the core waits on a **wait socket**: a WebSocket from the core to the store holding the ask, at
+`/wait/<askId>`, which the store accepts with the hibernation API. The store holds no timer and no
+request for the wait, so it can sleep while the agent waits. `send_update` waits for nothing. When a reply lands, the space wakes and sends the socket one frame,
 `reply`; the core then takes the reply with an RPC. Every 25 seconds the core pings the socket, which
 the space's auto-response answers without waking it, and calls the edge's progress callback, which
 sends an MCP progress notification, keeping clients' idle timers from giving up. A socket dropped
@@ -152,10 +161,12 @@ arguments", and the call again rejoins the ask; on Paid a wait lasts until the r
 budget is the edge's, which knows its plan and its clients.
 
 A client that declares the MCP Tasks extension doesn't hold a request open: `ask_question`,
-`request_review` and `send_briefing` answer it at once with a task, `<operation>:<askId>:<turn>`,
-which it polls until the reply. The core keeps the task, since it is the ask and the agent's turn on
-it, so the edge stores nothing; a task is bound to the caller's space. These three tools publish no
-`outputSchema` and return no `structuredContent`, whichever way they answer: the reply is JSON text.
+`request_review`, `request_action` and `send_update` answer it at once with a task,
+`<operation>:<askId>:<turn>`, which it polls until the reply, as does `update_ask` when its move
+hands the ask back. The core keeps the task, since it is the ask and the agent's turn on it, so the
+edge stores nothing; a task is bound to the caller's space. No tool publishes an `outputSchema` or
+returns `structuredContent`, whichever way it answers: the reply is short text, naming the ask and
+what to do next.
 
 Everything is stored in SQLite. The core's calls into a space are retried on a fresh
 stub when Cloudflare marks a failure retryable, as a reset by a deploy is, and the operation is safe
@@ -171,8 +182,9 @@ a reply, while the same question asked again days later opens a fresh one.
 
 ## The inbox
 
-The event socket (`/api/v1/events`) sends a snapshot of the space when it connects, then every
-change. Browsers cannot set headers on a WebSocket, so an inbox first asks for a one-time ticket
+The event socket (`/api/v1/events`) sends a snapshot when it connects, then every change. An inbox
+follows two: its person's own store (`feed=own`) and the workspace's (`feed=workspace`), where the
+asks shared with them and the workspace's old asks are. Browsers cannot set headers on a WebSocket, so an inbox first asks for a one-time ticket
 (`POST /api/v1/events/tickets`, with its token in `Authorization`) and offers that as a subprotocol.
 A ticket is spent on use and lapses within a minute, so the copy Cloudflare logs with the upgrade is
 of no use; the token itself never leaves the header, which Cloudflare redacts. A client that can set
@@ -182,11 +194,15 @@ into an inbox state with a pure reducer. The web inbox, `@loopbacktools/inbox`, 
 state is kept per client, so handing it another client follows another space, and which ask is
 open is the host's to keep. `@loopbacktools/app` is the app around it, routed by path, which every
 deployment composes with its own sign-in and workspaces; `src/web` composes it with a token
-sign-in. The edge hands an inbox's socket to the core with the ticket, and the core spends it.
+sign-in, which refuses an agents token before it keeps it, as whoami's `credential` names it: that
+token asks, and never answers. The edge hands an inbox's socket to the core with the ticket, and the
+core spends it.
 
-## Images
+## Uploads
 
-`create_image_upload` mints a single-use ticket, valid for fifteen minutes, for one image type. The agent
-uploads with `PUT` to the ticket's URL, which needs no credentials. The bytes stream into R2 at
-exactly their declared length, so the size limit holds whatever the client claims. A review can show
-only images its space holds.
+`create_upload` mints a single-use ticket, valid for fifteen minutes, for one image or video type,
+and answers with the command that uploads the file. The agent uploads with `PUT` to the ticket's
+URL, `/api/v1/uploads/<workspace>/<store>/<token>`, which needs no credentials. The bytes stream into
+R2 at exactly their declared length, so the size limit holds whatever the client claims. An upload
+is its agent's person's, kept under their store, and read back through its owner
+(`/api/v1/files/<id>?owner=<person>`); a review can show only uploads its owner's store holds.

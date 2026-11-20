@@ -20,6 +20,9 @@ export default defineConfig({
 			LOOPBACK_TOKENS: bindings.text(JSON.stringify(TOKENS)),
 			LOOPBACK_PLAN: bindings.text("free"),
 		},
-		exports: { Space: exports.durableObject({ storage: "sqlite" }) },
+		exports: {
+			Space: exports.durableObject({ storage: "sqlite" }),
+			Person: exports.durableObject({ storage: "sqlite" }),
+		},
 	},
 });

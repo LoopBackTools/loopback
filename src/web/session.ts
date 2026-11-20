@@ -1,6 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { Session, Workspaces } from "@loopbacktools/app";
-import { make, type LoopbackApi } from "@loopbacktools/client";
+import { type AudienceApi, make, type LoopbackApi } from "@loopbacktools/client";
 import { Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { SignIn } from "./sign-in.tsx";
@@ -40,7 +40,7 @@ export const tokenAtom = Atom.keepAlive(
 );
 
 /** A client with the token, or with none, for a page whose host already signs its requests in. */
-const clientFor = (token: string | null): LoopbackApi =>
+const clientFor = (token: string | null): LoopbackApi & AudienceApi =>
 	make({ baseUrl: location.origin, ...(token === null ? {} : { token }) });
 
 /**
@@ -56,9 +56,21 @@ export const sessionAtom = Atom.make((get) => {
 	);
 });
 
-/** Checks a token before keeping it: the space it opens, or why it was refused. */
+/** Why the token page refuses an agents token, which asks and never answers. */
+export const AGENTS_TOKEN =
+	"That's your agents token, which only asks. Sign in with your inbox token from LOOPBACK_TOKENS instead.";
+
+/**
+ * Checks a token before keeping it: the space it opens, or why it was refused. An agents token is
+ * refused here, before it is stored, as whoami's `credential` names it; a server that doesn't say
+ * which kind a credential is leaves it unknown, and the token is taken, as it always was.
+ */
 export const signInAtom = Atom.fn((token: string) =>
-	Effect.map(clientFor(token).whoami, (whoami) => ({ token, space: whoami.space })),
+	Effect.flatMap(clientFor(token).whoami, (whoami) =>
+		whoami.credential === "agent"
+			? Effect.fail(new Error(AGENTS_TOKEN))
+			: Effect.succeed({ token, space: whoami.space }),
+	),
 );
 
 /** The page's session: `undefined` until it is known, `null` when nothing signs the page in. */
