@@ -11,6 +11,14 @@ and checks the account again after it deploys. `--dry-run` builds and stops; any
 know is refused. A deploy stopped partway finishes when run again. See "Upgrade, move or remove" in
 the README.
 
+**Breaking, behind a login: answering stops until your login sends the kind claim.** Only a JWT whose
+`kind` claim (or the claim `LOOPBACK_KIND_CLAIM` names) is `"person"` answers an ask, shares one or
+changes a group, and no login needed to send it before. After the upgrade every other token is an
+agent's: asks still arrive, and every answer is refused 403 `reply.not_a_person`. Put the claim on
+the token your inbox signs in with, for the inbox's own client only, never on the tokens your login
+issues agents for `/mcp`. The deploy warns of this on its first run behind a login, and whenever the
+login or the claim's name changes (`docs/hosting.md`, "What a token must carry" and "Upgrading").
+
 - **One Worker at the repository root.** `apps/` and `packages/` are gone, with the two-Worker
   deploy and the release workflow. `src/worker.ts` is the Worker, `src/settings.ts` its settings,
   `src/web` its inbox, and `vendor/` the server and UI releases it is built on, pinned in
@@ -80,6 +88,8 @@ the README.
   refresh preamble loaded from its module rather than inline. `test/pages.test.ts` builds the
   Worker, serves it as a deployment does, and opens an agent's update in headless Chrome, so it needs
   Chrome on the machine, or `CHROME_PATH` naming one.
+- **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
+  doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
   ce6683f and loopback-ui's at 98893e1, each packed with `pnpm pack:unreleased` while revision 4 is
   open, so their versions name their commits (`0.8.0-dev.0.r4.gce6683f`, `0.8.0-dev.0.r4.g98893e1`).

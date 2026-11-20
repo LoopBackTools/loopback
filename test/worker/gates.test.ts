@@ -1,6 +1,17 @@
+import type { Snapshot } from "@loopbacktools/contract";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, fetchWorker, json, ORIGIN, type Settings, TOKENS } from "./helpers.ts";
+import {
+	api,
+	asking,
+	fetchWorker,
+	json,
+	ORIGIN,
+	type Settings,
+	textOf,
+	TOKENS,
+} from "./helpers.ts";
 
 /**
  * Which gate a deployment's settings choose, each case a deployment of its own: the Worker's own
@@ -147,6 +158,63 @@ describe("the gate a deployment's settings choose", () => {
 		expect((await answer({ loopback_kind: "person" }, elsewhere)).status).toBe(404);
 		expect((await answer({ kind: "person" }, elsewhere)).status).toBe(403);
 	});
+
+	it("refuses a reply from a login's token without the kind claim, as its agent's, on the ask that agent opened", async () => {
+		// An agent signs in by OAuth with the same login as the person, so its token is the person's in
+		// every claim but the kind claim, which the login puts only on the token its inbox signs in with.
+		const agents = await token();
+		const inbox = await token({ kind: "person" });
+		expect(await (await whoami(agents, JWT)).json()).toMatchObject({ credential: "agent" });
+		expect(await (await whoami(inbox, JWT)).json()).toMatchObject({ credential: "person" });
+
+		const agent = new Client({ name: "loopback-test", version: "1.0.0" });
+		await agent.connect(
+			new StreamableHTTPClientTransport(new URL(`${ORIGIN}/mcp`), {
+				fetch: (url, init) => fetchWorker(String(url), init, JWT),
+				requestInit: { headers: { Authorization: `Bearer ${agents}` } },
+			}),
+		);
+		const question = "Approve the plan you wrote yourself?";
+		const call = agent.callTool({
+			name: "ask_question",
+			arguments: {
+				questions: [{ question, options: [{ label: "Yes" }, { label: "No" }] }],
+				project: "self-host",
+			},
+		});
+		const snapshotOf = async (bearer: string): Promise<Snapshot> =>
+			(await api("/snapshot", { token: bearer, settings: JWT })).json();
+		let ask = (await snapshotOf(inbox)).open.find(asking(question));
+		for (let attempt = 0; ask === undefined && attempt < 100; attempt += 1) {
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			ask = (await snapshotOf(inbox)).open.find(asking(question));
+		}
+		if (ask === undefined) throw new Error("The ask never opened.");
+		expect(ask.owner).toBe("person-1");
+
+		const answer = {
+			outcome: "answered",
+			version: 1,
+			answers: [{ question: "1", selected: ["Yes"] }],
+		} as const;
+		const refused = await api(`/asks/${ask.id}/reply?owner=person-1`, {
+			...json(answer),
+			token: agents,
+			settings: JWT,
+		});
+		expect(refused.status).toBe(403);
+		expect(await refused.json()).toMatchObject({ code: "reply.not_a_person" });
+		// The ask is still open, waiting on the person, whose own token answers it.
+		expect((await snapshotOf(inbox)).open.find(asking(question))?.id).toBe(ask.id);
+		const answered = await api(`/asks/${ask.id}/reply?owner=person-1`, {
+			...json(answer),
+			token: inbox,
+			settings: JWT,
+		});
+		expect(answered.status).toBe(200);
+		expect(textOf(await call)).toContain('Question 1: "Yes"');
+		await agent.close();
+	}, 30_000);
 
 	it("takes a setting set to nothing as not set", async () => {
 		const response = await whoami(TOKENS.owner.inbox, { LOOPBACK_JWKS_URL: "" });

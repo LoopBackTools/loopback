@@ -75,8 +75,11 @@ export const missingJwtSetting = (name: string) =>
 /** A setting's value, or `undefined` when it is not set or set to nothing. */
 const valueOf = (value: string | undefined) => (value === "" ? undefined : value);
 
-/** The claim that says whose a JWT is, unless `LOOPBACK_KIND_CLAIM` names another. */
-const KIND_CLAIM = "kind";
+/**
+ * The claim that says whose a JWT is: the one `LOOPBACK_KIND_CLAIM` names, or `kind`. The JWT gate
+ * reads it, and the deploy names it when it warns a login that nobody can answer yet.
+ */
+export const kindClaimOf = (setting: string | undefined): string => valueOf(setting) ?? "kind";
 
 /**
  * A token gate with no tokens to take: every call it is asked to let in is answered as a 500 that
@@ -109,7 +112,7 @@ const jwtGateFrom = (settings: Settings): Gate => {
 		LOOPBACK_SPACE_CLAIM: spaceClaim = "",
 	} = settings;
 	const nameClaim = valueOf(settings.LOOPBACK_NAME_CLAIM);
-	const kindClaim = valueOf(settings.LOOPBACK_KIND_CLAIM) ?? KIND_CLAIM;
+	const kindClaim = kindClaimOf(settings.LOOPBACK_KIND_CLAIM);
 	return jwtGate({
 		jwksUrl,
 		issuer,

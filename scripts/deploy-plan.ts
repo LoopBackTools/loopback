@@ -2,6 +2,7 @@ import { readTokens } from "@loopbacktools/server/edge";
 import {
 	BOTH_GATES,
 	JWT_REQUIRED,
+	kindClaimOf,
 	missingJwtSetting,
 	NO_TOKENS,
 	OLD_TOKEN,
@@ -11,8 +12,9 @@ import {
  * What a deploy does, from its arguments and what the account holds. Pure: `scripts/deploy-steps.ts`
  * observes, this decides.
  *
- * A deployment is one Worker, `<name>`, holding every space in its `Space` Durable Object namespace
- * and the images in the bucket it binds as `FILES`. Deploying is one `cf deploy`, which keeps that
+ * A deployment is one Worker, `<name>`, holding the workspace's store in its `Space` Durable Object
+ * namespace, each person's in its `Person` namespace, and the images in the bucket it binds as
+ * `FILES`. Deploying is one `cf deploy`, which keeps that
  * bucket by naming it. An unreleased build ran two Workers, `<name>` in front of `<name>-core`; no
  * deploy moves the spaces back out of a core, so that shape is refused.
  */
@@ -23,6 +25,11 @@ export interface Observed {
 	readonly exists: boolean;
 	/** A `Space` namespace belongs to `<name>`: it exists and holds the spaces. */
 	readonly holdsSpace: boolean;
+	/**
+	 * A `Person` namespace belongs to `<name>`: it holds each person's store, as every deploy from
+	 * revision 4 on leaves it. An install from before revision 4 holds none yet.
+	 */
+	readonly holdsPerson: boolean;
 	/** A `Space` namespace belongs to `<name>-core`: the unreleased two-Worker shape. */
 	readonly coreHoldsSpace: boolean;
 	/** The bucket `<name>`'s current version binds as `FILES`, if any. */
@@ -131,11 +138,14 @@ export const settingsOf = (
 	);
 };
 
-/** The Workers that hold a `Space` namespace, from the account's Durable Object namespaces. */
-export const spaceHolders = (namespaces: readonly Record<string, unknown>[]): ReadonlySet<string> =>
+/** The Workers that hold a namespace of `className`, from the account's Durable Object namespaces. */
+export const holdersOf = (
+	namespaces: readonly Record<string, unknown>[],
+	className: "Space" | "Person",
+): ReadonlySet<string> =>
 	new Set(
 		namespaces.flatMap((namespace) =>
-			namespace["class"] === "Space" && typeof namespace["script"] === "string"
+			namespace["class"] === className && typeof namespace["script"] === "string"
 				? [namespace["script"]]
 				: [],
 		),
@@ -153,11 +163,12 @@ export interface Read {
 
 /** What the account holds of the deployment named `name`, from what `cf` printed. */
 export const observedFrom = (name: string, read: Read): Observed => {
-	const holders = spaceHolders(read.namespaces);
+	const holders = holdersOf(read.namespaces, "Space");
 	const filesBucket = filesBucketOf(read.version);
 	return {
 		exists: read.version !== undefined,
 		holdsSpace: holders.has(name),
+		holdsPerson: holdersOf(read.namespaces, "Person").has(name),
 		coreHoldsSpace: holders.has(`${name}-core`),
 		...(filesBucket === undefined ? {} : { filesBucket }),
 		secrets: read.secrets.flatMap((secret) =>
@@ -265,9 +276,43 @@ export const allPages = (
 };
 
 /**
- * What is wrong with the account after the deploy, if anything: the Worker holds the spaces, binds the
- * bucket kept, and can still say who anyone is. Behind tokens it has `LOOPBACK_TOKENS`, which a deploy
- * with no secrets file keeps; behind a login it binds the JWT gate's settings, and no tokens.
+ * The warning a deploy behind a login prints where nobody may be able to answer once it is done:
+ * only a token whose kind claim is `"person"` answers, every other token is an agent's, and a deploy
+ * can't see the tokens a login issues. So it warns on the deploy that first runs this release behind
+ * this login and claim: a first deploy, an upgrade from before revision 4 (whose Worker holds no
+ * `Person` yet, and whose login never needed the claim), a move behind a login from tokens, or to
+ * another login or claim. Behind tokens every person has an inbox token, which answers.
+ */
+export const answeringWarning = (
+	observed: Observed,
+	jwt: Readonly<Record<string, string | undefined>>,
+): string | undefined => {
+	const given = (setting: string) => ((jwt[setting] ?? "") === "" ? undefined : jwt[setting]);
+	if (given("LOOPBACK_JWKS_URL") === undefined) return undefined;
+	// What the current version binds: a setting it doesn't bind is unset; one whose value `cf` didn't
+	// print can't be compared, so it counts as changed.
+	const same = (setting: string) =>
+		setting in observed.settings
+			? observed.settings[setting] !== undefined && observed.settings[setting] === given(setting)
+			: given(setting) === undefined;
+	if (observed.holdsPerson && same("LOOPBACK_JWKS_URL") && same("LOOPBACK_KIND_CLAIM")) {
+		return undefined;
+	}
+	const claim = kindClaimOf(jwt["LOOPBACK_KIND_CLAIM"]);
+	return [
+		`Behind a login, only a token whose "${claim}" claim is "person" can answer an ask, share one or change a group.`,
+		"Any other token is an agent's: it can ask, and every answer it sends is refused with 403 reply.not_a_person.",
+		`So nobody can answer until your login puts "${claim}": "person" on the token your inbox signs in with.`,
+		"Put it there for the inbox's own client, never on every token a person gets: their agents sign in with the same login, and would answer their own asks.",
+		`Then check both: /api/v1/whoami gives your inbox's token "credential": "person", and an agent's "credential": "agent" (docs/hosting.md, "What a token must carry").`,
+	].join(" ");
+};
+
+/**
+ * What is wrong with the account after the deploy, if anything: the Worker holds the spaces and each
+ * person's store, binds the bucket kept, and can still say who anyone is. Behind tokens it has
+ * `LOOPBACK_TOKENS`, which a deploy with no secrets file keeps; behind a login it binds the JWT gate's
+ * settings, and no tokens.
  */
 export const checkDeployed = (
 	after: Observed,
@@ -275,6 +320,7 @@ export const checkDeployed = (
 	gate: "tokens" | "jwt",
 ): string | undefined => {
 	if (!after.holdsSpace) return "the Worker doesn't hold the spaces";
+	if (!after.holdsPerson) return "the Worker doesn't hold each person's store (Person)";
 	if (after.filesBucket === undefined) {
 		return kept === undefined
 			? "it binds no FILES bucket"

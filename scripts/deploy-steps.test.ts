@@ -30,6 +30,13 @@ interface Account {
 	readonly exists: boolean;
 	readonly secrets: readonly string[];
 	readonly plan?: string;
+	/**
+	 * Whether the Worker holds each person's store, `Person`: unless said, not before the deploy, as
+	 * an install from before revision 4 doesn't, and from the deploy on, which adds it.
+	 */
+	readonly holdsPerson?: boolean;
+	/** The plain-text settings its current version binds, beside `LOOPBACK_PLAN`. */
+	readonly settings?: Readonly<Record<string, string>>;
 }
 
 const INSTALLED: Account = { exists: true, secrets: ["LOOPBACK_TOKENS"], plan: "paid" };
@@ -61,7 +68,12 @@ const runner = (options: {
 		if (first === "durable-objects") {
 			return ok(
 				args.includes("1") && account.exists
-					? [{ id: "n1", name: "loopback_Space", class: "Space", script: "loopback" }]
+					? [
+							{ id: "n1", name: "loopback_Space", class: "Space", script: "loopback" },
+							...((account.holdsPerson ?? deployed)
+								? [{ id: "n2", name: "loopback_Person", class: "Person", script: "loopback" }]
+								: []),
+						]
 					: [],
 			);
 		}
@@ -81,6 +93,11 @@ const runner = (options: {
 					...(account.plan === undefined
 						? []
 						: [{ name: "LOOPBACK_PLAN", type: "plain_text", text: account.plan }]),
+					...Object.entries(account.settings ?? {}).map(([name, text]) => ({
+						name,
+						type: "plain_text",
+						text,
+					})),
 				],
 			});
 		}
@@ -226,7 +243,51 @@ describe("a dry run", () => {
 	});
 });
 
+describe("a deploy behind a login", () => {
+	const LOGIN = {
+		LOOPBACK_JWKS_URL: "https://login.example.com/.well-known/jwks.json",
+		LOOPBACK_JWT_ISSUER: "https://login.example.com",
+		LOOPBACK_JWT_AUDIENCE: "https://loopback.example.com/mcp",
+		LOOPBACK_SPACE_CLAIM: "org_id",
+	};
+	/** An install behind the login, from before revision 4 unless it holds each person's store. */
+	const behind = (holdsPerson: boolean): Account => ({
+		exists: true,
+		secrets: [],
+		plan: "paid",
+		holdsPerson,
+		settings: LOGIN,
+	});
+
+	it("warns, before it builds, that nobody can answer until the login puts the kind claim on the inbox's token", () => {
+		const { run } = runner({ before: behind(false) });
+		const { failed, said } = deployWith(["--dry-run"], { LOOPBACK_PLAN: "paid", ...LOGIN }, run);
+		expect(failed).toBeUndefined();
+		expect(said).toContain(
+			'Warning: Behind a login, only a token whose "kind" claim is "person" can answer an ask',
+		);
+		expect(said.indexOf("Warning:")).toBeLessThan(said.indexOf("Dry run: nothing was deployed."));
+	});
+
+	it("says nothing of it on a deploy again behind the same login", () => {
+		const { run } = runner({ before: behind(true) });
+		const { failed, said } = deployWith([], { LOOPBACK_PLAN: "paid", ...LOGIN }, run);
+		expect(failed).toBeUndefined();
+		expect(said).not.toContain("Warning:");
+		expect(said).toContain("Deployed loopback.");
+	});
+});
+
 describe("the check after a deploy", () => {
+	it("stops when the Worker holds no Person after the deploy, where every person's asks go", () => {
+		const { run } = runner({ after: { ...INSTALLED, holdsPerson: false } });
+		const { failed } = deployWith([], { LOOPBACK_PLAN: "paid" }, run);
+		expect(failed).toBeInstanceOf(Failed);
+		expect((failed as Failed).message).toMatch(
+			/^The deploy ran, but the Worker doesn't hold each person's store \(Person\)/,
+		);
+	});
+
 	it("stops when a deploy with no secrets file leaves the Worker without its tokens", () => {
 		const { run } = runner({ after: { ...INSTALLED, secrets: [] } });
 		const { failed } = deployWith([], { LOOPBACK_PLAN: "paid" }, run);

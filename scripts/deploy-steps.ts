@@ -5,8 +5,9 @@
  * 1. Read the arguments, and the secrets file, refusing anything it doesn't know.
  * 2. Check the install is the release `vendor/SOURCE` pins (test/release.test.ts, spawned, so only
  *    the tests import `@loopbacktools/server/release`), before anything is read from the account.
- * 3. Read the account through `cf`, plan (scripts/deploy-plan.ts), and print the plan and what it
- *    changes from the Worker's current version.
+ * 3. Read the account through `cf`, plan (scripts/deploy-plan.ts), and print the plan, a warning
+ *    where nobody may be able to answer behind a login, and what it changes from the Worker's
+ *    current version.
  * 4. Under `--dry-run`, build with `cf deploy --dry-run`, which lists the bindings, and stop.
  *    Otherwise `cf deploy`, then read the account again and check what it holds.
  */
@@ -17,6 +18,7 @@ import { planOf } from "@loopbacktools/server/edge";
 import { inboxOrigin } from "@loopbacktools/server/edge";
 import {
 	allPages,
+	answeringWarning,
 	changes,
 	checkDeployed,
 	latestVersionId,
@@ -224,6 +226,8 @@ export const deploy = (
 				? { from: "worker", file: secrets.file }
 				: { from: given.from, file: secrets.file };
 	say(planLine(name, account, plan.filesBucket, source));
+	const warning = answeringWarning(observed, jwt);
+	if (warning !== undefined) say(`Warning: ${warning}`);
 
 	// What `cf deploy` runs with: the plan's bucket, or none, so it provisions one.
 	const { LOOPBACK_FILES_BUCKET: _, ...rest } = environment;
@@ -267,7 +271,7 @@ export const deploy = (
 	const after = observe(name);
 	const wrong = checkDeployed(after, plan.filesBucket, behindLogin ? "jwt" : "tokens");
 	say(
-		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space and binds ${after.filesBucket ?? "no FILES bucket"}.`,
+		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space, ${after.holdsPerson ? "holds" : "does not hold"} Person, and binds ${after.filesBucket ?? "no FILES bucket"}.`,
 	);
 	if (wrong !== undefined) {
 		throw new Failed(

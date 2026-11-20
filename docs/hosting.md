@@ -55,10 +55,20 @@ compare, such a space refuses the call and restarts onto the new code, and the c
 - The kind claim, `"person"`, on the person's own token, the one your inbox signs them in with. Only
   that token answers an ask, shares one or changes a group; any other value, or none, makes a token
   one of their agents', which can ask and read but is refused those with 403 `reply.not_a_person`,
-  so an agent can't approve its own plan. Leave it off the tokens your login issues agents for
-  `/mcp`.
+  so an agent can't approve its own plan. `LOOPBACK_KIND_CLAIM` names the claim if your login calls
+  it something else.
 - The role claim, `role`, if your login has one: `owner` or `admin` may make and change the
   workspace's groups, and anyone else is a `member`.
+
+**The kind claim must depend on the client, never on the person.** An agent signs in by OAuth with
+the same login, as the same person, so a login that puts `kind: "person"` on every token it issues
+someone makes each of their agents a person too, able to answer its own asks. Put the claim only on
+tokens issued to your inbox's own client (by its client id, or the audience it asks for), and never
+on a token issued for `https://<your deployment>/mcp`. Loopback can't see which client a token was
+issued to, so check it once with a real token of each: `GET /api/v1/whoami` gives your inbox's token
+`"credential": "person"`, and an agent's `"credential": "agent"`; and a reply sent with the agent's
+token is refused 403 `reply.not_a_person`. The inbox's sign-in reads the same `credential`, and
+turns an agent's token away.
 
 Everyone whose token names a space is in the same workspace. Each person's agents' asks are theirs,
 in a store of their own, until they share one with the workspace or with some of its groups; each
@@ -134,6 +144,14 @@ the client is the REST calls, the live event socket and the inbox's state, with 
 framework and an Effect service, and knows nothing of React or of `@loopbacktools/inbox`.
 
 ## Upgrading
+
+**Behind a login, from before revision 4, answering stops until your login sends the kind claim.**
+Revision 4 answers only with a token whose kind claim is `"person"`, which no login needed to send
+before, so after the upgrade every token without it is an agent's: asks still arrive, and every answer, share and group
+change is refused 403 `reply.not_a_person`. Add the claim to the token your inbox signs in with, as
+"What a token must carry" says, before or with the upgrade. The deploy warns of this on its first
+run of this release behind a login, and again whenever the login or `LOOPBACK_KIND_CLAIM` changes,
+since it can't see the tokens your login issues.
 
 One deploy upgrades every tenant, and the edge and the core are one Worker, so there is no order to keep. (A host that runs its core as a Worker of its own deploys the core first.) A deploy resets
 each space's Durable Object, and a call waiting on a reply carries on through it. Schema
