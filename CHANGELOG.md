@@ -71,14 +71,16 @@ permission prompts come to the inbox:
 - **Answered in the terminal first.** The ask closes in the inbox through `terminal_answered`. A
   plan approved there closes at once, "Approved in the terminal.", from the plan ExitPlanMode went
   ahead with (PostToolUse). A permission prompt answered there closes when the agent's turn ends,
-  "Closed when the agent's turn ended.": Stop for the main agent, SubagentStop for a subagent and
-  TeammateIdle for a teammate, each naming only its own agent. Until then an Allow in the inbox
-  reaches the next identical call in that turn, from the same directory. An ask closed so reaches
-  nothing, and the same call again asks afresh. The plan and permission hooks pass the subagent they
-  fire in (`${agent_id}`).
-- **A turn that ends with no hook.** A turn interrupted with Esc runs none, and one ended by an API
-  error runs StopFailure, which the plugin leaves out, as it runs in subagents too, where it would
-  close the main agent's asks. Its prompts close when that agent's next turn ends, or after the hour.
+  "Closed when the agent's turn ended.": Stop for the main agent, SubagentStop for a subagent, or
+  StopFailure when its turn ends on an API error, and TeammateIdle for a teammate, each naming only
+  its own agent. Until then an Allow in the inbox reaches the next identical call in that turn, from
+  the same directory. An ask closed so reaches nothing, and the same call again asks afresh. The
+  plan and permission hooks pass the subagent they fire in (`${agent_id}`).
+- **A turn that ends on an API error, or is interrupted.** StopFailure runs instead of Stop or
+  SubagentStop, in a subagent as in the main agent, and is sent as a subagent's turn, naming the
+  agent it ran in: a subagent's prompts close, and the main agent's, which names none, closes
+  nothing. After the main agent's API error, or an Esc interrupt, which runs no hook, its prompts
+  close when its next turn ends, or after the hour.
 - **What leaves the machine.** Only what you're asked about. The inbox shows the plan and the tool
   call. `cwd` names the project and keeps a permission prompt apart from the same call in another
   directory. The session and agent ids only keep each agent's asks apart, and the inbox shows
@@ -90,11 +92,11 @@ permission prompts come to the inbox:
     and `cwd`;
   - PostToolUse on ExitPlanMode, to `terminal_answered`: `{ event: "plan", session, agent, plan }`;
   - Stop, to `terminal_answered`: `{ event: "turn", session }`;
-  - SubagentStop and TeammateIdle, to `terminal_answered`: `{ event: "subagent_turn", session,
-    agent }`.
+  - SubagentStop, StopFailure and TeammateIdle, to `terminal_answered`: `{ event: "subagent_turn",
+    session, agent }`.
 - **The server's name.** Every hook that calls Loopback, on PermissionRequest, PostToolUse, Stop,
-  SubagentStop and TeammateIdle, calls the MCP server named `loopback`, so add Loopback under that
-  name.
+  StopFailure, SubagentStop and TeammateIdle, calls the MCP server named `loopback`, so add Loopback
+  under that name.
 - **The other hooks.**
   - The session's opening note now says only three things: that you answer from the inbox, to reach
     you through Loopback's tools with the project, and how to tell when Loopback isn't connected.

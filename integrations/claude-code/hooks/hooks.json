@@ -112,6 +112,23 @@
 				]
 			}
 		],
+		"StopFailure": [
+			{
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "terminal_answered",
+						"timeout": 10,
+						"input": {
+							"event": "subagent_turn",
+							"session": "${session_id}",
+							"agent": "${agent_id}"
+						}
+					}
+				]
+			}
+		],
 		"SubagentStop": [
 			{
 				"hooks": [

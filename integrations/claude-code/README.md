@@ -40,18 +40,21 @@ once, named `loopback`.
     hook after ExitPlanMode (PostToolUse) sends the plan it went ahead with.
   - **A permission prompt you answered there** closes when the agent's turn ends, as "Closed when
     the agent's turn ended.": the main agent's when it stops (Stop), a subagent's when it finishes
-    (SubagentStop), and an agent team teammate's when it goes idle (TeammateIdle). The main agent's
-    turn leaves a subagent's asks open, as its prompt may still be waiting.
+    (SubagentStop) or its turn ends on an API error (StopFailure), and an agent team teammate's when
+    it goes idle (TeammateIdle). The main agent's turn leaves a subagent's asks open, as its prompt
+    may still be waiting.
   - **Until then the ask stays in your inbox.** An Allow you give it there before the turn ends
     reaches the next identical call in that turn, from the same directory, as the same call again
     rejoins its ask. Once the turn's end closes it, nothing you give it reaches a call: the close
     voids any answer no call took, so the same call in a later turn asks you afresh.
-  - **A turn can end with no hook.** Claude Code runs none when you interrupt a turn with Esc. A turn
-    that ends on an API error runs StopFailure instead of Stop, and the plugin leaves it out: it runs
-    in subagents too, where it would close the main agent's asks while its prompt may still be
-    waiting. Either way, a prompt you answered in the terminal stays open in your inbox until that
-    agent's next turn ends, or for the hour. An Allow you give it meanwhile can reach an identical
-    call in the next turn, until that turn ends.
+  - **A turn that ends on an API error** runs StopFailure instead of Stop or SubagentStop, in a
+    subagent as in the main agent. The plugin sends it as a subagent's turn, naming the agent it
+    ran in: a subagent's prompts close, and the main agent's, which names none, closes nothing, as
+    it can't be told from a subagent's that names none.
+  - **The main agent's API error, and an interrupt, leave the ask open.** Claude Code runs no hook
+    when you interrupt a turn with Esc. After either, a prompt you answered in the terminal stays
+    open in your inbox until that agent's next turn ends, or for the hour. An Allow you give it
+    meanwhile can reach an identical call in the next turn, until that turn ends.
   - An ask closed so can't be answered any more, and nothing you do on it reaches the agent. The same
     call again asks you afresh. A plan review still owed to the agent, such as one you asked changes
     on that it hasn't seen yet, is left open for its next call, as a review can span turns. A
@@ -67,13 +70,13 @@ the agent calls again and rejoins the same ask.
 Loopback sends exactly these fields, which Claude Code fills in from the event: the plan hook to
 `review_plan`, the permission hook to `ask_permission`, and the rest to `terminal_answered`.
 
-| Hook                              | Sends                                        |
-| --------------------------------- | -------------------------------------------- |
-| PermissionRequest on ExitPlanMode | `{ plan, planFile, session, agent, cwd }`    |
-| PermissionRequest on other tools  | `{ tool, input, session, agent, cwd }`       |
-| PostToolUse on ExitPlanMode       | `{ event: "plan", session, agent, plan }`    |
-| Stop                              | `{ event: "turn", session }`                 |
-| SubagentStop, TeammateIdle        | `{ event: "subagent_turn", session, agent }` |
+| Hook                                    | Sends                                        |
+| --------------------------------------- | -------------------------------------------- |
+| PermissionRequest on ExitPlanMode       | `{ plan, planFile, session, agent, cwd }`    |
+| PermissionRequest on other tools        | `{ tool, input, session, agent, cwd }`       |
+| PostToolUse on ExitPlanMode             | `{ event: "plan", session, agent, plan }`    |
+| Stop                                    | `{ event: "turn", session }`                 |
+| SubagentStop, StopFailure, TeammateIdle | `{ event: "subagent_turn", session, agent }` |
 
 - `plan` is the plan (`${tool_input.plan}`, and `${tool_response.plan}` once it has gone ahead),
   and `planFile` its file (`${tool_input.planFilePath}`). `tool` is the tool's name
@@ -117,11 +120,11 @@ claude plugin install loopback --marketplace LoopBackTools/loopback
 ```
 
 **Name the server `loopback`.** Every hook that calls Loopback, on PermissionRequest, PostToolUse,
-Stop, SubagentStop and TeammateIdle, calls it on the server of that name, and only its tools are
-allowed without asking. Under any other name those hooks quietly do nothing: Claude Code's own
-prompts decide, and an ask the terminal answered first stays open in your inbox for the hour. The
-other hooks name the tools as `mcp__loopback__*`, and recognise a waiting ask by its tool's name
-under any server name.
+Stop, StopFailure, SubagentStop and TeammateIdle, calls it on the server of that name, and only its
+tools are allowed without asking. Under any other name those hooks quietly do nothing: Claude Code's
+own prompts decide, and an ask the terminal answered first stays open in your inbox for the hour.
+The other hooks name the tools as `mcp__loopback__*`, and recognise a waiting ask by its tool's
+name under any server name.
 
 Your deployment's `/llms.txt` gives an agent the same steps, written for that deployment, and its
 inbox's _Connect an agent_ page gives them to you. With several Claude Code accounts, run both

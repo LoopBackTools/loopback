@@ -289,7 +289,7 @@ describe("when Claude Code's own prompt answers first", () => {
 	it("sends the main agent's turn from Stop alone, which fires only in the main agent", () => {
 		// StopFailure, a turn's end on an API error, fires in a subagent too (Claude Code 2.1.329 runs
 		// it from every agent's loop, with that agent's agent_id), where a turn would close the main
-		// agent's asks while its prompt may still be waiting.
+		// agent's asks while its prompt may still be waiting. So it sends a subagent's turn instead.
 		const turns = Object.entries(config.hooks).filter(([, matchers]) =>
 			matchers
 				.flatMap(({ hooks }) => hooks)
@@ -300,7 +300,6 @@ describe("when Claude Code's own prompt answers first", () => {
 				),
 		);
 		expect(turns.map(([event]) => event)).toEqual(["Stop"]);
-		expect(config.hooks["StopFailure"]).toBeUndefined();
 	});
 
 	it.each(["SubagentStop", "TeammateIdle"])(
@@ -310,6 +309,12 @@ describe("when Claude Code's own prompt answers first", () => {
 			expect(hooksOn(event, "")).toEqual([answered("subagent_turn")]);
 		},
 	);
+
+	it("sends a subagent's turn when a turn ends on an API error (StopFailure), whatever the error", () => {
+		for (const error of ["rate_limit", "server_error", "invalid_request", "unknown"]) {
+			expect(hooksOn("StopFailure", error), error).toEqual([answered("subagent_turn")]);
+		}
+	});
 
 	describe("what it sends, as Claude Code fills it in, fits the server's rules for its event", () => {
 		/**
@@ -345,12 +350,14 @@ describe("when Claude Code's own prompt answers first", () => {
 		const PLAN = "# Plan: create hello.txt\n\n1. Write `hello.txt` containing `hi`.\n";
 
 		/**
-		 * Who a hook fires in, as its event's JSON says: the main agent, whose `agent_id` is "" (Claude
-		 * Code leaves it out, which fills in the same); a subagent, with its own; and an agent team
-		 * teammate whose TeammateIdle carries none, which its reference allows.
+		 * Who a hook fires in, as its event's JSON says: the main agent, whose JSON carries no
+		 * `agent_id` (as Claude Code sends it, Stop and StopFailure alike), or an empty one, which
+		 * fills in the same; a subagent, with its own; and an agent team teammate whose TeammateIdle
+		 * carries none, which its reference allows.
 		 */
 		const AGENTS: Record<string, Record<string, unknown>> = {
-			"the main agent": { agent_id: "" },
+			"the main agent with no agent_id": {},
+			'the main agent with agent_id ""': { agent_id: "" },
 			"a subagent": { agent_id: "a89929ac7415966fb", agent_type: "Explore" },
 			"a teammate with no agent_id": {},
 		};
@@ -375,6 +382,10 @@ describe("when Claude Code's own prompt answers first", () => {
 				last_assistant_message: "Done.",
 				background_tasks: [],
 				session_crons: [],
+			},
+			StopFailure: {
+				error: "unknown",
+				last_assistant_message: "API Error: 400 The request is invalid.",
 			},
 			TeammateIdle: { teammate_name: "researcher", team_name: "session-a1b2c3d4" },
 		};
@@ -446,6 +457,7 @@ describe("when Claude Code's own prompt answers first", () => {
 			expect(answering.map(({ event }) => event)).toEqual([
 				"PostToolUse",
 				"Stop",
+				"StopFailure",
 				"SubagentStop",
 				"TeammateIdle",
 			]);
