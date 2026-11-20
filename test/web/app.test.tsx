@@ -107,14 +107,14 @@ describe("the self-hosted app", () => {
 		expect(localStorage.getItem("loopback.token")).toBeNull();
 	});
 
-	it("refuses an agents token at sign-in, naming the inbox token, and never stores it", async () => {
+	it("refuses an agents token at sign-in, in words that fit tokens and a login alike, and never stores it", async () => {
 		const user = userEvent.setup();
 		const seen = serving({ vouched: false });
 		open("/w/default/asks/ask-1?owner=owner", null);
 		await signIn(user, AGENTS);
 		expect(
 			await screen.findByText(
-				"That's your agents token, which only asks. Sign in with your inbox token from LOOPBACK_TOKENS instead.",
+				"That's an agent's token, which can ask but never answer. Sign in with your inbox's own token, the one that answers.",
 			),
 		).toBeInTheDocument();
 		// The server was asked, and said it is an agent's.
@@ -144,7 +144,7 @@ describe("the self-hosted app", () => {
 	it("turns away an agents token the browser already held, and signs out to the token page", async () => {
 		const user = userEvent.setup();
 		serving({ vouched: false });
-		// As a browser upgraded from 0.7 holds it: the old token is the agents token now.
+		// A token kept here before LOOPBACK_TOKENS made it someone's agents token.
 		localStorage.setItem("loopback.token", AGENTS);
 		open("/w/default", AGENTS);
 		expect(await screen.findByText("That's an agent's token")).toBeInTheDocument();

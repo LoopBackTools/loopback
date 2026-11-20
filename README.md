@@ -126,24 +126,7 @@ trust (empty, a person without both tokens, a token under 32 characters, one cha
 person's two tokens the same, or two people sharing one) is refused before anything is deployed,
 naming the person and never the token.
 
-## Upgrade, move or remove
-
-**From 0.7.** A 0.7 deployment is one Worker holding your inbox, and so is this one: the upgrade is
-in place. The deploy keeps the Worker's Durable Objects, so every ask and id stays, in the
-workspace's store, and the bucket its images are in, by name, and adds a store for each person,
-`Person`, where their agents' asks go from now on. `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`, with
-two tokens for each person. Your old token has been in your agents' hands, so keep it as your
-`agents` token, and give your inbox a new one: your agents carry on unchanged, and you sign in to
-the inbox again with the new token. Update the Claude Code plugin to 0.6.0, which calls this
-release's tools. Run the deploy with `--dry-run` first, which prints what the account holds and what
-the deploy would keep, then without:
-
-```sh
-printf 'LOOPBACK_TOKENS={"owner":{"inbox":"%s","agents":"%s"}}\n' \
-  "$(openssl rand -hex 32)" "<your current token>" > ~/loopback.secrets
-pnpm run deploy --dry-run --secrets-file ~/loopback.secrets
-pnpm run deploy --secrets-file ~/loopback.secrets
-```
+## Move or remove
 
 A deploy that stops partway finishes when you run it again: it reads what the account holds before
 it plans. It refuses an install it can't carry on from, and says why.
@@ -153,8 +136,8 @@ another on the same account.
 
 **Remove it.** First note the bucket your images are in: `pnpm run deploy --dry-run` prints it as
 `filesBucket`, and in "keeping the bucket <bucket>". Once the Worker is gone a dry run can't find
-it. It is `<name>-files` for an install made fresh, and whatever 0.7 provisioned for one upgraded
-from it; the deploy also printed it in "After the deploy, loopback holds Space and binds <bucket>".
+it. It is `<name>-files`, and the deploy also printed it in "After the deploy, loopback holds Space,
+holds Person, and binds <bucket>".
 
 Then delete the Worker. It asks you to confirm, and deletes every ask in it:
 
@@ -199,6 +182,13 @@ The Worker then carries no assets, answers CORS for that origin only, and links 
 `/w/<space>/asks/<id>` on it. Any front end that serves those paths works with those links: build it
 on `@loopbacktools/client`, or on the OpenAPI document in any language ("Build your own inbox",
 below). Our inbox and app are an optional layer on the client, and serve those paths as they are.
+
+Serve that page under a content security policy, as the Worker serves its own (`public/_headers`, and
+"Content Security Policy" in `@loopbacktools/inbox`'s README). Agents write what the inbox shows, and
+a markdown image or a Mermaid diagram can name any address for the browser to fetch: without the
+policy, opening the ask tells the host the agent chose your IP address and when you read it. With
+the API on the Worker's origin, `connect-src` names that origin and its `wss:` address, and
+`img-src` and `media-src` name the Worker's origin too, as images and videos are read from its API.
 
 ## Free or Paid
 

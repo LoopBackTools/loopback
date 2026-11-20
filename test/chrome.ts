@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +21,10 @@ const CHROMES = [
 
 const chromePath = (): string => {
 	const given = process.env["CHROME_PATH"];
-	if (given !== undefined && given !== "") return given;
+	if (given !== undefined && given !== "") {
+		if (!existsSync(given)) throw new Error(`CHROME_PATH names ${given}, which isn't there.`);
+		return given;
+	}
 	const found = CHROMES.find((path) => existsSync(path));
 	if (found === undefined) {
 		throw new Error(
@@ -58,9 +60,11 @@ export interface Chrome {
 }
 
 export const launch = async (): Promise<Chrome> => {
+	// Which Chrome first, so a machine without one is told so before anything is made.
+	const path = chromePath();
 	const profile = mkdtempSync(join(tmpdir(), "loopback-chrome-"));
 	const chrome = spawn(
-		chromePath(),
+		path,
 		[
 			"--headless=new",
 			"--remote-debugging-port=0",
@@ -72,9 +76,10 @@ export const launch = async (): Promise<Chrome> => {
 		],
 		{ stdio: ["ignore", "ignore", "pipe"] },
 	);
-	const exited = once(chrome, "exit");
+	const exited = new Promise<void>((resolve) => chrome.once("exit", () => resolve()));
 	const close = async () => {
-		if (chrome.exitCode === null && chrome.signalCode === null) {
+		// A Chrome that never started (a failed spawn) has no pid, and never exits.
+		if (chrome.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null) {
 			chrome.kill();
 			await exited;
 		}
@@ -90,6 +95,7 @@ export const launch = async (): Promise<Chrome> => {
 				if (listening !== undefined) resolve(listening);
 			});
 			chrome.once("exit", (code) => reject(new Error(`Chrome exited (${code}):\n${said}`)));
+			chrome.once("error", reject);
 		});
 		socket = new WebSocket(url);
 		await new Promise((resolve, reject) => {

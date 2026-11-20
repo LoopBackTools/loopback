@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	allPages,
-	answeringWarning,
 	changes,
 	checkDeployed,
 	filesBucketOf,
@@ -41,22 +40,16 @@ const nothing: Observed = {
 	settings: {},
 };
 
-/**
- * An install of 0.7 or later, from before revision 4: the Worker holds the spaces and the bucket,
- * with its tokens, and no store for each person yet.
- */
+/** An install: the Worker holds the spaces, each person's store and the bucket, with its tokens. */
 const installed: Observed = {
 	exists: true,
 	holdsSpace: true,
-	holdsPerson: false,
+	holdsPerson: true,
 	coreHoldsSpace: false,
 	filesBucket: "loopback-files",
 	secrets: ["LOOPBACK_TOKENS"],
 	settings: { LOOPBACK_PLAN: "free" },
 };
-
-/** An install of this release, as a deploy leaves it: it holds each person's store too. */
-const deployed: Observed = { ...installed, holdsPerson: true };
 
 describe("a deploy's plan", () => {
 	it("installs fresh with the tokens given, binding no bucket so the deploy provisions its own", () => {
@@ -69,13 +62,6 @@ describe("a deploy's plan", () => {
 
 	it("keeps the bucket when new tokens are given", () => {
 		expect(planDeploy(installed, { tokens: TOKENS })).toEqual({
-			kind: "deploy",
-			filesBucket: "loopback-files",
-		});
-	});
-
-	it("upgrades a live 0.7 install: its LOOPBACK_TOKEN is replaced by the tokens given, keeping its bucket", () => {
-		expect(planDeploy({ ...installed, secrets: ["LOOPBACK_TOKEN"] }, { tokens: TOKENS })).toEqual({
 			kind: "deploy",
 			filesBucket: "loopback-files",
 		});
@@ -119,14 +105,6 @@ describe("a deploy's tokens", () => {
 		const refused = planDeploy(nothing, {});
 		expect(refused.kind).toBe("refuse");
 		expect("reason" in refused && refused.reason).toMatch(/^LOOPBACK_TOKENS is not set\./);
-	});
-
-	it("says how to move from LOOPBACK_TOKEN, as the gate would", () => {
-		expect(planDeploy({ ...installed, secrets: ["LOOPBACK_TOKEN"] }, {})).toEqual({
-			kind: "refuse",
-			reason:
-				'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS, which gives each person two tokens: keep yours for your agents, and give your inbox a new one from `openssl rand -hex 32`, as {"owner": {"inbox": "<new token>", "agents": "<your token>"}}, then deploy again.',
-		});
 	});
 
 	it("refuses tokens the gate would refuse, naming the person and never the token", () => {
@@ -188,55 +166,6 @@ describe("a JWT-gated deploy", () => {
 		expect("reason" in refused && refused.reason).toMatch(
 			/^Both LOOPBACK_TOKENS and LOOPBACK_JWKS_URL are set\..*cf workers secrets delete LOOPBACK_TOKENS --worker loopback/s,
 		);
-	});
-
-	/** An install behind this login, as `cf` prints it, holding each person's store or not. */
-	const behind = (holdsPerson: boolean, settings: Readonly<Record<string, string>> = jwt) => ({
-		...installed,
-		holdsPerson,
-		secrets: [],
-		settings: { LOOPBACK_PLAN: "free", ...settings },
-	});
-
-	it("warns on a first deploy that nobody can answer until the login puts the kind claim on the inbox's token alone", () => {
-		const warning = answeringWarning(nothing, jwt);
-		expect(warning).toBe(
-			'Behind a login, only a token whose "kind" claim is "person" can answer an ask, share one or change a group. Any other token is an agent\'s: it can ask, and every answer it sends is refused with 403 reply.not_a_person. So nobody can answer until your login puts "kind": "person" on the token your inbox signs in with. Put it there for the inbox\'s own client, never on every token a person gets: their agents sign in with the same login, and would answer their own asks. Then check both: /api/v1/whoami gives your inbox\'s token "credential": "person", and an agent\'s "credential": "agent" (docs/hosting.md, "What a token must carry").',
-		);
-	});
-
-	it("warns on an upgrade from before revision 4, whose login's tokens never needed the claim", () => {
-		expect(answeringWarning(behind(false), jwt)).toMatch(
-			/^Behind a login, only a token whose "kind" claim/,
-		);
-	});
-
-	it("names the claim LOOPBACK_KIND_CLAIM names", () => {
-		const named = { ...jwt, LOOPBACK_KIND_CLAIM: "loopback_kind" };
-		expect(answeringWarning(nothing, named)).toContain(
-			'only a token whose "loopback_kind" claim is "person"',
-		);
-		expect(answeringWarning(nothing, named)).toContain('puts "loopback_kind": "person" on');
-	});
-
-	it("says nothing on a deploy again behind the same login and claim", () => {
-		expect(answeringWarning(behind(true), jwt)).toBeUndefined();
-		const named = { ...jwt, LOOPBACK_KIND_CLAIM: "loopback_kind" };
-		expect(answeringWarning(behind(true, named), named)).toBeUndefined();
-	});
-
-	it("warns again on moving behind a login from tokens, or to another login, or another claim", () => {
-		expect(answeringWarning(deployed, jwt)).toBeDefined();
-		const elsewhere = { ...jwt, LOOPBACK_JWKS_URL: "https://login.other.example/jwks.json" };
-		expect(answeringWarning(behind(true), elsewhere)).toBeDefined();
-		const named = { ...jwt, LOOPBACK_KIND_CLAIM: "loopback_kind" };
-		expect(answeringWarning(behind(true), named)).toBeDefined();
-		expect(answeringWarning(behind(true, named), jwt)).toBeDefined();
-	});
-
-	it("says nothing behind tokens, where every person's inbox token answers", () => {
-		expect(answeringWarning(installed, {})).toBeUndefined();
-		expect(answeringWarning(nothing, {})).toBeUndefined();
 	});
 });
 
@@ -413,50 +342,47 @@ describe("an account read that can't be trusted stops the deploy", () => {
 
 describe("the account after a deploy", () => {
 	it("holds the spaces and binds the bucket the deploy kept", () => {
-		expect(checkDeployed(deployed, "loopback-files", "tokens")).toBeUndefined();
-		expect(checkDeployed(deployed, undefined, "tokens")).toBeUndefined();
+		expect(checkDeployed(installed, "loopback-files", "tokens")).toBeUndefined();
+		expect(checkDeployed(installed, undefined, "tokens")).toBeUndefined();
 	});
 
 	it("is wrong on a fresh install that binds no FILES bucket", () => {
-		const { filesBucket: _, ...none } = deployed;
+		const { filesBucket: _, ...none } = installed;
 		expect(checkDeployed(none, undefined, "tokens")).toMatch(/binds no FILES bucket/);
 	});
 
 	it("is wrong when the Worker holds no Space", () => {
-		expect(checkDeployed({ ...deployed, holdsSpace: false }, "loopback-files", "tokens")).toMatch(
+		expect(checkDeployed({ ...installed, holdsSpace: false }, "loopback-files", "tokens")).toMatch(
 			/doesn't hold the spaces/,
 		);
 	});
 
 	it("is wrong when the Worker holds no Person, each person's store, which every ask now goes to", () => {
-		expect(checkDeployed({ ...deployed, holdsPerson: false }, "loopback-files", "tokens")).toBe(
+		expect(checkDeployed({ ...installed, holdsPerson: false }, "loopback-files", "tokens")).toBe(
 			"the Worker doesn't hold each person's store (Person)",
 		);
-		expect(checkDeployed({ ...deployed, holdsPerson: false }, "loopback-files", "jwt")).toBe(
+		expect(checkDeployed({ ...installed, holdsPerson: false }, "loopback-files", "jwt")).toBe(
 			"the Worker doesn't hold each person's store (Person)",
 		);
 	});
 
 	it("is wrong when the version binds another bucket, or none, than the one kept", () => {
 		expect(
-			checkDeployed({ ...deployed, filesBucket: "fresh" }, "loopback-files", "tokens"),
+			checkDeployed({ ...installed, filesBucket: "fresh" }, "loopback-files", "tokens"),
 		).toMatch(/binds fresh.*loopback-files/);
-		const { filesBucket: _, ...none } = deployed;
+		const { filesBucket: _, ...none } = installed;
 		expect(checkDeployed(none, "loopback-files", "tokens")).toMatch(/binds no FILES bucket/);
 	});
 
 	it("is wrong when a Worker behind tokens has lost LOOPBACK_TOKENS, which a deploy with no secrets file keeps", () => {
-		expect(checkDeployed({ ...deployed, secrets: [] }, "loopback-files", "tokens")).toMatch(
+		expect(checkDeployed({ ...installed, secrets: [] }, "loopback-files", "tokens")).toMatch(
 			/has no LOOPBACK_TOKENS/,
 		);
-		expect(
-			checkDeployed({ ...deployed, secrets: ["LOOPBACK_TOKEN"] }, "loopback-files", "tokens"),
-		).toMatch(/has no LOOPBACK_TOKENS/);
 	});
 
 	it("is wrong when a Worker behind a login doesn't bind the JWT settings, or still has tokens", () => {
 		const behindLogin: Observed = {
-			...deployed,
+			...installed,
 			secrets: [],
 			settings: {
 				LOOPBACK_PLAN: "free",

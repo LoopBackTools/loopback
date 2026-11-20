@@ -45,6 +45,11 @@ run in jsdom, and the deploy's, the architecture's and the release check's run i
 plugin refuses to serve to the Worker any file `cloudflare.config.ts` imports, which the Worker's tests
 and the build never see (see `vite.config.ts`).
 
+**`pnpm test` needs Chrome.** `test/pages.test.ts` builds the Worker, serves it as a deployment does,
+and opens the inbox in headless Chrome, on a throwaway profile, to check what its content security
+policy lets a page load. It looks for Chrome where it is usually installed, or uses the one
+`CHROME_PATH` names, and fails, saying so, when there is none.
+
 ## Changing what Loopback does
 
 The server, the contract and the inbox are not built here. This repository composes releases of them

@@ -1,12 +1,5 @@
 import { readTokens } from "@loopbacktools/server/edge";
-import {
-	BOTH_GATES,
-	JWT_REQUIRED,
-	kindClaimOf,
-	missingJwtSetting,
-	NO_TOKENS,
-	OLD_TOKEN,
-} from "../src/settings.ts";
+import { BOTH_GATES, JWT_REQUIRED, missingJwtSetting, NO_TOKENS } from "../src/settings.ts";
 
 /**
  * What a deploy does, from its arguments and what the account holds. Pure: `scripts/deploy-steps.ts`
@@ -25,10 +18,7 @@ export interface Observed {
 	readonly exists: boolean;
 	/** A `Space` namespace belongs to `<name>`: it exists and holds the spaces. */
 	readonly holdsSpace: boolean;
-	/**
-	 * A `Person` namespace belongs to `<name>`: it holds each person's store, as every deploy from
-	 * revision 4 on leaves it. An install from before revision 4 holds none yet.
-	 */
+	/** A `Person` namespace belongs to `<name>`: it holds each person's store. */
 	readonly holdsPerson: boolean;
 	/** A `Space` namespace belongs to `<name>-core`: the unreleased two-Worker shape. */
 	readonly coreHoldsSpace: boolean;
@@ -82,7 +72,7 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 		const tokens = readTokens(given.tokens);
 		if ("problem" in tokens) return refuse(tokens.problem);
 	} else if (!observed.secrets.includes("LOOPBACK_TOKENS")) {
-		return refuse(observed.secrets.includes("LOOPBACK_TOKEN") ? OLD_TOKEN : NO_TOKENS);
+		return refuse(NO_TOKENS);
 	}
 
 	if (observed.coreHoldsSpace) {
@@ -273,39 +263,6 @@ export const allPages = (
 		}
 		all.push(...records);
 	}
-};
-
-/**
- * The warning a deploy behind a login prints where nobody may be able to answer once it is done:
- * only a token whose kind claim is `"person"` answers, every other token is an agent's, and a deploy
- * can't see the tokens a login issues. So it warns on the deploy that first runs this release behind
- * this login and claim: a first deploy, an upgrade from before revision 4 (whose Worker holds no
- * `Person` yet, and whose login never needed the claim), a move behind a login from tokens, or to
- * another login or claim. Behind tokens every person has an inbox token, which answers.
- */
-export const answeringWarning = (
-	observed: Observed,
-	jwt: Readonly<Record<string, string | undefined>>,
-): string | undefined => {
-	const given = (setting: string) => ((jwt[setting] ?? "") === "" ? undefined : jwt[setting]);
-	if (given("LOOPBACK_JWKS_URL") === undefined) return undefined;
-	// What the current version binds: a setting it doesn't bind is unset; one whose value `cf` didn't
-	// print can't be compared, so it counts as changed.
-	const same = (setting: string) =>
-		setting in observed.settings
-			? observed.settings[setting] !== undefined && observed.settings[setting] === given(setting)
-			: given(setting) === undefined;
-	if (observed.holdsPerson && same("LOOPBACK_JWKS_URL") && same("LOOPBACK_KIND_CLAIM")) {
-		return undefined;
-	}
-	const claim = kindClaimOf(jwt["LOOPBACK_KIND_CLAIM"]);
-	return [
-		`Behind a login, only a token whose "${claim}" claim is "person" can answer an ask, share one or change a group.`,
-		"Any other token is an agent's: it can ask, and every answer it sends is refused with 403 reply.not_a_person.",
-		`So nobody can answer until your login puts "${claim}": "person" on the token your inbox signs in with.`,
-		"Put it there for the inbox's own client, never on every token a person gets: their agents sign in with the same login, and would answer their own asks.",
-		`Then check both: /api/v1/whoami gives your inbox's token "credential": "person", and an agent's "credential": "agent" (docs/hosting.md, "What a token must carry").`,
-	].join(" ");
 };
 
 /**

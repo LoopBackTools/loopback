@@ -24,8 +24,6 @@ export interface Settings {
 	 * "<token>", "agents": "<token>" }`. Their inbox's answers their asks; their agents' only asks.
 	 */
 	readonly LOOPBACK_TOKENS?: string;
-	/** The one token a deployment took before `LOOPBACK_TOKENS`, read only to say how to move off it. */
-	readonly LOOPBACK_TOKEN?: string;
 	/** The JWT gate's settings, for a space per tenant behind a login of the deployment's own. */
 	readonly LOOPBACK_JWKS_URL?: string;
 	readonly LOOPBACK_JWT_ISSUER?: string;
@@ -49,13 +47,6 @@ export interface Settings {
 export const NO_TOKENS =
 	'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": {"inbox": "<token>", "agents": "<token>"}} with each token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.';
 
-/**
- * What a deployment with only the one token of 0.7 is told. That token has been in its agents'
- * hands, so it stays theirs, and the inbox, which answers, is given a token they have never held.
- */
-export const OLD_TOKEN =
-	'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS, which gives each person two tokens: keep yours for your agents, and give your inbox a new one from `openssl rand -hex 32`, as {"owner": {"inbox": "<new token>", "agents": "<your token>"}}, then deploy again.';
-
 /** What a deployment with both gates' settings is told. */
 export const BOTH_GATES =
 	"Both LOOPBACK_TOKENS and LOOPBACK_JWKS_URL are set. Set one: tokens for a single space, or the JWT settings for a space per tenant.";
@@ -75,11 +66,8 @@ export const missingJwtSetting = (name: string) =>
 /** A setting's value, or `undefined` when it is not set or set to nothing. */
 const valueOf = (value: string | undefined) => (value === "" ? undefined : value);
 
-/**
- * The claim that says whose a JWT is: the one `LOOPBACK_KIND_CLAIM` names, or `kind`. The JWT gate
- * reads it, and the deploy names it when it warns a login that nobody can answer yet.
- */
-export const kindClaimOf = (setting: string | undefined): string => valueOf(setting) ?? "kind";
+/** The claim that says whose a JWT is: the one `LOOPBACK_KIND_CLAIM` names, or `kind`. */
+const kindClaimOf = (setting: string | undefined): string => valueOf(setting) ?? "kind";
 
 /**
  * A token gate with no tokens to take: every call it is asked to let in is answered as a 500 that
@@ -160,7 +148,6 @@ export const gateFrom = (settings: Settings): Gate => {
 	if (valueOf(tokens) !== undefined && jwks !== undefined) return noGate(BOTH_GATES);
 	if (jwks !== undefined) return jwtGateFrom(settings);
 	if (tokens !== undefined) return tokensGate(tokens);
-	if (valueOf(settings.LOOPBACK_TOKEN) !== undefined) return tokensRefused(OLD_TOKEN);
 	return tokensRefused(NO_TOKENS);
 };
 

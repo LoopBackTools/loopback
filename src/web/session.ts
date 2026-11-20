@@ -56,9 +56,12 @@ export const sessionAtom = Atom.make((get) => {
 	);
 });
 
-/** Why the token page refuses an agents token, which asks and never answers. */
+/**
+ * Why the sign-in page refuses an agent's token, in words that fit either gate: an agents token from
+ * `LOOPBACK_TOKENS`, or a login's token without the kind claim.
+ */
 export const AGENTS_TOKEN =
-	"That's your agents token, which only asks. Sign in with your inbox token from LOOPBACK_TOKENS instead.";
+	"That's an agent's token, which can ask but never answer. Sign in with your inbox's own token, the one that answers.";
 
 /**
  * Checks a token before keeping it: the space it opens, or why it was refused. An agents token is

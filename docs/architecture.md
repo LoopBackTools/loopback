@@ -54,8 +54,7 @@ closes it: answering, approving, done, read, or dismissing. On its own move the 
 on the person's move too. Every change to what an ask shows makes a new version, and a reply names
 the version it answers, so it is refused (409 `ask.changed`) rather than land on options changed
 under it. A review takes notes on what it shows (a passage, lines of code, a spot on an image), and
-each comes back to the agent tied to what it is on. Briefings are gone: the upgrade closes each one,
-read as a review.
+each comes back to the agent tied to what it is on.
 
 Each person's agents' asks are in that person's store, and each names its **owner**, the person
 whose store holds it. Ids are unique only within a store, so outside it an ask is named by its owner

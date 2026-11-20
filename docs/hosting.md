@@ -18,7 +18,7 @@ as plain text:
 ```sh
 LOOPBACK_JWKS_URL=https://login.example.com/.well-known/jwks.json \
 LOOPBACK_JWT_ISSUER=https://login.example.com \
-LOOPBACK_JWT_AUDIENCE=https://loopback.example.com/mcp \
+LOOPBACK_JWT_AUDIENCE=https://loopback.example.com/mcp,https://loopback.example.com \
 LOOPBACK_SPACE_CLAIM=org_id \
 pnpm run deploy
 ```
@@ -27,7 +27,7 @@ pnpm run deploy
 | ----------------------- | -------------------------------------------------------------------------------- |
 | `LOOPBACK_JWKS_URL`     | Where your login publishes the keys it signs tokens with, as a JSON Web Key Set. |
 | `LOOPBACK_JWT_ISSUER`   | The `iss` every token must carry. MCP clients are sent here to sign in.          |
-| `LOOPBACK_JWT_AUDIENCE` | The audiences a token may be for, comma-separated. It must carry one in `aud`.   |
+| `LOOPBACK_JWT_AUDIENCE` | The `aud` values taken, comma-separated: your agents' `/mcp`, and your inbox's.  |
 | `LOOPBACK_SPACE_CLAIM`  | The claim that names the space a token opens: an organisation or workspace id.   |
 | `LOOPBACK_NAME_CLAIM`   | Optional. The claim holding the person's display name; `name` unless you say so. |
 | `LOOPBACK_KIND_CLAIM`   | Optional. The claim that says whose a token is; `kind` unless you say so.        |
@@ -60,12 +60,22 @@ compare, such a space refuses the call and restarts onto the new code, and the c
 - The role claim, `role`, if your login has one: `owner` or `admin` may make and change the
   workspace's groups, and anyone else is a `member`.
 
-**The kind claim must depend on the client, never on the person.** An agent signs in by OAuth with
-the same login, as the same person, so a login that puts `kind: "person"` on every token it issues
-someone makes each of their agents a person too, able to answer its own asks. Put the claim only on
-tokens issued to your inbox's own client (by its client id, or the audience it asks for), and never
-on a token issued for `https://<your deployment>/mcp`. Loopback can't see which client a token was
-issued to, so check it once with a real token of each: `GET /api/v1/whoami` gives your inbox's token
+**The kind claim depends on the client, never on the person.** Your inbox's token carries
+`kind: "person"`, and an agent's never does. An agent signs in by OAuth with the same login, as the
+same person, so a login that puts the claim on every token it issues someone makes each of their
+agents a person too, able to answer its own asks. Put it only on tokens your login issues to your
+inbox's own client, and never on a token it issues to any other client: the MCP clients your agents
+sign in with are other clients. A login tells the two apart by client id, or by audience. By
+audience, give your inbox an audience of its own, such as its address, and list it in
+`LOOPBACK_JWT_AUDIENCE` beside your agents' `/mcp`, so the gate takes both:
+
+```sh
+LOOPBACK_JWT_AUDIENCE=https://loopback.example.com/mcp,https://loopback.example.com
+```
+
+Then issue `kind: "person"` only on tokens for `https://loopback.example.com`, and never on one for
+`https://loopback.example.com/mcp`. Loopback can't see which client a token was issued to, so check
+it once with a real token of each: `GET /api/v1/whoami` gives your inbox's token
 `"credential": "person"`, and an agent's `"credential": "agent"`; and a reply sent with the agent's
 token is refused 403 `reply.not_a_person`. The inbox's sign-in reads the same `credential`, and
 turns an agent's token away.
@@ -117,14 +127,20 @@ takes its ports:
 1. **Reach a core.** `cores` says which core holds a workspace. Here it is the Worker's own `Core`
    export, in-process: `cores: () => ({ of: () => rpcOf(exports.Core) })`, with `exports` from
    `cloudflare:workers`. A host with a core Worker of its own, or one per tenant, gives a router
-   instead. A core Worker is `export { default, Core, Space } from "@loopbacktools/server/core"`,
-   with `Space` declared as a SQLite Durable Object, `FILES` bound to an R2 bucket and
-   `CF_VERSION_METADATA` declared; one that is a separate Worker gets no route and no `workers.dev`
-   address, since its default export is `Core`, which would answer anyone.
+   instead. A core Worker is
+   `export { default, Core, Space, Person } from "@loopbacktools/server/core"`, with `Space` and
+   `Person` declared as SQLite Durable Objects (the workspace's store, and each person's, where
+   every agent's ask goes), `FILES` bound to an R2 bucket, `CF_VERSION_METADATA` declared, and
+   optionally `LOOPBACK_STORE_LOCATION` set to the location hint its stores are made with. One that
+   is a separate Worker gets no route and no `workers.dev` address, since its default export is
+   `Core`, which would answer anyone.
 2. **Write your gate.** `gate` decides who each request is from and which space it opens, and the
-   edge passes that to the core as the caller, `{ space, actor: { id, name? } }`. `tokensGate` and
-   `jwtGate` are the two this repository chooses between ([`src/settings.ts`](../src/settings.ts)).
-   The core has no gate of its own: it believes its edge.
+   edge passes that to the core as the caller, `{ workspace, space, actor: { id, name? }, role, as }`.
+   `role` is `owner`, `admin` or `member`, and `as` is `"person"` for the person's own credential
+   and `"agent"` for any credential that must not answer, as an agent's must not: the core refuses
+   every answer, share and group change from an `"agent"` caller. `tokensGate` and `jwtGate` are the
+   two this repository chooses between ([`src/settings.ts`](../src/settings.ts)). The core has no
+   gate of its own: it believes its edge.
 3. **Set the budgets and say where the inbox is.** `budgets` is `budgetsFor(planOf(env.LOOPBACK_PLAN))`
    here, and `inbox` is `APP_INBOX` for an inbox on the Worker's own origin, or an `Inbox` of your own
    (`LOOPBACK_INBOX_URL`, in [`src/settings.ts`](../src/settings.ts)).
@@ -144,14 +160,6 @@ the client is the REST calls, the live event socket and the inbox's state, with 
 framework and an Effect service, and knows nothing of React or of `@loopbacktools/inbox`.
 
 ## Upgrading
-
-**Behind a login, from before revision 4, answering stops until your login sends the kind claim.**
-Revision 4 answers only with a token whose kind claim is `"person"`, which no login needed to send
-before, so after the upgrade every token without it is an agent's: asks still arrive, and every answer, share and group
-change is refused 403 `reply.not_a_person`. Add the claim to the token your inbox signs in with, as
-"What a token must carry" says, before or with the upgrade. The deploy warns of this on its first
-run of this release behind a login, and again whenever the login or `LOOPBACK_KIND_CLAIM` changes,
-since it can't see the tokens your login issues.
 
 One deploy upgrades every tenant, and the edge and the core are one Worker, so there is no order to keep. (A host that runs its core as a Worker of its own deploys the core first.) A deploy resets
 each space's Durable Object, and a call waiting on a reply carries on through it. Schema

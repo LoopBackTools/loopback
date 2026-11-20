@@ -92,7 +92,7 @@ describe("the gate a deployment's settings choose", () => {
 	it.each([
 		["an empty map", "{}", "LOOPBACK_TOKENS has no one in it"],
 		[
-			"a single token for a person, as before revision 4",
+			"a single token for a person",
 			JSON.stringify({ owner: TOKENS.owner.inbox }),
 			'LOOPBACK_TOKENS gives "owner" a single token',
 		],
@@ -245,19 +245,6 @@ describe("the gate a deployment's settings choose", () => {
 		// It is a token gate still, with no tokens: what it tells agents needs none.
 		const llms = await fetchWorker(`${ORIGIN}/llms.txt`, {}, { LOOPBACK_TOKENS: undefined });
 		expect(llms.status).toBe(200);
-	});
-
-	it("says how to move from LOOPBACK_TOKEN when only that is set", async () => {
-		const response = await whoami(TOKENS.owner.agents, {
-			LOOPBACK_TOKENS: undefined,
-			LOOPBACK_TOKEN: TOKENS.owner.agents,
-		});
-		expect(response.status).toBe(500);
-		expect(await response.json()).toEqual(
-			notConfigured(
-				'LOOPBACK_TOKEN is replaced by LOOPBACK_TOKENS, which gives each person two tokens: keep yours for your agents, and give your inbox a new one from `openssl rand -hex 32`, as {"owner": {"inbox": "<new token>", "agents": "<your token>"}}, then deploy again.',
-			),
-		);
 	});
 
 	it.each(["LOOPBACK_JWT_ISSUER", "LOOPBACK_JWT_AUDIENCE", "LOOPBACK_SPACE_CLAIM"])(

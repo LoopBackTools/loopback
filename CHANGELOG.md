@@ -4,20 +4,12 @@
 
 Loopback is still one Worker, now built on the server and the inbox as packages of their own. The
 Worker's edge reaches the core in-process, through its own `Core` export, so no second Worker holds
-the spaces. `pnpm run deploy` installs it, or upgrades a 0.7 deployment in place, keeping its
-Durable Objects and its image bucket by name. It checks the install is the release it pins, reads
+the spaces. `pnpm run deploy` installs it, and every later deploy keeps its Durable Objects and its
+image bucket by name. It checks the install is the release it pins, reads
 the account first, needs `CLOUDFLARE_ACCOUNT_ID`, prints what it changes from the version running,
 and checks the account again after it deploys. `--dry-run` builds and stops; any argument it doesn't
-know is refused. A deploy stopped partway finishes when run again. See "Upgrade, move or remove" in
-the README.
-
-**Breaking, behind a login: answering stops until your login sends the kind claim.** Only a JWT whose
-`kind` claim (or the claim `LOOPBACK_KIND_CLAIM` names) is `"person"` answers an ask, shares one or
-changes a group, and no login needed to send it before. After the upgrade every other token is an
-agent's: asks still arrive, and every answer is refused 403 `reply.not_a_person`. Put the claim on
-the token your inbox signs in with, for the inbox's own client only, never on the tokens your login
-issues agents for `/mcp`. The deploy warns of this on its first run behind a login, and whenever the
-login or the claim's name changes (`docs/hosting.md`, "What a token must carry" and "Upgrading").
+know is refused. A deploy stopped partway finishes when run again. See "Move or remove" in the
+README.
 
 - **One Worker at the repository root.** `apps/` and `packages/` are gone, with the two-Worker
   deploy and the release workflow. `src/worker.ts` is the Worker, `src/settings.ts` its settings,
@@ -30,17 +22,15 @@ login or the claim's name changes (`docs/hosting.md`, "What a token must carry" 
   for that origin; unset, the Worker serves its inbox as assets.
 - **Deploy button.** Once our packages are on npm, the repository's root is the whole install, for a
   Deploy to Cloudflare button (README, "Deploy button").
-- **Two tokens for each person.** `LOOPBACK_TOKENS` replaces `LOOPBACK_TOKEN`: a map from each
-  person to their two tokens, `{"<person>": {"inbox": "<token>", "agents": "<token>"}}`, so you can
+- **Two tokens for each person.** `LOOPBACK_TOKENS` is a map from each person to their two tokens, `{"<person>": {"inbox": "<token>", "agents": "<token>"}}`, so you can
   let friends in and see whose agent asked what. The inbox's token answers; the agents' token does
   everything else, and is refused an answer, a share or a change to a group with 403
-  `reply.not_a_person`, so an agent can't approve its own plan or allow its own tool call. When you
-  upgrade, keep your current token as your `agents` token, which your agents already hold, and give
-  your inbox a new one. A map Loopback can't trust, the one token for each person of earlier
-  development builds among them, is refused before anything is deployed.
+  `reply.not_a_person`, so an agent can't approve its own plan or allow its own tool call. A map
+  Loopback can't trust, such as one giving a person a single token, is refused before anything is
+  deployed.
 - **A store for each person, groups and sharing.** Each person's agents' asks are kept in a store of
   their own, a `Person` Durable Object the Worker now exports beside `Space`, which keeps the
-  workspace's groups, what is shared with whom, and every ask from before the upgrade. A person's
+  workspace's groups and what is shared with whom. A person's
   asks are theirs until they share one, with the whole workspace or some of its groups
   (`/api/v1/groups`, made from the people `GET /api/v1/people` lists: everyone `LOOPBACK_TOKENS`
   names, or no one behind a login), and those it is shared with can ask back on it, and decide it
@@ -50,8 +40,7 @@ login or the claim's name changes (`docs/hosting.md`, "What a token must carry" 
 - **The edge is generated from the contract.** The agent's operations are declared in the TypeSpec
   contract, now at revision 4, and the edge's routes and MCP tools are generated from it. Event
   tickets and upload addresses carry the workspace and the store, in three parts:
-  `<workspace>.<store>.<secret>` and `/api/v1/uploads/<workspace>/<store>/<token>`. Revision 2's
-  two-part tickets are still read.
+  `<workspace>.<store>.<secret>` and `/api/v1/uploads/<workspace>/<store>/<token>`.
 - **Revision 4's agent tools.** `ask_question` asks up to six questions at once, and agents can now
   ask for an action (`request_action`), send an update (`send_update`), make their next move on an
   ask (`update_ask`), close one (`close_ask`), and search and read the person's asks (`search_asks`,
@@ -78,8 +67,8 @@ login or the claim's name changes (`docs/hosting.md`, "What a token must carry" 
   token is, `"credential": "person"` or `"agent"`.
 - **The sign-in page takes the inbox token, and refuses an agents token before it keeps it.** It
   asks for the inbox token from `LOOPBACK_TOKENS`, and an agents token pasted there is turned away
-  with what to use instead, never stored, as whoami names its credential. A browser still holding an
-  agents token, as one kept from 0.7 is now, opens a page saying so, with Sign out.
+  with what to use instead, never stored, as whoami names its credential. A browser still holding a
+  token the server now names an agent's opens a page saying so, with Sign out.
 - **The inbox's page runs under a content security policy that lets agent content load nothing
   from outside.** Every page and file the Worker serves from its assets carries it
   (`public/_headers`): a markdown image, or a picture or stylesheet a Mermaid diagram names, can only
