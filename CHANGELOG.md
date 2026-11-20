@@ -75,6 +75,9 @@ permission prompts come to the inbox:
   TeammateIdle for a teammate, each naming only its own agent. An ask closed so reaches nothing, and
   the same call again asks afresh. The plan and permission hooks pass the subagent they fire in
   (`${agent_id}`).
+- **A turn that ends with no hook.** A turn interrupted with Esc runs none, and one ended by an API
+  error runs StopFailure, which the plugin leaves out, as it runs in subagents too, where it would
+  close the main agent's asks. Its prompts close when that agent's next turn ends, or after the hour.
 - **What leaves the machine.** Only what you're asked about: a prompt's tool call, a plan, the plan
   again when the terminal approves it, and a turn's session and agent ids. No tool's input is sent
   after it runs, and no tool call waits on Loopback.

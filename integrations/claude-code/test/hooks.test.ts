@@ -286,6 +286,23 @@ describe("when Claude Code's own prompt answers first", () => {
 		]);
 	});
 
+	it("sends the main agent's turn from Stop alone, which fires only in the main agent", () => {
+		// StopFailure, a turn's end on an API error, fires in a subagent too (Claude Code 2.1.329 runs
+		// it from every agent's loop, with that agent's agent_id), where a turn would close the main
+		// agent's asks while its prompt may still be waiting.
+		const turns = Object.entries(config.hooks).filter(([, matchers]) =>
+			matchers
+				.flatMap(({ hooks }) => hooks)
+				.some(
+					(hook) =>
+						hook["tool"] === "terminal_answered" &&
+						(hook["input"] as Record<string, unknown>)["event"] === "turn",
+				),
+		);
+		expect(turns.map(([event]) => event)).toEqual(["Stop"]);
+		expect(config.hooks["StopFailure"]).toBeUndefined();
+	});
+
 	it.each(["SubagentStop", "TeammateIdle"])(
 		"sends a subagent's turn when a %s turn ends, whatever agent fired it",
 		(event) => {

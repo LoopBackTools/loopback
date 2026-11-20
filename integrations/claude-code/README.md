@@ -43,6 +43,12 @@ once, named `loopback`.
     (SubagentStop), and an agent team teammate's when it goes idle (TeammateIdle). The main agent's
     turn leaves a subagent's asks open, as its prompt may still be waiting. Until then the ask stays
     in your inbox.
+  - **A turn can end with no hook.** Claude Code runs none when you interrupt a turn with Esc. A turn
+    that ends on an API error runs StopFailure instead of Stop, and the plugin leaves it out: it runs
+    in subagents too, where it would close the main agent's asks while its prompt may still be
+    waiting. Either way, a prompt you answered in the terminal stays open in your inbox until that
+    agent's next turn ends, or for the hour. An Allow you give it meanwhile can reach an identical
+    call in the next turn, until that turn ends.
   - An ask closed so can't be answered any more, and nothing you do on it reaches the agent. The same
     call again asks you afresh. An ask still owed to the agent, such as a plan you asked changes on
     that it hasn't seen yet, is left for its next call. One the hooks never close closes an hour after
