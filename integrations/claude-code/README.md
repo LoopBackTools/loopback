@@ -36,27 +36,31 @@ once, named `loopback`.
   `create_upload` gives, is a call of its own, and asks like any other.
 - **When you answer in the terminal first,** the ask in your inbox closes, through
   `terminal_answered`:
-  - **A call you allowed there** runs, and the hook after it (PostToolUse, or PostToolUseFailure
-    when it fails) closes its permission ask as "Allowed in the terminal.". It runs after every
-    `Bash`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `WebFetch` and `WebSearch` call, and every
-    other MCP server's tool.
-  - **A plan you approved there** closes its review as "Approved in the terminal.", from the plan
-    ExitPlanMode went ahead with.
-  - **A prompt you denied there** fires nothing, so when the turn ends (Stop, or SubagentStop for a
-    subagent), every ask of that turn still open closes as "Answered in the terminal.". The main
-    agent's turn leaves a subagent's asks open: its prompt may still be waiting.
+  - **A plan you approved there** closes its review at once, as "Approved in the terminal.": the
+    hook after ExitPlanMode (PostToolUse) sends the plan it went ahead with.
+  - **A permission prompt you answered there** closes when the agent's turn ends, as "Closed when
+    the agent's turn ended.": the main agent's when it stops (Stop), a subagent's when it finishes
+    (SubagentStop), and an agent team teammate's when it goes idle (TeammateIdle). The main agent's
+    turn leaves a subagent's asks open, as its prompt may still be waiting. Until then the ask stays
+    in your inbox.
   - An ask closed so can't be answered any more, and nothing you do on it reaches the agent. The same
-    call again asks you afresh. An ask the hooks miss closes an hour after anything last waited on it.
+    call again asks you afresh. An ask still owed to the agent, such as a plan you asked changes on
+    that it hasn't seen yet, is left for its next call. One the hooks never close closes an hour after
+    anything last waited on it.
 
 Claude Code's own prompt still shows in the terminal while you're asked in the inbox, and the first
 answer wins. A plan review or permission ask you dismiss gives no decision, so the terminal's prompt
 decides. Either hook waits up to an hour. A deployment's own limit on a wait can end it sooner; then
-the agent calls again and rejoins the same ask. Every hook passes the subagent it fires in, so a
-subagent's asks are its own.
+the agent calls again and rejoins the same ask.
 
-The call hook waits for Loopback's answer before Claude Code goes on: `async` doesn't apply to an
-`mcp_tool` hook. Each call it runs after costs one round trip to Loopback, which answers at once and
-writes nothing when no ask is open for the call. It gives up after ten seconds, as do the turn's.
+**What the hooks send Loopback.** Nothing beyond what you're asked about:
+
+- A permission prompt sends the tool call it asks about, and a plan review the plan, its file, the
+  session, the subagent and the working directory: what the inbox shows you.
+- A plan approved in the terminal sends that plan's text again, with the session and the subagent.
+- A turn's end sends the session's id, and a subagent's or teammate's its agent id.
+- No tool's input is sent after it runs, and no tool call waits on Loopback. Each hook that calls
+  Loopback gives up after ten seconds, except the plan and permission hooks, which wait for you.
 
 Every ask names its project the same way: the folder the session's repository is checked out in,
 the main checkout's from a worktree, so one project never appears in the inbox under two names.
@@ -113,7 +117,7 @@ its own plan or allow its own tool call.
 
 ### From 0.5
 
-0.7.0 needs a server with the tools above. On an older one, the plan and permission hooks find no
+0.6.0 needs a server with the tools above. On an older one, the plan and permission hooks find no
 tool to call, and Claude Code's own prompts decide as before. On a server without
 `terminal_answered`, the hooks that call it fail without stopping anything, and an ask the terminal
 answered first stays open for an hour. A self-hosted deployment moves from one
@@ -129,4 +133,5 @@ connects, and the token it was configured with is no longer used.
 
 `pnpm test` runs each hook as Claude Code does, with the event's JSON on stdin, in real
 repositories and worktrees. It reads `hooks.json` as Claude Code matches it, to check which tools
-each permission hook covers, and which calls and turns tell Loopback the terminal answered first.
+each permission hook covers, and exactly what the hooks that tell Loopback the terminal answered
+first send it.

@@ -234,11 +234,27 @@ describe("when Claude Code's own prompt answers first", () => {
 			: /^[\w\s,|-]+$/.test(matcher)
 				? matcher.split(/[|,]/).some((name) => name.trim() === tool)
 				: new RegExp(matcher).test(tool);
-	/** The hooks Claude Code runs on `event` for a tool. */
-	const hooksOn = (event: string, tool: string) =>
+	/** The hooks Claude Code runs on `event`, for a tool on a tool event. */
+	const hooksOn = (event: string, tool = "") =>
 		(config.hooks[event] ?? [])
 			.filter(({ matcher }) => matches(matcher, tool))
 			.flatMap(({ hooks }) => hooks);
+
+	/**
+	 * What each hook sends Loopback's terminal_answered, exactly: the server's tests of it
+	 * (`packages/server/test/core/hooks.test.ts` in loopback-server) send these same three, with
+	 * Claude Code's substitution, an absent field substituting as "".
+	 */
+	const SENDS = {
+		plan: {
+			event: "plan",
+			session: "${session_id}",
+			agent: "${agent_id}",
+			plan: "${tool_response.plan}",
+		},
+		turn: { event: "turn", session: "${session_id}" },
+		subagentTurn: { event: "subagent_turn", session: "${session_id}", agent: "${agent_id}" },
+	};
 
 	/** Loopback's terminal_answered, as an `mcp_tool` hook calls it, for ten seconds at most. */
 	const answered = (input: Record<string, string>) => ({
@@ -246,9 +262,12 @@ describe("when Claude Code's own prompt answers first", () => {
 		server: "loopback",
 		tool: "terminal_answered",
 		timeout: 10,
-		input: { session: "${session_id}", agent: "${agent_id}", ...input },
+		input,
 	});
-	const ran = answered({ event: "call", tool: "${tool_name}", input: "${tool_input}" });
+
+	it("sends the plan ExitPlanMode went ahead with, from its response, as its input is empty then", () => {
+		expect(hooksOn("PostToolUse", "ExitPlanMode")).toEqual([answered(SENDS.plan)]);
+	});
 
 	it.each([
 		"Bash",
@@ -258,68 +277,49 @@ describe("when Claude Code's own prompt answers first", () => {
 		"NotebookEdit",
 		"WebFetch",
 		"WebSearch",
-		"mcp__github__create_pull_request",
-		"mcp__loopback-hosted__ask_question",
-		"mcp__x__mcp__loopback__ask_question",
-	])("tells Loopback a %s call ran, or ran and failed, so its prompt was allowed", (tool) => {
-		expect(hooksOn("PostToolUse", tool)).toEqual([ran]);
-		expect(hooksOn("PostToolUseFailure", tool)).toEqual([ran]);
-	});
-
-	it("tells Loopback the plan ExitPlanMode went ahead with, from its response, as its input is empty then", () => {
-		expect(hooksOn("PostToolUse", "ExitPlanMode")).toEqual([
-			answered({ event: "call", plan: "${tool_response.plan}" }),
-		]);
-		expect(hooksOn("PostToolUseFailure", "ExitPlanMode")).toEqual([]);
-	});
-
-	it.each([
 		"Read",
-		"Grep",
-		"Glob",
-		"Agent",
-		"TodoWrite",
-		"AskUserQuestion",
-		"BashOutput",
-		"WebFetcher",
+		"mcp__github__create_pull_request",
 		"mcp__loopback__ask_question",
-		"mcp__loopback__terminal_answered",
-	])("calls Loopback for no %s call, which never prompts or is Loopback's own", (tool) => {
-		expect(hooksOn("PostToolUse", tool)).toEqual([]);
-		expect(hooksOn("PostToolUseFailure", tool)).toEqual([]);
-	});
+	])(
+		"sends nothing after a %s call, ran or failed: no tool's input leaves after it runs",
+		(tool) => {
+			expect(hooksOn("PostToolUse", tool)).toEqual([]);
+			expect(hooksOn("PostToolUseFailure", tool)).toEqual([]);
+		},
+	);
 
-	it("tells Loopback a turn ended, the main agent's or a subagent's, as a prompt denied fires nothing else", () => {
-		const turn = answered({ event: "turn" });
-		expect(hooksOn("Stop", "")).toEqual([
+	it("sends the main agent's session alone when its turn ends, beside the hook that keeps it asking through Loopback", () => {
+		expect(hooksOn("Stop")).toEqual([
 			{
 				type: "command",
 				command: '"${CLAUDE_PLUGIN_ROOT}/hooks/stop-if-asking.sh"',
 				shell: "bash",
 			},
-			turn,
+			answered(SENDS.turn),
 		]);
-		expect(hooksOn("SubagentStop", "Explore")).toEqual([turn]);
-		expect(hooksOn("SubagentStop", "")).toEqual([turn]);
 	});
 
-	it("names the subagent on every hook that calls Loopback, and on its permission and plan hooks", () => {
+	it.each(["SubagentStop", "TeammateIdle"])(
+		"sends the session and the agent's id when a %s turn ends, whatever agent fired it",
+		(event) => {
+			expect(hooksOn(event, "Explore")).toEqual([answered(SENDS.subagentTurn)]);
+			expect(hooksOn(event, "")).toEqual([answered(SENDS.subagentTurn)]);
+		},
+	);
+
+	it("sends terminal_answered only these three inputs, and names the agent on every other hook that calls Loopback", () => {
 		const calls = Object.values(config.hooks)
 			.flat()
 			.flatMap(({ hooks }) => hooks)
 			.filter((hook) => hook["type"] === "mcp_tool");
-		expect(
-			calls.map((hook) => String(hook["tool"])).toSorted((a, b) => a.localeCompare(b)),
-		).toEqual([
-			"ask_permission",
-			"review_plan",
-			"terminal_answered",
-			"terminal_answered",
-			"terminal_answered",
-			"terminal_answered",
-			"terminal_answered",
+		const terminal = calls.filter((hook) => hook["tool"] === "terminal_answered");
+		expect(terminal.map((hook) => hook["input"])).toEqual([
+			SENDS.plan,
+			SENDS.turn,
+			SENDS.subagentTurn,
+			SENDS.subagentTurn,
 		]);
-		for (const hook of calls) {
+		for (const hook of calls.filter((each) => each["tool"] !== "terminal_answered")) {
 			expect((hook["input"] as Record<string, string>)["agent"], String(hook["tool"])).toBe(
 				"${agent_id}",
 			);

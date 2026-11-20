@@ -74,24 +74,6 @@
 		],
 		"PostToolUse": [
 			{
-				"matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch)$|^mcp__(?!loopback__)",
-				"hooks": [
-					{
-						"type": "mcp_tool",
-						"server": "loopback",
-						"tool": "terminal_answered",
-						"timeout": 10,
-						"input": {
-							"event": "call",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"tool": "${tool_name}",
-							"input": "${tool_input}"
-						}
-					}
-				]
-			},
-			{
 				"matcher": "ExitPlanMode",
 				"hooks": [
 					{
@@ -100,30 +82,10 @@
 						"tool": "terminal_answered",
 						"timeout": 10,
 						"input": {
-							"event": "call",
+							"event": "plan",
 							"session": "${session_id}",
 							"agent": "${agent_id}",
 							"plan": "${tool_response.plan}"
-						}
-					}
-				]
-			}
-		],
-		"PostToolUseFailure": [
-			{
-				"matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit|WebFetch|WebSearch)$|^mcp__(?!loopback__)",
-				"hooks": [
-					{
-						"type": "mcp_tool",
-						"server": "loopback",
-						"tool": "terminal_answered",
-						"timeout": 10,
-						"input": {
-							"event": "call",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"tool": "${tool_name}",
-							"input": "${tool_input}"
 						}
 					}
 				]
@@ -144,8 +106,7 @@
 						"timeout": 10,
 						"input": {
 							"event": "turn",
-							"session": "${session_id}",
-							"agent": "${agent_id}"
+							"session": "${session_id}"
 						}
 					}
 				]
@@ -160,7 +121,24 @@
 						"tool": "terminal_answered",
 						"timeout": 10,
 						"input": {
-							"event": "turn",
+							"event": "subagent_turn",
+							"session": "${session_id}",
+							"agent": "${agent_id}"
+						}
+					}
+				]
+			}
+		],
+		"TeammateIdle": [
+			{
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "terminal_answered",
+						"timeout": 10,
+						"input": {
+							"event": "subagent_turn",
 							"session": "${session_id}",
 							"agent": "${agent_id}"
 						}
