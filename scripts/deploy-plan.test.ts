@@ -35,7 +35,6 @@ const nothing: Observed = {
 	exists: false,
 	holdsSpace: false,
 	holdsPerson: false,
-	coreHoldsSpace: false,
 	secrets: [],
 	settings: {},
 };
@@ -45,7 +44,6 @@ const installed: Observed = {
 	exists: true,
 	holdsSpace: true,
 	holdsPerson: true,
-	coreHoldsSpace: false,
 	filesBucket: "loopback-files",
 	secrets: ["LOOPBACK_TOKENS"],
 	settings: { LOOPBACK_PLAN: "free" },
@@ -67,7 +65,7 @@ describe("a deploy's plan", () => {
 		});
 	});
 
-	it("refuses a Worker that exists but holds no Space, which no deploy of this shape leaves", () => {
+	it("refuses a Worker that exists but holds no Space, which no deploy leaves", () => {
 		expect(planDeploy({ ...installed, holdsSpace: false }, {})).toEqual({
 			kind: "refuse",
 			reason: expect.stringMatching(/loopback exists but holds no Space/),
@@ -82,20 +80,10 @@ describe("a deploy's plan", () => {
 		});
 	});
 
-	it("refuses the unreleased two-Worker shape, naming the move to make and where to ask", () => {
-		const twoWorker: Observed = { ...nothing, coreHoldsSpace: true, secrets: ["LOOPBACK_TOKENS"] };
-		expect(planDeploy(twoWorker, { tokens: TOKENS })).toEqual({
+	it("names the Worker it reports by the deployment's name", () => {
+		expect(planDeploy({ ...installed, holdsSpace: false }, { name: "trial" })).toMatchObject({
 			kind: "refuse",
-			reason:
-				"This install runs a two-Worker shape that was never released: move Space from loopback-core into loopback first. No doc covers the move, so ask in the repository's issues (https://github.com/LoopBackTools/loopback/issues).",
-		});
-	});
-
-	it("names the Workers it reports by the deployment's name", () => {
-		const twoWorker: Observed = { ...nothing, coreHoldsSpace: true };
-		expect(planDeploy(twoWorker, { tokens: TOKENS, name: "trial" })).toMatchObject({
-			kind: "refuse",
-			reason: expect.stringContaining("move Space from trial-core into trial first"),
+			reason: expect.stringMatching(/^trial exists but holds no Space/),
 		});
 	});
 });
@@ -123,7 +111,7 @@ describe("a deploy's tokens", () => {
 		expect(reason).not.toContain(shared);
 	});
 
-	it("refuses the one token for each person of earlier releases, as the gate would", () => {
+	it("refuses a single token for a person, as the gate would", () => {
 		const one = "5a4b3c2d1e0f5a4b3c2d1e0f5a4b3c2d1e0f";
 		const refused = planDeploy(nothing, { tokens: JSON.stringify({ owner: one }) });
 		expect(refused).toMatchObject({ kind: "refuse" });
@@ -196,9 +184,7 @@ describe("the account, as `cf` prints it", () => {
 		{ id: "a3", name: "loopback-Room", class: "Room", script: "loopback" },
 		{ id: "a4", name: "loopback-Person", class: "Person", script: "loopback" },
 	];
-	const page2 = [
-		{ id: "b1", name: "loopback-core-Space", class: "Space", script: "loopback-core" },
-	];
+	const page2 = [{ id: "b1", name: "trial-Space", class: "Space", script: "trial" }];
 
 	it("names the bucket a version binds as FILES, and none for a version without it", () => {
 		expect(filesBucketOf(version)).toBe("loopback-rehearsal-files");
@@ -211,13 +197,13 @@ describe("the account, as `cf` prints it", () => {
 
 	it("names the Workers holding a namespace of a class, and only for that class", () => {
 		expect(holdersOf([...page1, ...page2], "Space")).toEqual(
-			new Set(["someone-else", "loopback", "loopback-core"]),
+			new Set(["someone-else", "loopback", "trial"]),
 		);
 		expect(holdersOf([...page1, ...page2], "Person")).toEqual(new Set(["loopback"]));
 		expect(holdersOf([{ class: "Room", script: "loopback" }], "Space")).toEqual(new Set());
 	});
 
-	it("reads the Worker, its bucket and its secrets, whether it holds each person's store, and whether a -core Worker holds Space", () => {
+	it("reads the Worker, its bucket and its secrets, and whether it holds the spaces and each person's store", () => {
 		expect(
 			observedFrom("loopback", {
 				namespaces: [...page1, ...page2],
@@ -228,7 +214,6 @@ describe("the account, as `cf` prints it", () => {
 			exists: true,
 			holdsSpace: true,
 			holdsPerson: true,
-			coreHoldsSpace: true,
 			filesBucket: "loopback-rehearsal-files",
 			secrets: ["LOOPBACK_TOKENS"],
 			settings: { LOOPBACK_PLAN: "free", LOOPBACK_INBOX_URL: undefined },
@@ -242,7 +227,6 @@ describe("the account, as `cf` prints it", () => {
 			exists: false,
 			holdsSpace: false,
 			holdsPerson: false,
-			coreHoldsSpace: false,
 			secrets: [],
 			settings: {},
 		});

@@ -157,11 +157,6 @@ pnpm exec cf r2 buckets delete $bucket
 The list comes a page at a time, so repeat the `keys=` and `bulk-delete` lines until it is empty
 before you delete the bucket.
 
-**An unreleased two-Worker install.** A deployment with a `<name>-core` Worker holding the spaces is
-the shape that was never released. The deploy refuses it, and says to move `Space` from `<name>-core`
-into `<name>` first. No doc covers that move, so ask in the
-[issues](https://github.com/LoopBackTools/loopback/issues).
-
 ## Deploy button
 
 Once our packages are on npm, a Deploy to Cloudflare button will install Loopback from the

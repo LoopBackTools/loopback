@@ -3,28 +3,22 @@
  * agent with one person's agents token, and their inbox with the same person's inbox token, which
  * alone answers.
  *
- *     node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token> [--existing <askId>]
+ *     node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token>
  *
  * It stops at the first check that fails, with a non-zero exit. What it opens it closes: each ask is
- * answered or dismissed. With `--existing`, it also reads that ask, and the first image it shows,
- * which is how an upgrade proves what was there before survived it.
+ * answered or dismissed.
  */
+import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
-const [origin, inboxToken, agentsToken] = process.argv
-	.slice(2)
-	.filter((argument, index, all) => !argument.startsWith("--") && all[index - 1] !== "--existing");
-const existingAt = process.argv.indexOf("--existing");
-const existing = existingAt === -1 ? undefined : process.argv[existingAt + 1];
+const [origin, inboxToken, agentsToken, ...more] = process.argv.slice(2);
 if (
 	origin === undefined ||
 	inboxToken === undefined ||
 	agentsToken === undefined ||
-	(existingAt !== -1 && existing === undefined)
+	more.length > 0
 ) {
-	console.error(
-		"Usage: node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token> [--existing <askId>]",
-	);
+	console.error("Usage: node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token>");
 	process.exit(2);
 }
 const api = `${origin}/api/v1`;
@@ -66,10 +60,10 @@ const textOf = (result: { readonly content?: unknown }): string =>
 		.map((block) => block.text ?? "")
 		.join("\n");
 
-/** An ask as the inbox names it: its id, and the person whose store holds it, if anyone's. */
+/** An ask as the inbox names it: its id, and the person whose store holds it. */
 interface AskRef {
 	readonly id: string;
-	readonly owner?: string | undefined;
+	readonly owner?: string;
 }
 
 /** `?owner=<owner>` for an ask named by its owner, as every call on one ask names it. */
@@ -145,21 +139,8 @@ await client.connect(
 	new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), { requestInit: { headers: agent } }),
 );
 
-/** Revision 4's agent tools, by name. */
-const TOOLS = [
-	"ask_permission",
-	"ask_question",
-	"close_ask",
-	"create_upload",
-	"open_inbox",
-	"read_ask",
-	"request_action",
-	"request_review",
-	"review_plan",
-	"search_asks",
-	"send_update",
-	"update_ask",
-];
+/** The tools the Worker serves: the agent operations of the server it is built on, by name. */
+const TOOLS = Object.keys(AGENT_OPERATIONS).toSorted();
 
 await check(`MCP lists the ${TOOLS.length} tools`, async () => {
 	const names = (await client.listTools()).tools.map((tool) => tool.name).toSorted();
@@ -273,24 +254,6 @@ await check("the event socket sends the person's store, then a new ask", async (
 	await reply(ask, { outcome: "dismissed" });
 	return ask.id;
 });
-
-if (existing !== undefined) {
-	// An ask from before the upgrade is the workspace's, named by its id alone; its image is read by
-	// the owner it names, which such an ask has none of.
-	await check(`the existing ask ${existing} reads back, with its image`, async () => {
-		const response = await fetch(`${api}/asks/${encodeURIComponent(existing)}`, { headers: auth });
-		expect(response.status === 200, `status ${response.status}`);
-		const ask = await json(response);
-		const image = JSON.stringify(ask).match(/"uploadId":"([^"]+)"/)?.[1];
-		if (image === undefined) return `${String(ask["kind"])}, no image in it`;
-		const owner = typeof ask["owner"] === "string" ? ask["owner"] : undefined;
-		const file = await fetch(`${api}/files/${image}${ownerQuery({ id: image, owner })}`, {
-			headers: auth,
-		});
-		expect(file.status === 200, `its image ${image} answered ${file.status}`);
-		return `${String(ask["kind"])}, image ${image} (${(await file.arrayBuffer()).byteLength} bytes)`;
-	});
-}
 
 await client.close();
 console.log("Every check passed.");

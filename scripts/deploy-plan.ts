@@ -7,9 +7,7 @@ import { BOTH_GATES, JWT_REQUIRED, missingJwtSetting, NO_TOKENS } from "../src/s
  *
  * A deployment is one Worker, `<name>`, holding the workspace's store in its `Space` Durable Object
  * namespace, each person's in its `Person` namespace, and the images in the bucket it binds as
- * `FILES`. Deploying is one `cf deploy`, which keeps that
- * bucket by naming it. An unreleased build ran two Workers, `<name>` in front of `<name>-core`; no
- * deploy moves the spaces back out of a core, so that shape is refused.
+ * `FILES`. Deploying is one `cf deploy`, which keeps that bucket by naming it.
  */
 
 /** What the account holds of a deployment, as `scripts/deploy-steps.ts` reads it. */
@@ -20,8 +18,6 @@ export interface Observed {
 	readonly holdsSpace: boolean;
 	/** A `Person` namespace belongs to `<name>`: it holds each person's store. */
 	readonly holdsPerson: boolean;
-	/** A `Space` namespace belongs to `<name>-core`: the unreleased two-Worker shape. */
-	readonly coreHoldsSpace: boolean;
 	/** The bucket `<name>`'s current version binds as `FILES`, if any. */
 	readonly filesBucket?: string;
 	/** The names of the secrets `<name>` has. */
@@ -75,14 +71,9 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 		return refuse(NO_TOKENS);
 	}
 
-	if (observed.coreHoldsSpace) {
-		return refuse(
-			`This install runs a two-Worker shape that was never released: move Space from ${name}-core into ${name} first. No doc covers the move, so ask in the repository's issues (https://github.com/LoopBackTools/loopback/issues).`,
-		);
-	}
 	if (observed.exists && !observed.holdsSpace) {
 		return refuse(
-			`${name} exists but holds no Space namespace, which no deploy of one Worker leaves, and deploying would give it new spaces beside whatever it held. Stop, and report it with the output of \`cf durable-objects namespaces list\`.`,
+			`${name} exists but holds no Space namespace, which no deploy leaves, and deploying would give it new spaces beside whatever it held. Stop, and report it with the output of \`cf durable-objects namespaces list\`.`,
 		);
 	}
 	if (observed.holdsSpace && observed.filesBucket === undefined) {
@@ -153,13 +144,11 @@ export interface Read {
 
 /** What the account holds of the deployment named `name`, from what `cf` printed. */
 export const observedFrom = (name: string, read: Read): Observed => {
-	const holders = holdersOf(read.namespaces, "Space");
 	const filesBucket = filesBucketOf(read.version);
 	return {
 		exists: read.version !== undefined,
-		holdsSpace: holders.has(name),
+		holdsSpace: holdersOf(read.namespaces, "Space").has(name),
 		holdsPerson: holdersOf(read.namespaces, "Person").has(name),
-		coreHoldsSpace: holders.has(`${name}-core`),
 		...(filesBucket === undefined ? {} : { filesBucket }),
 		secrets: read.secrets.flatMap((secret) =>
 			typeof secret["name"] === "string" ? [secret["name"]] : [],
