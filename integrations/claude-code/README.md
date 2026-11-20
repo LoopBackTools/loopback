@@ -145,20 +145,6 @@ Code the agents token, in `claude mcp add` above, and never the inbox's. Only th
 an ask: the server refuses an agent's reply with 403 `reply.not_a_person`, so an agent can't approve
 its own plan or allow its own tool call.
 
-### From 0.5
-
-0.6.0 needs a server with the tools above. On an older one, the plan and permission hooks find no
-tool to call, and Claude Code's own prompts decide as before. On a server without
-`terminal_answered`, the hooks that call it fail without stopping anything, and an ask the terminal
-answered first stays open for an hour. A self-hosted deployment moves from one
-`LOOPBACK_TOKEN` to `LOOPBACK_TOKENS`: add the MCP server again, with your agents token.
-
-### From 0.4 and earlier
-
-Until 0.5.0 the plugin connected to Loopback itself, with the URL and token it was configured with.
-After updating it, add the MCP server as above, once for each account: the plugin no longer
-connects, and the token it was configured with is no longer used.
-
 ## Tests
 
 `pnpm test` runs each hook as Claude Code does, with the event's JSON on stdin, in real

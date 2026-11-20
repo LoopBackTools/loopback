@@ -11,6 +11,25 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const hooks = join(import.meta.dirname, "..", "hooks");
 
+/** Every tool of Loopback's, as the README lists them: the agent's, then the hooks'. */
+const TOOLS = [
+	"ask_question",
+	"request_review",
+	"request_action",
+	"send_update",
+	"update_ask",
+	"close_ask",
+	"search_asks",
+	"read_ask",
+	"create_upload",
+	"open_inbox",
+	"review_plan",
+	"ask_permission",
+	"terminal_answered",
+];
+/** The tools of Loopback's that a hook's text names, in the order `TOOLS` gives them. */
+const toolsIn = (text: string) => TOOLS.filter((tool) => text.includes(tool));
+
 /** What a hook printed, parsed, or `undefined` when it printed nothing and let the event through. */
 const run = (hook: string, input: object): Record<string, unknown> | undefined => {
 	const result = spawnSync("bash", [join(hooks, hook)], {
@@ -82,13 +101,13 @@ describe("as a session starts", () => {
 		expect(text).toContain(`project: "acme"`);
 		expect(text).toContain("Loopback inbox");
 		expect(text).toContain("mcp__loopback__ask_question");
-		expect(text).not.toContain("mcp__plugin_loopback");
 	});
 
 	it("says only what the hook can, leaving when to use each tool to its description", () => {
 		const text = context(checkout);
 		expect(text.length).toBeLessThan(1500);
-		expect(text).not.toContain("send_briefing");
+		// ask_question only shows how the tools are named.
+		expect(toolsIn(text)).toEqual(["ask_question"]);
 	});
 
 	it("says how to tell Loopback isn't connected, and to ask in the reply then", () => {
@@ -502,7 +521,7 @@ describe("a turn that ends", () => {
 		for (const tool of ["ask_question", "request_review", "request_action"]) {
 			expect(reason).toContain(`${tool} tool`);
 		}
-		expect(reason).not.toContain("send_briefing");
+		expect(toolsIn(reason)).toEqual(["ask_question", "request_review", "request_action"]);
 	});
 
 	it.each([
@@ -524,19 +543,17 @@ describe("a turn that ends", () => {
 	});
 
 	it.each([
-		["the plugin's server", "plugin:loopback:loopback/ask_question"],
 		["a server added as loopback", "loopback/request_review"],
 		["a server added under another name", "inbox/update_ask"],
 		["a tool's full name", "mcp__loopback__request_action"],
+		["a tool's full name, under another server name", "mcp__inbox__ask_question"],
 	])("is let stop while a Loopback ask from %s waits in the background", (_, task) => {
 		expect(stop("Shall I deploy?", { background_tasks: [{ description: task }] })).toBeUndefined();
 	});
 
-	it.each([
-		["a briefing, which Loopback no longer has", "mcp__loopback__send_briefing"],
-		["an update, which waits on no one", "mcp__loopback__send_update"],
-	])("is still sent back when the only task in the background is %s", (_, task) => {
-		expect(stop("Shall I deploy?", { background_tasks: [{ description: task }] })).toMatchObject({
+	it("is still sent back when the only task in the background is an update, which waits on no one", () => {
+		const tasks = [{ description: "mcp__loopback__send_update" }];
+		expect(stop("Shall I deploy?", { background_tasks: tasks })).toMatchObject({
 			decision: "block",
 		});
 	});
