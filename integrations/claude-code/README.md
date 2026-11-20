@@ -41,8 +41,11 @@ once, named `loopback`.
   - **A permission prompt you answered there** closes when the agent's turn ends, as "Closed when
     the agent's turn ended.": the main agent's when it stops (Stop), a subagent's when it finishes
     (SubagentStop), and an agent team teammate's when it goes idle (TeammateIdle). The main agent's
-    turn leaves a subagent's asks open, as its prompt may still be waiting. Until then the ask stays
-    in your inbox.
+    turn leaves a subagent's asks open, as its prompt may still be waiting.
+  - **Until then the ask stays in your inbox.** An Allow you give it there before the turn ends
+    reaches the next identical call in that turn, from the same directory, as the same call again
+    rejoins its ask. Once the turn's end closes it, nothing you give it reaches a call: the close
+    voids any answer no call took, so the same call in a later turn asks you afresh.
   - **A turn can end with no hook.** Claude Code runs none when you interrupt a turn with Esc. A turn
     that ends on an API error runs StopFailure instead of Stop, and the plugin leaves it out: it runs
     in subagents too, where it would close the main agent's asks while its prompt may still be
@@ -50,21 +53,38 @@ once, named `loopback`.
     agent's next turn ends, or for the hour. An Allow you give it meanwhile can reach an identical
     call in the next turn, until that turn ends.
   - An ask closed so can't be answered any more, and nothing you do on it reaches the agent. The same
-    call again asks you afresh. An ask still owed to the agent, such as a plan you asked changes on
-    that it hasn't seen yet, is left for its next call. One the hooks never close closes an hour after
-    anything last waited on it.
+    call again asks you afresh. A plan review still owed to the agent, such as one you asked changes
+    on that it hasn't seen yet, is left open for its next call, as a review can span turns. A
+    permission prompt never is, as its call ended with its turn. One the hooks never close closes an
+    hour after anything last waited on it.
 
 Claude Code's own prompt still shows in the terminal while you're asked in the inbox, and the first
 answer wins. A plan review or permission ask you dismiss gives no decision, so the terminal's prompt
 decides. Either hook waits up to an hour. A deployment's own limit on a wait can end it sooner; then
 the agent calls again and rejoins the same ask.
 
-**What the hooks send Loopback.** Nothing beyond what you're asked about:
+**What the hooks send Loopback.** Nothing beyond what you're asked about. Each hook that calls
+Loopback sends exactly these fields, which Claude Code fills in from the event: the plan hook to
+`review_plan`, the permission hook to `ask_permission`, and the rest to `terminal_answered`.
 
-- A permission prompt sends the tool call it asks about, and a plan review the plan, its file, the
-  session, the subagent and the working directory: what the inbox shows you.
-- A plan approved in the terminal sends that plan's text again, with the session and the subagent.
-- A turn's end sends the session's id, and a subagent's or teammate's its agent id.
+| Hook                              | Sends                                        |
+| --------------------------------- | -------------------------------------------- |
+| PermissionRequest on ExitPlanMode | `{ plan, planFile, session, agent, cwd }`    |
+| PermissionRequest on other tools  | `{ tool, input, session, agent, cwd }`       |
+| PostToolUse on ExitPlanMode       | `{ event: "plan", session, agent, plan }`    |
+| Stop                              | `{ event: "turn", session }`                 |
+| SubagentStop, TeammateIdle        | `{ event: "subagent_turn", session, agent }` |
+
+- `plan` is the plan (`${tool_input.plan}`, and `${tool_response.plan}` once it has gone ahead),
+  and `planFile` its file (`${tool_input.planFilePath}`). `tool` is the tool's name
+  (`${tool_name}`), and `input` its whole input (`${tool_input}`). These are what the inbox shows
+  you.
+- `session` is the session's id (`${session_id}`), and `agent` the subagent's or teammate's id
+  (`${agent_id}`), empty for the main agent. They only keep each agent's asks apart, and the inbox
+  shows neither.
+- `cwd` is the working directory (`${cwd}`). Its last folder names the project, and a path inside it
+  is shown from there. A permission prompt is told apart by it too, so the same call from another
+  directory asks you afresh.
 - No tool's input is sent after it runs, and no tool call waits on Loopback. Each hook that calls
   Loopback gives up after ten seconds, except the plan and permission hooks, which wait for you.
 
@@ -96,9 +116,10 @@ claude mcp add --scope user --transport http loopback https://<your-deployment>/
 claude plugin install loopback --marketplace LoopBackTools/loopback
 ```
 
-**Name the server `loopback`.** The plan and permission hooks call Loopback's tools on the server of
-that name, and only its tools are allowed without asking. Under any other name the hooks quietly do
-nothing, and Claude Code's own prompts decide. The
+**Name the server `loopback`.** Every hook that calls Loopback, on PermissionRequest, PostToolUse,
+Stop, SubagentStop and TeammateIdle, calls it on the server of that name, and only its tools are
+allowed without asking. Under any other name those hooks quietly do nothing: Claude Code's own
+prompts decide, and an ask the terminal answered first stays open in your inbox for the hour. The
 other hooks name the tools as `mcp__loopback__*`, and recognise a waiting ask by its tool's name
 under any server name.
 

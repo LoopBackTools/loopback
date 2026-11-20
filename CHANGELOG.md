@@ -72,17 +72,29 @@ permission prompts come to the inbox:
   plan approved there closes at once, "Approved in the terminal.", from the plan ExitPlanMode went
   ahead with (PostToolUse). A permission prompt answered there closes when the agent's turn ends,
   "Closed when the agent's turn ended.": Stop for the main agent, SubagentStop for a subagent and
-  TeammateIdle for a teammate, each naming only its own agent. An ask closed so reaches nothing, and
-  the same call again asks afresh. The plan and permission hooks pass the subagent they fire in
-  (`${agent_id}`).
+  TeammateIdle for a teammate, each naming only its own agent. Until then an Allow in the inbox
+  reaches the next identical call in that turn, from the same directory. An ask closed so reaches
+  nothing, and the same call again asks afresh. The plan and permission hooks pass the subagent they
+  fire in (`${agent_id}`).
 - **A turn that ends with no hook.** A turn interrupted with Esc runs none, and one ended by an API
   error runs StopFailure, which the plugin leaves out, as it runs in subagents too, where it would
   close the main agent's asks. Its prompts close when that agent's next turn ends, or after the hour.
-- **What leaves the machine.** Only what you're asked about: a prompt's tool call, a plan, the plan
-  again when the terminal approves it, and a turn's session and agent ids. No tool's input is sent
-  after it runs, and no tool call waits on Loopback.
-- **The server's name.** Both hooks call the MCP server named `loopback`, so add Loopback under
-  that name.
+- **What leaves the machine.** Only what you're asked about. The inbox shows the plan and the tool
+  call. `cwd` names the project and keeps a permission prompt apart from the same call in another
+  directory. The session and agent ids only keep each agent's asks apart, and the inbox shows
+  neither. No tool's input is sent after it runs, and no tool call waits on Loopback. Each hook
+  sends exactly these fields:
+  - PermissionRequest on ExitPlanMode, to `review_plan`: `plan`, `planFile`, `session`, `agent` and
+    `cwd`;
+  - PermissionRequest on every other tool, to `ask_permission`: `tool`, `input`, `session`, `agent`
+    and `cwd`;
+  - PostToolUse on ExitPlanMode, to `terminal_answered`: `{ event: "plan", session, agent, plan }`;
+  - Stop, to `terminal_answered`: `{ event: "turn", session }`;
+  - SubagentStop and TeammateIdle, to `terminal_answered`: `{ event: "subagent_turn", session,
+    agent }`.
+- **The server's name.** Every hook that calls Loopback, on PermissionRequest, PostToolUse, Stop,
+  SubagentStop and TeammateIdle, calls the MCP server named `loopback`, so add Loopback under that
+  name.
 - **The other hooks.**
   - The session's opening note now says only three things: that you answer from the inbox, to reach
     you through Loopback's tools with the project, and how to tell when Loopback isn't connected.
