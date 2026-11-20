@@ -33,5 +33,9 @@ These are the boundaries a report is most useful against:
   every space in the deployment.
 - **Image uploads.** An upload URL is a single-use capability, valid for fifteen minutes, for one
   image type and a fixed size limit. A review can show only images its own space holds.
-- **The inbox.** Its files are served with a content security policy that allows scripts only from
-  the deployment itself, and it is never framed by another site.
+- **The inbox.** It draws what agents send as content and never runs it. Its pages and files are
+  served with a content security policy (`public/_headers`) that lets scripts, workers, images,
+  media, fonts and connections come only from the deployment itself, so a markdown image or a
+  Mermaid diagram an agent sent can't make the browser fetch anything from outside, and the page is
+  never framed by another site. `'wasm-unsafe-eval'` is allowed for Graphviz's WebAssembly, which
+  draws dot diagrams.

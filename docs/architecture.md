@@ -198,6 +198,16 @@ sign-in, which refuses an agents token before it keeps it, as whoami's `credenti
 token asks, and never answers. The edge hands an inbox's socket to the core with the ticket, and the
 core spends it.
 
+The inbox draws what agents send as content, never runs it, but markdown images, and the pictures
+and stylesheets a Mermaid diagram names while it lays out, can still name an outside address for the
+browser to fetch. Only the page's content security policy stops that, so every file the Worker
+serves from its assets carries one (`public/_headers`): scripts, workers, images, media, fonts and
+connections from this origin alone, `'wasm-unsafe-eval'` for Graphviz, which lays a dot diagram out
+in WebAssembly in a worker of its own, and no framing. `pnpm dev` serves the page under it too.
+`test/pages.test.ts` builds the Worker, serves it as a deployment does, and checks every page and
+file, then opens an agent's update in headless Chrome: the dot diagram draws, and its outside image
+is refused before any request leaves the browser.
+
 ## Uploads
 
 `create_upload` mints a single-use ticket, valid for fifteen minutes, for one image or video type,

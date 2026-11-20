@@ -2,6 +2,7 @@ import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { createServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { directives, POLICY } from "./policy.ts";
 
 /**
  * `pnpm dev`, started as it starts: Vite with the repo's vite.config.ts, which runs the Worker in
@@ -56,9 +57,17 @@ describe("pnpm dev", () => {
 		expect(await response.text()).toContain("Loopback");
 	});
 
-	it("serves the inbox's page", async () => {
+	it("serves the inbox's page under the policy it is deployed with, which runs no inline script", async () => {
 		const response = await fetch(`${origin}/`, { headers: { accept: "text/html" } });
 		expect(response.status).toBe(200);
-		expect(await response.text()).toContain('<div id="root">');
+		const page = await response.text();
+		expect(page).toContain('<div id="root">');
+		// public/_headers in dev too, so the page runs as it will once deployed (test/pages.test.ts).
+		expect(directives(response.headers.get("content-security-policy"))).toEqual(POLICY);
+		// script-src 'self' runs no inline script: every one the page has, Vite's and React's
+		// refresh preamble among them, is loaded from this origin.
+		const scripts = [...page.matchAll(/<script\b([^>]*)>/g)].map((match) => match[1] ?? "");
+		expect(scripts.length).toBeGreaterThan(0);
+		expect(scripts.filter((attributes) => !/\bsrc=/.test(attributes))).toEqual([]);
 	});
 });

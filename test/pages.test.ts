@@ -1,0 +1,267 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { createBuilder, preview, type PreviewServer } from "vite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type Chrome, launch } from "./chrome.ts";
+import { directives, POLICY } from "./policy.ts";
+
+/**
+ * The inbox's pages as a deployment serves them: `vite build`, as `cf deploy` builds, then the built
+ * Worker served by `vite preview`, which runs it in the Workers runtime with its assets, applying
+ * public/_headers as Cloudflare does. Every file the build writes is served under the content
+ * security policy, and only the routes the Worker answers first are not, none of which is a page.
+ * In a browser, the policy keeps an agent's markdown image from reaching outside, and still lets
+ * Graphviz draw a dot diagram in its worker.
+ */
+
+const root = resolve(import.meta.dirname, "..");
+
+/** The routes the Worker answers before its assets are looked in, as cloudflare.config.ts lists them. */
+const WORKER_FIRST = ["/api/*", "/mcp", "/.well-known/*", "/llms.txt"];
+
+/** A request to each of those routes. */
+const WORKER_ROUTES = [
+	"/api/v1/whoami",
+	"/api/v1/openapi.json",
+	"/mcp",
+	"/.well-known/oauth-protected-resource",
+	"/llms.txt",
+];
+
+/** The inbox's pages, as a person opens them: every route of the app, ids and owner filled in. */
+const PAGES = [
+	"/",
+	"/sign-in?next=%2Fw%2Fdefault",
+	"/w/default",
+	"/w/default/asks/x1?owner=owner",
+	"/w/default/connect",
+	// A path the app doesn't know, which it answers with "Nothing here".
+	"/nothing/here",
+];
+
+const TOKENS = {
+	owner: {
+		inbox: "0123456789abcdef0123456789abcdef-pages-inbox",
+		agents: "0123456789abcdef0123456789abcdef-pages-agents",
+	},
+};
+
+let server: PreviewServer | undefined;
+/** Where the preview keeps its Durable Objects and buckets: a folder of its own, not `pnpm dev`'s. */
+let state = "";
+let origin = "";
+/** Every file the build wrote for the assets, as the path it is served at. */
+let files: readonly string[] = [];
+/** The Worker's own config, as the build wrote it. */
+let built: { readonly assets?: { readonly runWorkerFirst?: readonly string[] } } = {};
+const saved = { ...process.env };
+
+/** Every file under `folder`, its path from there. */
+const walk = (folder: string, under = folder): readonly string[] =>
+	readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+		entry.isDirectory()
+			? walk(join(folder, entry.name), under)
+			: [relative(under, join(folder, entry.name))],
+	);
+
+beforeAll(async () => {
+	for (const name of Object.keys(process.env)) {
+		if (name.startsWith("LOOPBACK_")) delete process.env[name];
+	}
+	Object.assign(process.env, { LOOPBACK_PLAN: "free", LOOPBACK_TOKENS: JSON.stringify(TOKENS) });
+	const builder = await createBuilder({ root, logLevel: "error" });
+	await builder.buildApp();
+	const assets = builder.environments["client"]?.config.build.outDir;
+	if (assets === undefined) throw new Error("The build has no client environment.");
+	files = walk(assets).filter((file) => !["_headers", "_redirects"].includes(file));
+	built = JSON.parse(readFileSync(join(assets, "..", "worker.config.json"), "utf8"));
+	// The build's own Worker and assets, served as `vite preview` serves them, with only the
+	// Cloudflare plugin: the rest of vite.config.ts is for the dev server and the build. Its state
+	// goes in a folder of its own, so the asks made here never reach `pnpm dev`'s inbox.
+	state = mkdtempSync(join(tmpdir(), "loopback-pages-state-"));
+	server = await preview({
+		root,
+		configFile: false,
+		logLevel: "error",
+		plugins: [cloudflare({ persistState: { path: state } })],
+		preview: { port: 0, host: "127.0.0.1", open: false },
+	});
+	const address = server.httpServer.address() as AddressInfo | null;
+	if (address === null) throw new Error("The preview server isn't listening.");
+	origin = `http://127.0.0.1:${address.port}`;
+}, 180_000);
+
+afterAll(async () => {
+	await server?.close();
+	if (state !== "") rmSync(state, { recursive: true, force: true });
+	for (const name of Object.keys(process.env)) {
+		if (!(name in saved)) delete process.env[name];
+	}
+	Object.assign(process.env, saved);
+});
+
+/** What the deployment answers a browser opening `path`. */
+const navigate = async (path: string) => {
+	const response = await fetch(`${origin}${path}`, {
+		headers: { Accept: "text/html", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
+	});
+	await response.arrayBuffer();
+	return response;
+};
+
+/** Expects the policy on `response`, once, with the headers beside it. */
+const expectPolicy = (response: Response) => {
+	const policy = response.headers.get("content-security-policy");
+	expect(directives(policy)).toEqual(POLICY);
+	// Two rules setting the header join their policies with a comma, and both are enforced.
+	expect(policy ?? "").not.toContain(",");
+	expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+};
+
+describe("the inbox's pages", () => {
+	it("are what the Worker serves for anything it doesn't answer first", () => {
+		expect(built.assets?.runWorkerFirst).toEqual(WORKER_FIRST);
+		// The build wrote the page, its scripts and styles, and the worker Graphviz runs in.
+		expect(files).toEqual(expect.arrayContaining(["index.html", "favicon.svg"]));
+		expect(files.some((file) => /^assets\/dot-worker-.+\.js$/.test(file))).toBe(true);
+	});
+
+	it.each(PAGES)("serve %s as the inbox's page, under the policy", async (path) => {
+		const response = await navigate(path);
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toMatch(/^text\/html/);
+		expectPolicy(response);
+	});
+
+	it("serve every file the build wrote under the policy, the worker Graphviz runs in among them", async () => {
+		for (const file of files) {
+			const response = await fetch(`${origin}/${file}`);
+			await response.arrayBuffer();
+			expect(response.status, file).toBe(200);
+			expectPolicy(response);
+		}
+	});
+
+	it.each(WORKER_ROUTES)("leave %s to the Worker, which answers it with no page", async (path) => {
+		const response = await navigate(path);
+		expect(response.headers.get("content-type") ?? "").not.toMatch(/html/);
+		expect(response.headers.get("content-security-policy")).toBeNull();
+	});
+});
+
+describe("the inbox's page in a browser", () => {
+	let chrome: Chrome | undefined;
+	let outside: Server | undefined;
+	/** Every request the outside origin got. */
+	const reached: string[] = [];
+
+	beforeAll(async () => {
+		// An origin of somewhere else's, which logs what reaches it and answers with a picture.
+		const picture = Buffer.from(
+			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+			"base64",
+		);
+		outside = createServer((request, response) => {
+			reached.push(`${request.method} ${request.url}`);
+			response.writeHead(200, { "Content-Type": "image/png" }).end(picture);
+		});
+		await new Promise<void>((resolve) => outside?.listen(0, "127.0.0.1", resolve));
+		chrome = await launch();
+	}, 60_000);
+
+	afterAll(async () => {
+		await chrome?.close();
+		await new Promise((resolve) => outside?.close(resolve));
+	});
+
+	it("draws an agent's dot diagram, and refuses its outside image before it leaves the browser", async () => {
+		if (chrome === undefined || outside === undefined) throw new Error("No browser.");
+		const elsewhere = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
+		const image = `${elsewhere}/markdown-image.png`;
+
+		// An agent sends an update through /mcp: markdown naming an outside image, and a dot diagram.
+		const agent = new Client({ name: "loopback-pages", version: "1.0.0" });
+		await agent.connect(
+			new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
+				requestInit: { headers: { Authorization: `Bearer ${TOKENS.owner.agents}` } },
+			}),
+		);
+		const title = "The policy, in a browser";
+		const sent = await agent.callTool({
+			name: "send_update",
+			arguments: {
+				title,
+				project: "self-host",
+				content: [
+					{ type: "markdown", text: `A picture from elsewhere:\n\n![elsewhere](${image})` },
+					{ type: "diagram", syntax: "dot", source: "digraph { agent -> inbox -> person }" },
+				],
+			},
+		});
+		await agent.close();
+		expect(sent.isError).toBeFalsy();
+		const snapshot = (await (
+			await fetch(`${origin}/api/v1/snapshot`, {
+				headers: { Authorization: `Bearer ${TOKENS.owner.inbox}` },
+			})
+		).json()) as {
+			readonly open: readonly {
+				readonly id: string;
+				readonly owner?: string;
+				readonly prompt: { readonly title?: string };
+			}[];
+		};
+		const update = snapshot.open.find((ask) => ask.prompt.title === title);
+		if (update === undefined) throw new Error(`The update isn't open: ${JSON.stringify(snapshot)}`);
+
+		// The person opens it with their inbox token, as the sign-in page keeps it.
+		const tab = await chrome.tab();
+		await tab.beforeEachLoad(
+			"window.violations = []; document.addEventListener('securitypolicyviolation', (event) => window.violations.push({ directive: event.effectiveDirective, blocked: event.blockedURI }));",
+		);
+		await tab.goto(`${origin}/sign-in`);
+		await tab.evaluate(
+			`localStorage.setItem("loopback.token", ${JSON.stringify(TOKENS.owner.inbox)})`,
+		);
+		await tab.goto(`${origin}/w/default/asks/${update.id}?owner=${update.owner ?? ""}`);
+
+		// What the page shows: the words of each drawing in a shadow root, which is where the inbox puts
+		// a diagram it drew, and the outside image, once the browser has settled whether it loads.
+		type Shown = {
+			readonly drawn: readonly string[];
+			readonly images: readonly { readonly loaded: boolean }[];
+			readonly settled: boolean;
+			readonly violations: readonly { readonly directive: string; readonly blocked: string }[];
+		};
+		const look = `(() => {
+			const drawn = [...document.querySelectorAll("*")]
+				.flatMap((element) => element.shadowRoot ? [...element.shadowRoot.querySelectorAll("svg text")] : [])
+				.map((text) => text.textContent.trim());
+			const found = [...document.images].filter((image) => image.src === ${JSON.stringify(image)});
+			return {
+				drawn,
+				images: found.map((image) => ({ loaded: image.complete && image.naturalWidth > 0 })),
+				settled: found.length > 0 && found.every((image) => image.complete),
+				violations: window.violations,
+			};
+		})()`;
+		let shown = await tab.evaluate<Shown>(look);
+		for (let tries = 0; tries < 120 && (shown.drawn.length === 0 || !shown.settled); tries += 1) {
+			await new Promise((resolve) => setTimeout(resolve, 250));
+			shown = await tab.evaluate<Shown>(look);
+		}
+
+		expect(shown.drawn).toEqual(expect.arrayContaining(["agent", "inbox", "person"]));
+		// Nothing left the browser for the outside origin, and the image shows as one that didn't load.
+		expect(reached).toEqual([]);
+		expect(shown.images).toEqual([{ loaded: false }]);
+		// The one thing the policy refused: no script, style or worker of the inbox's own.
+		expect(shown.violations).toEqual([{ directive: "img-src", blocked: image }]);
+	}, 60_000);
+});

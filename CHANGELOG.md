@@ -72,6 +72,14 @@ the README.
   asks for the inbox token from `LOOPBACK_TOKENS`, and an agents token pasted there is turned away
   with what to use instead, never stored, as whoami names its credential. A browser still holding an
   agents token, as one kept from 0.7 is now, opens a page saying so, with Sign out.
+- **The inbox's page runs under a content security policy that lets agent content load nothing
+  from outside.** Every page and file the Worker serves from its assets carries it
+  (`public/_headers`): a markdown image, or a picture or stylesheet a Mermaid diagram names, can only
+  load from the deployment. It allows `'wasm-unsafe-eval'` for Graphviz, which lays a dot diagram
+  out in WebAssembly in a worker of its own. `pnpm dev` serves the page under it too, with React's
+  refresh preamble loaded from its module rather than inline. `test/pages.test.ts` builds the
+  Worker, serves it as a deployment does, and opens an agent's update in headless Chrome, so it needs
+  Chrome on the machine, or `CHROME_PATH` naming one.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
   ce6683f and loopback-ui's at 98893e1, each packed with `pnpm pack:unreleased` while revision 4 is
   open, so their versions name their commits (`0.8.0-dev.0.r4.gce6683f`, `0.8.0-dev.0.r4.g98893e1`).

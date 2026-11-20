@@ -1,5 +1,20 @@
-# The inbox's own files. API and MCP responses come from the Worker, which sets its own.
+# The inbox's own files: every page and file the Worker serves from its assets, the inbox's page for
+# any path the Worker doesn't take first. The Worker answers /api/*, /mcp, /.well-known/* and
+# /llms.txt itself, with JSON and text, which none of this applies to (test/pages.test.ts).
+#
+# The content security policy keeps what agents send from fetching anything outside: a markdown
+# image, or a picture or stylesheet a Mermaid diagram names while it lays out in the page, can only
+# load from here. It is the policy @loopbacktools/inbox's README gives an embedder, and hosted
+# Loopback serves, but for hosted's sign-in check.
+# - script-src: the inbox's own scripts, and 'wasm-unsafe-eval' for Graphviz, which lays a dot
+#   diagram out in WebAssembly.
+# - worker-src: the worker the inbox starts from its own module to run Graphviz in, which this
+#   policy reaches too, as one of these files.
+# - style-src: the inbox's stylesheet, and the styles React, Kumo and Mermaid set inline.
+# - img-src and media-src: the inbox's own, and uploads, which it reads from this origin's API and
+#   draws from blob: addresses; data: for the images the inbox and Mermaid inline.
+# - connect-src: this origin's API, and its events socket, whose ws: or wss: address 'self' matches.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
