@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -11,22 +12,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const hooks = join(import.meta.dirname, "..", "hooks");
 
-/** Every tool of Loopback's, as the README lists them: the agent's, then the hooks'. */
-const TOOLS = [
-	"ask_question",
-	"request_review",
-	"request_action",
-	"send_update",
-	"update_ask",
-	"close_ask",
-	"search_asks",
-	"read_ask",
-	"create_upload",
-	"open_inbox",
-	"review_plan",
-	"ask_permission",
-	"terminal_answered",
-];
+/**
+ * Every tool of Loopback's, as the server the plugin is tested against serves them: the vendored
+ * release's agent operations, each one an MCP tool of the same name.
+ */
+const TOOLS = Object.keys(AGENT_OPERATIONS);
 /** The tools of Loopback's that a hook's text names, in the order `TOOLS` gives them. */
 const toolsIn = (text: string) => TOOLS.filter((tool) => text.includes(tool));
 
@@ -131,6 +121,24 @@ describe("Claude Code's built-in question prompt", () => {
 			permissionDecisionReason:
 				'Ask through Loopback\'s `ask_question`, with the same `questions` (it takes the same shape) and `project: "acme"`.',
 		});
+	});
+});
+
+describe("every hook that calls Loopback", () => {
+	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
+		hooks: Record<string, { hooks: Record<string, unknown>[] }[]>;
+	};
+	/** The tool each `mcp_tool` hook calls, on every event. */
+	const called = Object.values(config.hooks).flatMap((matchers) =>
+		matchers
+			.flatMap(({ hooks }) => hooks)
+			.filter((hook) => hook["type"] === "mcp_tool")
+			.map((hook) => hook["tool"]),
+	);
+
+	it("calls a tool the server has", () => {
+		expect(called.length).toBeGreaterThan(0);
+		expect(called.filter((tool) => typeof tool !== "string" || !TOOLS.includes(tool))).toEqual([]);
 	});
 });
 

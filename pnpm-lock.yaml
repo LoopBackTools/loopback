@@ -223,6 +223,9 @@ importers:
 
   integrations/claude-code:
     devDependencies:
+      '@loopbacktools/server':
+        specifier: file:../../vendor/loopbacktools-server-0.8.0-dev.0.r4.gce6683f.tgz
+        version: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.gce6683f.tgz(effect@4.1.4)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2

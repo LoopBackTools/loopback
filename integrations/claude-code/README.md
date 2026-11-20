@@ -96,7 +96,7 @@ the main checkout's from a worktree, so one project never appears in the inbox u
 
 ## The tools
 
-The plugin needs a Loopback server with these tools:
+The plugin and the agent use these tools of Loopback's:
 
 - **For the agent:** `ask_question`, `request_review`, `request_action`, `send_update`, `update_ask`,
   `close_ask`, `search_asks`, `read_ask`, `create_upload` and `open_inbox`. Each tool's description

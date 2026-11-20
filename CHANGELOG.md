@@ -94,8 +94,7 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.6.0, for a server with revision 4's agent tools. Plan mode and
-permission prompts come to the inbox:
+The Claude Code plugin is 0.6.0. Plan mode and permission prompts come to the inbox:
 
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
