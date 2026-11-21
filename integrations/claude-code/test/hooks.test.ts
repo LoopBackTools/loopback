@@ -404,50 +404,62 @@ describe("when Claude Code's own prompt answers first", () => {
 		 * fills in the same; a subagent, with its own; and an agent team teammate whose TeammateIdle
 		 * carries none, which its reference allows.
 		 */
-		const AGENTS: Record<string, Record<string, unknown>> = {
-			"the main agent with no agent_id": {},
-			'the main agent with agent_id ""': { agent_id: "" },
-			"a subagent": { agent_id: "a89929ac7415966fb", agent_type: "Explore" },
-			"a teammate with no agent_id": {},
-		};
+		const AGENTS = new Map([
+			["the main agent with no agent_id", {}],
+			['the main agent with agent_id ""', { agent_id: "" }],
+			["a subagent", { agent_id: "a89929ac7415966fb", agent_type: "Explore" }],
+			["a teammate with no agent_id", {}],
+		]);
 
 		/** What each event's JSON carries beside the fields every event has, as its reference says. */
-		const EVENTS: Record<string, Record<string, unknown>> = {
-			PostToolUse: {
-				tool_name: "ExitPlanMode",
-				tool_input: {},
-				tool_response: { plan: PLAN, isAgent: false, filePath: "/Users/ada/.claude/plans/a.md" },
-				tool_use_id: "toolu_013G4uHeAAx6vD7MX7ALLDp1",
-			},
-			Stop: {
-				stop_hook_active: false,
-				last_assistant_message: "Done.",
-				background_tasks: [],
-				session_crons: [],
-			},
-			SubagentStop: {
-				stop_hook_active: false,
-				agent_transcript_path: `/Users/ada/.claude/projects/acme/${SESSION}/subagents/a.jsonl`,
-				last_assistant_message: "Done.",
-				background_tasks: [],
-				session_crons: [],
-			},
-			StopFailure: {
-				error: "unknown",
-				last_assistant_message: "API Error: 400 The request is invalid.",
-			},
-			TeammateIdle: { teammate_name: "researcher", team_name: "session-a1b2c3d4" },
-		};
+		const EVENTS = new Map([
+			[
+				"PostToolUse",
+				{
+					tool_name: "ExitPlanMode",
+					tool_input: {},
+					tool_response: { plan: PLAN, isAgent: false, filePath: "/Users/ada/.claude/plans/a.md" },
+					tool_use_id: "toolu_013G4uHeAAx6vD7MX7ALLDp1",
+				},
+			],
+			[
+				"Stop",
+				{
+					stop_hook_active: false,
+					last_assistant_message: "Done.",
+					background_tasks: [],
+					session_crons: [],
+				},
+			],
+			[
+				"SubagentStop",
+				{
+					stop_hook_active: false,
+					agent_transcript_path: `/Users/ada/.claude/projects/acme/${SESSION}/subagents/a.jsonl`,
+					last_assistant_message: "Done.",
+					background_tasks: [],
+					session_crons: [],
+				},
+			],
+			[
+				"StopFailure",
+				{
+					error: "unknown",
+					last_assistant_message: "API Error: 400 The request is invalid.",
+				},
+			],
+			["TeammateIdle", { teammate_name: "researcher", team_name: "session-a1b2c3d4" }],
+		]);
 
 		/** The JSON Claude Code gives a hook on `event` that fired in `agent`. */
-		const payload = (event: string, agent: string): Record<string, unknown> => ({
+		const payload = (event: string, agent: string) => ({
 			session_id: SESSION,
 			transcript_path: `/Users/ada/.claude/projects/acme/${SESSION}.jsonl`,
 			cwd: "/Users/ada/projects/acme",
 			permission_mode: "default",
 			hook_event_name: event,
-			...AGENTS[agent],
-			...EVENTS[event],
+			...AGENTS.get(agent),
+			...EVENTS.get(event),
 		});
 
 		/**
@@ -457,16 +469,16 @@ describe("when Claude Code's own prompt answers first", () => {
 		 * for a no-op: a hook that never named it would close nothing. A plan names its agent too, as
 		 * its review was opened for that agent.
 		 */
-		const RULES: Record<string, { names: Array<string>; namesNo: Array<string> }> = {
-			plan: { names: ["plan", "agent"], namesNo: [] },
-			turn: { names: [], namesNo: ["agent", "plan"] },
-			subagent_turn: { names: ["agent"], namesNo: ["plan"] },
-		};
+		const RULES = new Map([
+			["plan", { names: ["plan", "agent"], namesNo: [] }],
+			["turn", { names: [], namesNo: ["agent", "plan"] }],
+			["subagent_turn", { names: ["agent"], namesNo: ["plan"] }],
+		]);
 
 		/** Why what a hook sent, filled in from `from`, doesn't fit its event, if it doesn't. */
 		const problems = (sent: Record<string, unknown>, from: Record<string, unknown>) => {
 			const event = String(sent["event"]);
-			const rules = RULES[event];
+			const rules = RULES.get(event);
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the event's tool_response, read as this shape; checking it would add a refusal.
 			const response = from["tool_response"] as Record<string, unknown> | undefined;
 			return [
@@ -516,7 +528,7 @@ describe("when Claude Code's own prompt answers first", () => {
 
 		it.each(
 			answering.flatMap(({ event, input }) =>
-				Object.keys(AGENTS).map((agent) => [event, agent, input] as const),
+				[...AGENTS.keys()].map((agent) => [event, agent, input] as const),
 			),
 		)("on %s, fired in %s", (event, agent, input) => {
 			const from = payload(event, agent);

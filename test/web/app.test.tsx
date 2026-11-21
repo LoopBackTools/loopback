@@ -13,11 +13,11 @@ const AGENTS = "an-agents-token-of-at-least-thirty-two-characters";
 const UNSAID = "a-token-whose-kind-the-server-does-not-say";
 
 /** What whoami answers for each token the server takes. */
-const WHOAMI: Readonly<Record<string, object>> = {
-	[INBOX]: { space: "default", actor: { id: "owner" }, role: "owner", credential: "person" },
-	[AGENTS]: { space: "default", actor: { id: "owner" }, role: "owner", credential: "agent" },
-	[UNSAID]: { space: "default", actor: { id: "owner" } },
-};
+const WHOAMI = new Map([
+	[INBOX, { space: "default", actor: { id: "owner" }, role: "owner", credential: "person" }],
+	[AGENTS, { space: "default", actor: { id: "owner" }, role: "owner", credential: "agent" }],
+	[UNSAID, { space: "default", actor: { id: "owner" } }],
+]);
 
 /**
  * A server that opens the default space for the tokens in `WHOAMI`, and for no token at all when
@@ -31,13 +31,7 @@ const serving = ({ vouched }: { vouched: boolean }) => {
 		seen.push({ url, authorization });
 		const token = authorization?.replace(/^Bearer /, "");
 		const whoami =
-			token === undefined
-				? vouched
-					? WHOAMI[INBOX]
-					: undefined
-				: Object.hasOwn(WHOAMI, token)
-					? WHOAMI[token]
-					: undefined;
+			token === undefined ? (vouched ? WHOAMI.get(INBOX) : undefined) : WHOAMI.get(token);
 		return url.endsWith("/api/v1/whoami") && whoami !== undefined
 			? Response.json(whoami)
 			: Response.json({ code: "auth.unauthorized", message: "No." }, { status: 401 });

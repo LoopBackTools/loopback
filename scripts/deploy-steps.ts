@@ -62,8 +62,14 @@ export type Run = (command: string, args: ReadonlyArray<string>, options?: RunOp
 /** Prints a line of what the deploy found or does. */
 export type Say = (...parts: Array<unknown>) => void;
 
+/** A secrets file: where it is, and what it holds. */
+interface SecretsFile {
+	readonly file: string;
+	readonly text: string;
+}
+
 /** The secrets file's text, from its path with a leading `~/` read as the home folder. */
-const readSecrets = (given: string): { readonly file: string; readonly text: string } => {
+const readSecrets = (given: string): SecretsFile => {
 	const file = resolve(given.startsWith("~/") ? join(homedir(), given.slice(2)) : given);
 	try {
 		return { file, text: readFileSync(file, "utf8") };
@@ -150,7 +156,7 @@ export const deploy = (
 	 * where the process's own environment wins.
 	 */
 	const tokensIn = (
-		secrets: { readonly file: string; readonly text: string } | undefined,
+		secrets: SecretsFile | undefined,
 	): { readonly tokens: string; readonly from: "file" | "environment" } | undefined => {
 		const fromEnvironment = environment["LOOPBACK_TOKENS"];
 		if (secrets === undefined) {

@@ -60,8 +60,13 @@ let state = "";
 let origin = "";
 /** Every file the build wrote for the assets, as the path it is served at. */
 let files: ReadonlyArray<string> = [];
+/** The part of the Worker's config the build writes that these tests read. */
+interface Built {
+	readonly assets?: { readonly runWorkerFirst?: ReadonlyArray<string> };
+}
+
 /** The Worker's own config, as the build wrote it. */
-let built: { readonly assets?: { readonly runWorkerFirst?: ReadonlyArray<string> } } = {};
+let built: Built = {};
 const saved = { ...process.env };
 
 /** Every file under `folder`, its path from there. */

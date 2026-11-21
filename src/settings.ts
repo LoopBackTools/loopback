@@ -116,14 +116,18 @@ const jwtGateFrom = (settings: Settings): Gate => {
 	});
 };
 
+/** The inbox's origin, when `LOOPBACK_INBOX_URL` names one, or why it can't be read. */
+interface InboxSetting {
+	readonly origin?: string;
+	readonly problem?: string;
+}
+
 /**
  * `LOOPBACK_INBOX_URL`, read once: the origin it names (none when it is unset), or why it can't be
  * read. The deploy refuses such a value before it builds anything, and a Worker given one by hand is
  * answered as any misconfigured deployment is.
  */
-const inboxSetting = (
-	settings: Settings,
-): { readonly origin?: string; readonly problem?: string } => {
+const inboxSetting = (settings: Settings): InboxSetting => {
 	try {
 		const given = settings.LOOPBACK_INBOX_URL?.trim() ?? "";
 		return given === "" ? {} : { origin: inboxOrigin(given) };

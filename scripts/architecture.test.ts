@@ -44,7 +44,7 @@ interface Part {
 
 const COMPOSITION = ["src/worker.ts", "src/settings.ts"] as const;
 
-const PARTS: Readonly<Record<string, Part>> = {
+const PARTS = {
 	"the composition (src/worker.ts, src/settings.ts)": {
 		files: async () => COMPOSITION,
 		holds: (path) => (COMPOSITION as ReadonlyArray<string>).includes(path),
@@ -64,7 +64,7 @@ const PARTS: Readonly<Record<string, Part>> = {
 			"@loopbacktools/contract",
 		],
 	},
-};
+} satisfies Readonly<Record<string, Part>>;
 
 /**
  * Whether `specifier` is one of `allowed`: the module itself, or one of its subpaths, except that a
