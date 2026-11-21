@@ -53,7 +53,7 @@ const expect = (condition: boolean, message: string) => {
 const json = async (response: Response) => {
 	const text = await response.text();
 	try {
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the API's JSON, read as an object; checking it would add a refusal.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the API's JSON, read as an object; checking it would add a refusal. And it is the API's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		return JSON.parse(text) as Record<string, unknown>;
 	} catch {
 		throw new Error(`${response.status}, not JSON: ${text.slice(0, 200)}`);

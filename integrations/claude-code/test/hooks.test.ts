@@ -36,6 +36,7 @@ interface HookEvent {
 }
 
 /** What a hook printed, parsed, or `undefined` when it printed nothing and let the event through. */
+// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 const run = (hook: string, input: HookEvent): Record<string, unknown> | undefined => {
 	const result = spawnSync("bash", [join(hooks, hook)], {
 		input: JSON.stringify(input),
@@ -43,7 +44,7 @@ const run = (hook: string, input: HookEvent): Record<string, unknown> | undefine
 	});
 	expect(result.stderr).toBe("");
 	expect(result.status).toBe(0);
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what a hook prints, read as a JSON object; checking it would add a refusal.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what a hook prints, read as a JSON object; checking it would add a refusal. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	return result.stdout === "" ? undefined : (JSON.parse(result.stdout) as Record<string, unknown>);
 };
 
@@ -145,6 +146,7 @@ describe("Claude Code's built-in question prompt", () => {
 describe("every hook that calls Loopback", () => {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
+		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		hooks: Record<string, Array<{ hooks: Array<Record<string, unknown>> }>>;
 	};
 	/** The tool each `mcp_tool` hook calls, on every event. */
@@ -170,6 +172,7 @@ const matches = (matcher: string | undefined, tool: string) =>
 			: new RegExp(matcher).test(tool);
 
 describe("plan mode and permission prompts", () => {
+	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	type Matcher = { matcher: string; hooks: Array<Record<string, unknown>> };
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
@@ -282,6 +285,7 @@ const answered = (event: string) => ({
 });
 
 describe("when Claude Code's own prompt answers first", () => {
+	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	type Matcher = { matcher?: string; hooks: Array<Record<string, unknown>> };
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
@@ -338,7 +342,7 @@ describe("when Claude Code's own prompt answers first", () => {
 				.some(
 					(hook) =>
 						hook["tool"] === "terminal_answered" &&
-						// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a hook's input in hooks.json, read as an object; checking it would add a refusal.
+						// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's input in hooks.json, read as an object; checking it would add a refusal. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 						(hook["input"] as Record<string, unknown>)["event"] === "turn",
 				),
 		);
@@ -366,7 +370,7 @@ describe("when Claude Code's own prompt answers first", () => {
 		 * anything else as its JSON, and "" when it is absent or null. Every key is kept, so a field
 		 * the event lacks is sent as "".
 		 */
-		// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, quality/no-unknown-returns -- a hook's input is any JSON, filled in as it is; any type for it is a dictionary of a union.
+		// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, quality/no-unknown-returns, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's input is any JSON, filled in as it is; any type for it is a dictionary of a union. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		const fill = (value: unknown, from: Record<string, unknown>): unknown => {
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 			if (typeof value === "string") {
@@ -376,7 +380,7 @@ describe("when Claude Code's own prompt answers first", () => {
 						at =
 							// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 							at !== null && typeof at === "object"
-								? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an object the template reads by key; a read any other way would change what an inherited key gives.
+								? // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- an object the template reads by key; a read any other way would change what an inherited key gives. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 									(at as Record<string, unknown>)[key]
 								: undefined;
 					}
@@ -480,10 +484,11 @@ describe("when Claude Code's own prompt answers first", () => {
 		]);
 
 		/** Why what a hook sent, filled in from `from`, doesn't fit its event, if it doesn't. */
+		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		const problems = (sent: Record<string, unknown>, from: Record<string, unknown>) => {
 			const event = String(sent["event"]);
 			const rules = RULES.get(event);
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the event's tool_response, read as this shape; checking it would add a refusal.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the event's tool_response, read as this shape; checking it would add a refusal. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 			const response = from["tool_response"] as Record<string, unknown> | undefined;
 			return [
 				...(rules === undefined ? [`"${event}" is no event terminal_answered takes`] : []),
@@ -517,7 +522,7 @@ describe("when Claude Code's own prompt answers first", () => {
 			matchers
 				.flatMap(({ hooks }) => hooks)
 				.filter((hook) => hook["tool"] === "terminal_answered")
-				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a hook's input in hooks.json, read as an object; checking it would add a refusal.
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's input in hooks.json, read as an object; checking it would add a refusal. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 				.map((hook) => ({ event, input: hook["input"] as Record<string, unknown> })),
 		);
 
@@ -537,7 +542,7 @@ describe("when Claude Code's own prompt answers first", () => {
 			),
 		)("on %s, fired in %s", (event, agent, input) => {
 			const from = payload(event, agent);
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the filled-in input, an object as its template is; checking it would add a refusal.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the filled-in input, an object as its template is; checking it would add a refusal. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 			const sent = fill(input, from) as Record<string, unknown>;
 			expect(problems(sent, from), JSON.stringify(sent)).toEqual([]);
 		});

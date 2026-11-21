@@ -1,6 +1,7 @@
 import type { Snapshot } from "@loopbacktools/contract";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import type { JWTPayload } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, asking, fetchWorker, json, ORIGIN, textOf, TOKENS } from "./helpers.ts";
 import type { Settings } from "./helpers.ts";
@@ -29,7 +30,7 @@ const JWT: Settings = {
 };
 
 /** A token from the login for Ada, in the `acme` workspace, with any other claims given. */
-const token = (claims: Readonly<Record<string, unknown>> = {}) =>
+const token = (claims: Readonly<JWTPayload> = {}) =>
 	new SignJWT({ workspace: "acme", name: "Ada", ...claims })
 		.setProtectedHeader({ alg: "EdDSA", kid: "login-1" })
 		.setIssuer(ISSUER)
@@ -134,7 +135,7 @@ describe("the gate a deployment's settings choose", () => {
 	it("takes a token as the person's own only when its kind claim says person, and any other as an agent's", async () => {
 		// A reply to an ask that isn't there: the person's credential reaches the core and finds none,
 		// and an agent's is refused before it does.
-		const answer = async (claims: Readonly<Record<string, unknown>>, settings: Settings = JWT) =>
+		const answer = async (claims: Readonly<JWTPayload>, settings: Settings = JWT) =>
 			api("/asks/nothing0/reply?owner=person-1", {
 				...json({ outcome: "dismissed" }),
 				token: await token(claims),

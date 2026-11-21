@@ -42,6 +42,7 @@ const pause = (ms: number) =>
 interface Message {
 	readonly id?: number;
 	readonly method?: string;
+	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the deployment's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	readonly result?: Record<string, unknown>;
 	readonly error?: { readonly code: number; readonly message: string };
 }
@@ -54,6 +55,7 @@ let nextId = 1;
  */
 const rpc = async (
 	method: string,
+	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the deployment's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	params: Record<string, unknown>,
 	options: {
 		readonly name?: string;

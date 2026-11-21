@@ -121,6 +121,7 @@ export const deploy = (
 	 * exist must give a deployment, a version and its bindings (scripts/deploy-plan.ts), or the read
 	 * stops.
 	 */
+	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, or the secrets file holds, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	const currentVersion = (worker: string): Record<string, unknown> | undefined => {
 		const deployments = cf(["workers", "deployments", "list", "--worker", worker], "worker");
 		if (deployments === undefined) {
@@ -168,7 +169,7 @@ export const deploy = (
 		}
 		const { text } = secrets;
 		if (text.trimStart().startsWith("{")) {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the secrets file's JSON, read as an object; checking it would add a refusal.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the secrets file's JSON, read as an object; checking it would add a refusal. And it is what cf prints, or the secrets file holds, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 			const value = (JSON.parse(text) as Record<string, unknown>)["LOOPBACK_TOKENS"];
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of the secrets file's LOOPBACK_TOKENS; a schema in its place would refuse in other words.
 			return typeof value === "string" ? { tokens: value, from: "file" } : undefined;

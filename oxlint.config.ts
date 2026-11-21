@@ -43,7 +43,7 @@ export default defineConfig({
 		"anti-slop/no-unknown-parameters": "error",
 		"anti-slop/no-unknown-returns": "error",
 		"anti-slop/no-unknown-type-aliases": "error",
-		"anti-slop/no-unsafe-dictionary-type": "off", // migrating
+		"anti-slop/no-unsafe-dictionary-type": "error",
 		"anti-slop/no-widen-then-assert": "error",
 		"anti-slop/require-readable-spacing": "off", // migrating
 		"anti-slop/require-safety-comment-for-type-assertion": "off", // migrating
@@ -53,7 +53,5 @@ export default defineConfig({
 		"anti-slop-effect/no-manual-tagged-construction": "error",
 		"anti-slop-effect/no-service-constructor-imports": "error",
 		"anti-slop-effect/prefer-effect-match": "error",
-
-		"quality/no-unsafe-dictionary-type": "off", // migrating
 	},
 });
