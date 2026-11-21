@@ -20,9 +20,8 @@ export const POLICY = {
 /** A policy, as its directives and their sources. */
 export const directives = (policy: string | null) =>
 	Object.fromEntries(
-		(policy ?? "")
-			.split(";")
-			.map((directive) => directive.trim().split(/\s+/))
-			.filter(([name]) => name !== undefined && name !== "")
-			.map(([name, ...sources]) => [name, sources]),
+		(policy ?? "").split(";").flatMap((directive) => {
+			const [name, ...sources] = directive.trim().split(/\s+/);
+			return name === undefined || name === "" ? [] : [[name, sources] as const];
+		}),
 	);
