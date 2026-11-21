@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  * real repositories, whose stdout is what Claude Code reads.
  */
 
-const hooks = join(import.meta.dirname, "..", "hooks");
+const hooksFolder = join(import.meta.dirname, "..", "hooks");
 
 /**
  * Every tool of Loopback's, as the server the plugin is tested against serves them: the vendored
@@ -44,7 +44,7 @@ interface HookEvent {
 
 /** What a hook printed, parsed, or `undefined` when it printed nothing and let the event through. */
 const run = (hook: string, input: HookEvent): JsonObject | undefined => {
-	const result = spawnSync("bash", [join(hooks, hook)], {
+	const result = spawnSync("bash", [join(hooksFolder, hook)], {
 		input: JSON.stringify(input),
 		encoding: "utf8",
 	});
@@ -160,7 +160,7 @@ describe("Claude Code's built-in question prompt", () => {
 describe("every hook that calls Loopback", () => {
 	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
-	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
+	const config = JSON.parse(readFileSync(join(hooksFolder, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<{ hooks: Array<JsonObject> }>>;
 	};
 
@@ -191,7 +191,7 @@ describe("plan mode and permission prompts", () => {
 
 	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
-	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
+	const config = JSON.parse(readFileSync(join(hooksFolder, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<Matcher>>;
 	};
 
@@ -307,7 +307,7 @@ describe("when Claude Code's own prompt answers first", () => {
 
 	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
-	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
+	const config = JSON.parse(readFileSync(join(hooksFolder, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<Matcher>>;
 	};
 

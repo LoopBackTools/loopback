@@ -140,7 +140,7 @@ describe("the Worker", () => {
 	});
 
 	it("opens the inbox's event socket from the core in the Worker, with a token or a ticket", async () => {
-		const opened = await fetchWorker(`${BASE}/events?feed=own`, {
+		const authorized = await fetchWorker(`${BASE}/events?feed=own`, {
 			headers: {
 				Upgrade: "websocket",
 				"Sec-WebSocket-Protocol": "loopback.v1",
@@ -148,8 +148,8 @@ describe("the Worker", () => {
 			},
 		});
 
-		expect(opened.status).toBe(101);
-		expect((await firstFrame(opened)).type).toBe("snapshot");
+		expect(authorized.status).toBe(101);
+		expect((await firstFrame(authorized)).type).toBe("snapshot");
 
 		// An inbox follows two feeds, its person's store and the workspace's: a ticket names one.
 		const issued = await api("/events/tickets?feed=workspace", { method: "POST" });

@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve as resolvePath } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createBuilder, preview } from "vite";
@@ -22,7 +22,7 @@ import { directives, POLICY } from "./policy.ts";
  * Graphviz draw a dot diagram in its worker.
  */
 
-const root = resolve(import.meta.dirname, "..");
+const root = resolvePath(import.meta.dirname, "..");
 
 /** The routes the Worker answers before its assets are looked in, as cloudflare.config.ts lists them. */
 const WORKER_FIRST = ["/api/*", "/mcp", "/.well-known/*", "/llms.txt"];
