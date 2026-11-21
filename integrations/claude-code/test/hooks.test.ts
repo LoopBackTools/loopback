@@ -511,6 +511,7 @@ describe("when Claude Code's own prompt answers first", () => {
 
 		/** Why what a hook sent, filled in from `from`, doesn't fit its event, if it doesn't. */
 		const problems = (sent: JsonObject, from: JsonObject) => {
+			// oxlint-disable-next-line typescript/no-base-to-string -- a hook's event, any JSON it fills in, named in its problems as String() writes it; reading only a string would change what a non-string event is reported as.
 			const event = String(sent["event"]);
 			const rules = RULES.get(event);
 			// SAFETY: tool_response, where an event has one, is an object.

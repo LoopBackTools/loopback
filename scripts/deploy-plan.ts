@@ -237,16 +237,19 @@ export const latestVersionId = (value: Json | undefined): string => {
 
 	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
 
-	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-	if (deployments.some((each) => typeof each["created_on"] !== "string")) {
+	if (
+		!deployments.every(
+			(each): each is JsonObject & { readonly created_on: string } =>
+				// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
+				typeof each["created_on"] === "string",
+		)
+	) {
 		throw new UnreadableError(
 			`${what} gave a deployment with no created_on, so the latest can't be told`,
 		);
 	}
 
-	const latest = deployments.toSorted((a, b) =>
-		String(b["created_on"]).localeCompare(String(a["created_on"])),
-	)[0];
+	const latest = deployments.toSorted((a, b) => b.created_on.localeCompare(a.created_on))[0];
 
 	if (latest === undefined) {
 		throw new UnreadableError(`${what} gave no deployment`);

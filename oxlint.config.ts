@@ -91,7 +91,7 @@ export default defineConfig({
 				"oxc/no-this-in-exported-function": "error",
 				"oxc/only-used-in-recursion": "error",
 
-				"typescript/no-base-to-string": "off", // migrating
+				"typescript/no-base-to-string": "error",
 				"typescript/no-extraneous-class": "error",
 				"typescript/no-generated-empty-object-type": "error",
 				"typescript/no-implied-eval": "error",

@@ -276,6 +276,7 @@ await check("the event socket sends the person's store, then a new ask", async (
 
 	const socket = new WebSocket(`${origin.replace(/^http/, "ws")}/api/v1/events`, [
 		"loopback.v1",
+		// oxlint-disable-next-line typescript/no-base-to-string -- the ticket the API issued, any JSON, offered as String() writes it; checking it is a string first would add a refusal.
 		`loopback.ticket.${String(issued["ticket"])}`,
 	]);
 
