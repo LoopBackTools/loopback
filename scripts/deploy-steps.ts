@@ -29,6 +29,7 @@ import {
 	versionOf,
 } from "./deploy-plan.ts";
 import type { Observed, TokenSource } from "./deploy-plan.ts";
+import type { Json, JsonObject } from "./json.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const CF = join(root, "node_modules/.bin/cf");
@@ -97,8 +98,10 @@ export const deploy = (
 	 * `undefined` when it doesn't exist; any other failure stops the deploy, since reading nothing where
 	 * something is would plan the spaces away.
 	 */
-	// oxlint-disable-next-line anti-slop/no-unknown-returns, quality/no-unknown-returns -- what cf prints, unknown until deploy-plan.ts's readers check it; a schema here would refuse it in other words.
-	const cf = (args: ReadonlyArray<string>, about: "account" | "worker" = "account"): unknown => {
+	const cf = (
+		args: ReadonlyArray<string>,
+		about: "account" | "worker" = "account",
+	): Json | undefined => {
 		const ran = run(CF, args, { env: environment });
 		const said = `${ran.stdout}${ran.stderr}`;
 
@@ -111,12 +114,12 @@ export const deploy = (
 		}
 
 		try {
-			const parsed: unknown = JSON.parse(ran.stdout);
+			// oxlint-disable-next-line typescript/no-unsafe-assignment -- JSON.parse returns any, and what cf prints is JSON, read below and by deploy-plan.ts.
+			const parsed: Json = JSON.parse(ran.stdout);
 
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 			return typeof parsed === "object" && parsed !== null && "result" in parsed
-				? // SAFETY: the check before it has just held `result` to be in `parsed`.
-					(parsed as { readonly result: unknown }).result
+				? parsed.result
 				: parsed;
 		} catch {
 			throw new FailedError(`\`cf ${args.join(" ")}\` printed something other than JSON:\n${said}`);
@@ -128,8 +131,7 @@ export const deploy = (
 	 * exist must give a deployment, a version and its bindings (scripts/deploy-plan.ts), or the read
 	 * stops.
 	 */
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, or the secrets file holds, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	const currentVersion = (worker: string): Record<string, unknown> | undefined => {
+	const currentVersion = (worker: string): JsonObject | undefined => {
 		const deployments = cf(["workers", "deployments", "list", "--worker", worker], "worker");
 
 		if (deployments === undefined) {
@@ -185,8 +187,8 @@ export const deploy = (
 
 		if (text.trimStart().startsWith("{")) {
 			// SAFETY: a secrets file that starts with { is a JSON object for cf deploy.
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the secrets file's JSON, read as an object; checking it would add a refusal. And it is what cf prints, or the secrets file holds, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-			const value = (JSON.parse(text) as Record<string, unknown>)["LOOPBACK_TOKENS"];
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the secrets file's JSON, read as an object; checking it would add a refusal.
+			const value = (JSON.parse(text) as JsonObject)["LOOPBACK_TOKENS"];
 
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of the secrets file's LOOPBACK_TOKENS; a schema in its place would refuse in other words.
 			return typeof value === "string" ? { tokens: value, from: "file" } : undefined;

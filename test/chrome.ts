@@ -41,14 +41,21 @@ const chromePath = (): string => {
 	return found;
 };
 
+/** A JSON value, as DevTools sends and takes one. */
+type Json = string | number | boolean | null | ReadonlyArray<Json> | JsonObject;
+
+/** A JSON object: its fields, each a JSON value. */
+type JsonObject = { readonly [key: string]: Json };
+
+/** A command's params: JSON fields, any left undefined dropped, as JSON.stringify drops them. */
+type Params = { readonly [key: string]: Json | undefined };
+
 interface Message {
 	readonly id?: number;
 	readonly method?: string;
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	readonly params?: Record<string, unknown>;
+	readonly params?: JsonObject;
 	readonly sessionId?: string;
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	readonly result?: Record<string, unknown>;
+	readonly result?: JsonObject;
 	readonly error?: { readonly message: string };
 }
 
@@ -132,8 +139,7 @@ export const launch = async (): Promise<Chrome> => {
 
 	const pending = new Map<
 		number,
-		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-		{ resolve: (result: Record<string, unknown>) => void; reject: (error: Error) => void }
+		{ resolve: (result: JsonObject) => void; reject: (error: Error) => void }
 	>();
 
 	const events = new Set<(message: Message) => void>();
@@ -160,10 +166,8 @@ export const launch = async (): Promise<Chrome> => {
 		}
 	});
 
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	const send = (method: string, params: Record<string, unknown> = {}, sessionId?: string) =>
-		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-		new Promise<Record<string, unknown>>((resolve, reject) => {
+	const send = (method: string, params: Params = {}, sessionId?: string) =>
+		new Promise<JsonObject>((resolve, reject) => {
 			last += 1;
 			pending.set(last, { resolve, reject });
 			const message = { id: last, method, params };
@@ -179,9 +183,7 @@ export const launch = async (): Promise<Chrome> => {
 			sessionId: string;
 		};
 
-		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-		const command = (method: string, params: Record<string, unknown> = {}) =>
-			send(method, params, sessionId);
+		const command = (method: string, params: Params = {}) => send(method, params, sessionId);
 
 		await command("Page.enable");
 

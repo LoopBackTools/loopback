@@ -10,6 +10,7 @@
  */
 import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { JsonObject } from "./json.ts";
 
 const [origin, inboxToken, agentsToken, ...more] = process.argv.slice(2);
 
@@ -60,8 +61,8 @@ const json = async (response: Response) => {
 
 	try {
 		// SAFETY: the API answers with a JSON object.
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the API's JSON, read as an object; checking it would add a refusal. And it is the API's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-		return JSON.parse(text) as Record<string, unknown>;
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the API's JSON, read as an object; checking it would add a refusal.
+		return JSON.parse(text) as JsonObject;
 	} catch {
 		throw new Error(`${response.status}, not JSON: ${text.slice(0, 200)}`);
 	}

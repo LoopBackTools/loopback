@@ -12,6 +12,7 @@
  * Every request names its MCP method in `Mcp-Method`, which the report groups by. It takes about
  * two minutes: one blocking question waits 90 seconds for its answer, or `CPU_CHECK_WAIT_MS`.
  */
+import type { JsonObject } from "./json.ts";
 
 const url = process.env["LOOPBACK_URL"]?.replace(/\/$/, "");
 const agentsToken = process.env["LOOPBACK_AGENTS_TOKEN"];
@@ -46,8 +47,7 @@ const pause = (ms: number) =>
 interface Message {
 	readonly id?: number;
 	readonly method?: string;
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the deployment's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	readonly result?: Record<string, unknown>;
+	readonly result?: JsonObject;
 	readonly error?: { readonly code: number; readonly message: string };
 }
 
@@ -59,8 +59,7 @@ let nextId = 1;
  */
 const rpc = async (
 	method: string,
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the deployment's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	params: Record<string, unknown>,
+	params: JsonObject,
 	options: {
 		readonly name?: string;
 		readonly progress?: boolean;

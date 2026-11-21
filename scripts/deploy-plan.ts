@@ -1,5 +1,6 @@
 import { readTokens } from "@loopbacktools/server/edge";
 import { BOTH_GATES, JWT_REQUIRED, missingJwtSetting, NO_TOKENS } from "../src/settings.ts";
+import type { Json, JsonObject } from "./json.ts";
 
 /**
  * What a deploy does, from its arguments and what the account holds. Pure: `scripts/deploy-steps.ts`
@@ -100,8 +101,7 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 };
 
 /** The bindings of a version as `cf workers versions get` prints it, or none. */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-const bindingsOf = (version: Record<string, unknown> | undefined) => {
+const bindingsOf = (version: JsonObject | undefined) => {
 	const bindings = version?.["bindings"];
 
 	if (!Array.isArray(bindings)) {
@@ -109,16 +109,14 @@ const bindingsOf = (version: Record<string, unknown> | undefined) => {
 	}
 
 	// SAFETY: cf lists a version's bindings as records.
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	return bindings as ReadonlyArray<Record<string, unknown>>;
+	return bindings as ReadonlyArray<JsonObject>;
 };
 
 /**
  * The bucket a version binds as `FILES`, if it binds one, from the version as
  * `cf workers versions get` prints it: its bindings at the top level.
  */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-export const filesBucketOf = (version: Record<string, unknown> | undefined): string | undefined => {
+export const filesBucketOf = (version: JsonObject | undefined): string | undefined => {
 	const bindings = bindingsOf(version);
 
 	const files = bindings.find(
@@ -134,8 +132,7 @@ export const filesBucketOf = (version: Record<string, unknown> | undefined): str
  * it: each binding of type `plain_text`, with its `text` where it has one.
  */
 export const settingsOf = (
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	version: Record<string, unknown> | undefined,
+	version: JsonObject | undefined,
 ): Readonly<Record<string, string | undefined>> => {
 	const bindings = bindingsOf(version);
 
@@ -152,8 +149,7 @@ export const settingsOf = (
 
 /** The Workers that hold a namespace of `className`, from the account's Durable Object namespaces. */
 export const holdersOf = (
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	namespaces: ReadonlyArray<Record<string, unknown>>,
+	namespaces: ReadonlyArray<JsonObject>,
 	className: "Space" | "Person",
 ): ReadonlySet<string> =>
 	new Set(
@@ -168,14 +164,11 @@ export const holdersOf = (
 /** What `cf` printed, which `observedFrom` reads. */
 export interface Read {
 	/** Every Durable Object namespace in the account. */
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	readonly namespaces: ReadonlyArray<Record<string, unknown>>;
+	readonly namespaces: ReadonlyArray<JsonObject>;
 	/** `<name>`'s current version, or `undefined` when the Worker doesn't exist. */
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	readonly version: Record<string, unknown> | undefined;
+	readonly version: JsonObject | undefined;
 	/** `<name>`'s secrets, as `cf workers secrets list` prints them. */
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	readonly secrets: ReadonlyArray<Record<string, unknown>>;
+	readonly secrets: ReadonlyArray<JsonObject>;
 }
 
 /** What the account holds of the deployment named `name`, from what `cf` printed. */
@@ -208,13 +201,11 @@ export class UnreadableError extends Error {
 	override readonly name = "Unreadable";
 }
 
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+const isRecord = (value: Json | undefined): value is JsonObject =>
 	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words. And it is what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unknown>> => {
+const arrayOf = (value: Json | undefined, what: string): ReadonlyArray<JsonObject> => {
 	if (!Array.isArray(value) || !value.every(isRecord)) {
 		throw new UnreadableError(
 			`${what} was not a list of records: ${JSON.stringify(value)?.slice(0, 200)}`,
@@ -225,13 +216,11 @@ const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unk
 };
 
 /** One page of the account's Durable Object namespaces, which must be a list. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words. And it is what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-export const namespacesPage = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
+export const namespacesPage = (value: Json | undefined): ReadonlyArray<JsonObject> =>
 	arrayOf(value, "`cf durable-objects namespaces list`");
 
 /** The Worker's secrets, which must be a list. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words. And it is what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-export const secretsOf = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
+export const secretsOf = (value: Json | undefined): ReadonlyArray<JsonObject> =>
 	arrayOf(value, "`cf workers secrets list`");
 
 /**
@@ -239,8 +228,7 @@ export const secretsOf = (value: unknown): ReadonlyArray<Record<string, unknown>
  * an object with a `deployments` list, the latest of which holds exactly one version at 100%. A
  * deployment split between versions has no one current version, so it is refused.
  */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words.
-export const latestVersionId = (value: unknown): string => {
+export const latestVersionId = (value: Json | undefined): string => {
 	const what = "`cf workers deployments list`";
 
 	if (!isRecord(value)) {
@@ -287,8 +275,7 @@ export const latestVersionId = (value: unknown): string => {
 };
 
 /** A version as `cf workers versions get` prints it: an object with its `bindings` at the top level. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words. And it is what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-export const versionOf = (value: unknown): Record<string, unknown> => {
+export const versionOf = (value: Json | undefined): JsonObject => {
 	if (!isRecord(value) || !Array.isArray(value["bindings"])) {
 		throw new UnreadableError(
 			`\`cf workers versions get\` printed no bindings at its top level: ${JSON.stringify(value)?.slice(0, 200)}`,
@@ -303,12 +290,9 @@ export const versionOf = (value: unknown): Record<string, unknown> => {
  * a record already read (by its `id`) is a list that would not end, and stops the read.
  */
 export const allPages = (
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	read: (page: number) => ReadonlyArray<Record<string, unknown>>,
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-): ReadonlyArray<Record<string, unknown>> => {
-	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-	const all: Array<Record<string, unknown>> = [];
+	read: (page: number) => ReadonlyArray<JsonObject>,
+): ReadonlyArray<JsonObject> => {
+	const all: Array<JsonObject> = [];
 	const seen = new Set<unknown>();
 
 	for (let page = 1; ; page++) {
