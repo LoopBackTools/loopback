@@ -68,8 +68,7 @@ SDK asks the server, which serves the MCP endpoint's protected resource metadata
 
 **Self-host** (`apps/loopback`, now `src/web`), about the same code it has today, moved behind the interfaces:
 
-- `session`: the token pasted on the sign-in page, or nothing to do when a Worker in front vouches
-  for its callers;
+- `session`: the token pasted on the sign-in page;
 - `workspaces`: the one space the token opens;
 - no extensions.
 

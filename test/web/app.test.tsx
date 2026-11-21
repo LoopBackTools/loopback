@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Predicate } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "../../src/web/app.ts";
+import { App } from "../../src/web/app.tsx";
 import { tokenAtom } from "../../src/web/session.ts";
 
 /** The owner's two tokens from LOOPBACK_TOKENS: the inbox's, which answers, and their agents'. */
@@ -21,21 +21,31 @@ const WHOAMI = new Map([
 ]);
 
 /**
- * A server that opens the default space for the tokens in `WHOAMI`, and for no token at all when
- * `vouched`, as a Worker in front that signs its callers in does. It refuses everything else.
+ * A server that opens the default space for the tokens in `WHOAMI`, and refuses everything else.
+ * Its first whoamis answer `first` instead, in turn: a status, or 0 for one that never reached it.
  */
-const serving = ({ vouched }: { vouched: boolean }) => {
+const serving = (...first: ReadonlyArray<number>) => {
 	const seen: Array<{ url: string; authorization: string | null }> = [];
+	const ahead = [...first];
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = Predicate.isString(input) ? input : "href" in input ? input.href : input.url;
 		const authorization = new Headers(init?.headers).get("Authorization");
 		seen.push({ url, authorization });
+		const isWhoami = url.endsWith("/api/v1/whoami");
+		const instead = isWhoami ? ahead.shift() : undefined;
+
+		if (instead === 0) {
+			throw new TypeError("Failed to fetch");
+		}
+
+		if (instead !== undefined) {
+			return Response.json({ code: "unavailable", message: "Not now." }, { status: instead });
+		}
+
 		const token = authorization?.replace(/^Bearer /, "");
+		const whoami = token === undefined ? undefined : WHOAMI.get(token);
 
-		const whoami =
-			token === undefined ? (vouched ? WHOAMI.get(INBOX) : undefined) : WHOAMI.get(token);
-
-		return url.endsWith("/api/v1/whoami") && whoami !== undefined
+		return isWhoami && whoami !== undefined
 			? Response.json(whoami)
 			: Response.json({ code: "auth.unauthorized", message: "No." }, { status: 401 });
 	});
@@ -68,32 +78,19 @@ afterEach(() => {
 });
 
 describe("the self-hosted app", () => {
-	it("opens the inbox at once when the page's host has signed the person in", async () => {
-		const user = userEvent.setup();
-		const seen = serving({ vouched: true });
-		open("/", null);
-		expect(await screen.findByText("Connecting")).toBeInTheDocument();
-		expect(here()).toBe("/w/default");
-		expect(screen.queryByLabelText("Inbox token")).toBeNull();
-		// The host owns the session, so there is nothing here to sign out of.
-		await user.click(await screen.findByRole("button", { name: "Account" }));
-		expect(await screen.findByRole("menuitem", { name: "Connect an agent" })).toBeInTheDocument();
-		expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
-		expect(seen.find((call) => call.url.endsWith("/whoami"))?.authorization).toBeNull();
-	});
-
-	it("asks for the person's inbox token from LOOPBACK_TOKENS", async () => {
-		serving({ vouched: false });
+	it("asks for the person's inbox token from LOOPBACK_TOKENS, asking the server nothing", async () => {
+		const seen = serving();
 		open("/", null);
 		expect(await screen.findByLabelText("Inbox token")).toBeInTheDocument();
 		expect(
 			screen.getByText(/Your inbox token, from LOOPBACK_TOKENS when Loopback was deployed\./),
 		).toBeInTheDocument();
+		expect(seen).toEqual([]);
 	});
 
 	it("takes the inbox token, opens the ask and owner a link named, and forgets the token on signing out", async () => {
 		const user = userEvent.setup();
-		serving({ vouched: false });
+		serving();
 		open("/w/default/asks/ask-1?owner=ada", null);
 		await signIn(user, INBOX);
 		await waitFor(() => expect(here()).toBe("/w/default/asks/ask-1?owner=ada"));
@@ -107,7 +104,7 @@ describe("the self-hosted app", () => {
 
 	it("refuses an agents token at sign-in, in words that fit tokens and a login alike, and never stores it", async () => {
 		const user = userEvent.setup();
-		const seen = serving({ vouched: false });
+		const seen = serving();
 		open("/w/default/asks/ask-1?owner=owner", null);
 		await signIn(user, AGENTS);
 		expect(
@@ -132,7 +129,7 @@ describe("the self-hosted app", () => {
 
 	it("refuses a token whose whoami doesn't say its kind, as the contract requires it, and never stores it", async () => {
 		const user = userEvent.setup();
-		serving({ vouched: false });
+		serving();
 		open("/", null);
 		await signIn(user, UNSAID);
 		expect(
@@ -145,7 +142,7 @@ describe("the self-hosted app", () => {
 
 	it("turns away an agents token the browser already held, and signs out to the token page", async () => {
 		const user = userEvent.setup();
-		serving({ vouched: false });
+		serving();
 		// A token kept here before LOOPBACK_TOKENS made it someone's agents token.
 		localStorage.setItem("loopback.token", AGENTS);
 		open("/w/default", AGENTS);
@@ -155,9 +152,57 @@ describe("the self-hosted app", () => {
 		expect(localStorage.getItem("loopback.token")).toBeNull();
 	});
 
-	it("asks for the token again when the one it holds is refused", async () => {
-		serving({ vouched: false });
-		open("/", "a-token-that-was-rotated-away-since-then");
+	it("stays signed in when the first whoami meets the network", async () => {
+		serving(0);
+		open("/w/default", INBOX);
+		expect(await screen.findByRole("button", { name: "Account" })).toBeInTheDocument();
+		expect(here()).toBe("/w/default");
+		expect(screen.queryByLabelText("Inbox token")).toBeNull();
+	});
+
+	it("signs in with the same token it held after a refusal took it to the sign-in form", async () => {
+		const user = userEvent.setup();
+		// Refused while LOOPBACK_TOKENS was without it, then put back.
+		serving(401);
+		open("/w/default", INBOX);
+		await signIn(user, INBOX);
+		await waitFor(() => expect(here()).toBe("/w/default"));
+		expect(await screen.findByRole("button", { name: "Account" })).toBeInTheDocument();
+		expect(localStorage.getItem("loopback.token")).toBe(INBOX);
+	});
+
+	it.each([401, 403])(
+		"asks for a token when the stored one is refused with a %i",
+		async (status) => {
+			serving(status);
+			open("/w/default", INBOX);
+			expect(await screen.findByLabelText("Inbox token")).toBeInTheDocument();
+			expect(here()).toBe("/sign-in?next=%2Fw%2Fdefault");
+		},
+	);
+
+	it("shows why when whoami fails for another reason, keeping the token, and tries again", async () => {
+		const user = userEvent.setup();
+		serving(400);
+		open("/w/default", INBOX);
+		expect(await screen.findByText("Not now.")).toBeInTheDocument();
+		expect(screen.queryByLabelText("Inbox token")).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Try again" }));
+		expect(await screen.findByRole("button", { name: "Account" })).toBeInTheDocument();
+		expect(here()).toBe("/w/default");
+	});
+
+	it("signs out from a failure that trying again can't mend", async () => {
+		const user = userEvent.setup();
+		// A token kept from before whoami had to say its kind.
+		serving();
+		localStorage.setItem("loopback.token", UNSAID);
+		open("/w/default", UNSAID);
+		expect(
+			await screen.findByText("Loopback answered 200 with a body that could not be read."),
+		).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Sign out" }));
 		expect(await screen.findByLabelText("Inbox token")).toBeInTheDocument();
+		expect(localStorage.getItem("loopback.token")).toBeNull();
 	});
 });

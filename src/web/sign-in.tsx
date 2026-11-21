@@ -1,13 +1,15 @@
 import { Action, CardPage, Field } from "@loopbacktools/app";
-import { useAtomSet } from "@effect/atom-react";
+import { useAtomRefresh, useAtomSet } from "@effect/atom-react";
 import { Cause, Exit } from "effect";
+import { Atom } from "effect/reactivity";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { signInAtom, tokenAtom } from "./session.ts";
+import { sessionAtom, signInAtom, tokenAtom } from "./session.ts";
 
 /** Signing in with the token the deployment was set up with. */
 export function SignIn() {
 	const setToken = useAtomSet(tokenAtom);
+	const refreshSession = useAtomRefresh(sessionAtom);
 	const signIn = useAtomSet(signInAtom, { mode: "promiseExit" });
 	const [token, setDraft] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -21,7 +23,13 @@ export function SignIn() {
 		setBusy(false);
 
 		if (Exit.isSuccess(exit)) {
-			setToken(exit.value.token);
+			// The page may already hold this token, refused when it opened and taken now, and keeping an
+			// equal token changes nothing the session reads. So the session is found out again, in the
+			// same batch, once whichever token it is.
+			Atom.batch(() => {
+				setToken(exit.value.token);
+				refreshSession();
+			});
 
 			return;
 		}

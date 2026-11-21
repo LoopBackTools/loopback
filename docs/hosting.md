@@ -4,8 +4,8 @@ One Loopback deployment can serve many tenants. Every space is its own Durable O
 SQLite database, so tenants never share storage, and what decides which space a request opens is the
 deployment's gate. The token gate opens a single space to the people `LOOPBACK_TOKENS` names, each
 with two tokens of their own, one for their inbox and one for their agents. The JWT gate opens a
-space per tenant behind any login that issues JWTs (your own, Better Auth, Auth0, WorkOS, Clerk,
-Cloudflare Access), reading the space and the person from each token's claims.
+space per tenant behind any login that issues JWTs (your own, Better Auth, Auth0, WorkOS, Clerk),
+reading the space and the person from each token's claims.
 
 Loopback ships no login of its own. People sign in to yours; Loopback checks what it issued.
 

@@ -1,8 +1,8 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { Session, Workspaces } from "@loopbacktools/app";
 import { make } from "@loopbacktools/client";
-import type { AudienceApi, LoopbackApi } from "@loopbacktools/client";
-import { Effect } from "effect";
+import type { ApiError, AudienceApi, LoopbackApi } from "@loopbacktools/client";
+import { Effect, Schedule } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { SignIn } from "./sign-in.tsx";
 
@@ -43,21 +43,38 @@ export const tokenAtom = Atom.keepAlive(
 	),
 );
 
-/** A client with the token, or with none, for a page whose host already signs its requests in. */
-const clientFor = (token: string | null): LoopbackApi & AudienceApi =>
-	make(token === null ? { baseUrl: location.origin } : { baseUrl: location.origin, token });
+/** A client that signs its requests in with the token. */
+const clientFor = (token: string): LoopbackApi & AudienceApi =>
+	make({ baseUrl: location.origin, token });
+
+/** A whoami that never reached Loopback, or met it failing: worth asking again. */
+const isTransient = (error: ApiError) => error.status === 0 || error.status >= 500;
+
+/** A token Loopback refused: the one failure that means nobody is signed in. */
+const isRefused = (error: ApiError) => error.status === 401 || error.status === 403;
 
 /**
- * What signs this page in, and the space it opens: the token it holds, or else its host, as a Worker
- * vouching for its callers does. `null` when neither is accepted.
+ * The token this page holds, and the space it opens. `null` with no token, or one Loopback refused.
+ * A blip is asked again, a few times and further apart; any other failure stays one, for the page to
+ * show.
  */
 export const sessionAtom = Atom.make((get) => {
 	const token = get(tokenAtom);
+
+	if (token === null) {
+		return Effect.succeed(null);
+	}
+
 	const client = clientFor(token);
 
 	return client.whoami.pipe(
+		Effect.retry({
+			while: isTransient,
+			schedule: Schedule.exponential("500 millis").pipe(Schedule.jittered),
+			times: 5,
+		}),
 		Effect.map((whoami) => ({ token, client, space: whoami.space })),
-		Effect.catch(() => Effect.succeed(null)),
+		Effect.catchIf(isRefused, () => Effect.succeed(null)),
 	);
 });
 
@@ -88,7 +105,7 @@ const useCurrent = () => {
 	return AsyncResult.isSuccess(current) ? current.value : undefined;
 };
 
-/** Signed in with the token pasted on the sign-in page, or by the page's host. */
+/** Signed in with the token pasted on the sign-in page. */
 export const session: Session = {
 	useSignedIn: () => {
 		const current = useCurrent();
@@ -98,8 +115,7 @@ export const session: Session = {
 			return current;
 		}
 
-		// A page its host signs in has nothing here to sign out of.
-		return current.token === null ? {} : { signOut: () => setToken(null) };
+		return { signOut: () => setToken(null) };
 	},
 	SignIn,
 };

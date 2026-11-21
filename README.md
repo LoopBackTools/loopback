@@ -310,10 +310,10 @@ builds on, until they are on npm.
 
 ## Bring your own login
 
-Instead of tokens, the Worker can take JWTs from any login that issues them: Cloudflare Access, your
-own, Better Auth, Auth0, WorkOS or Clerk. Set `LOOPBACK_JWKS_URL` and the other JWT settings in the
-environment of every deploy, in place of `LOOPBACK_TOKENS`, and agents sign in with OAuth, with no
-token to configure.
+Instead of tokens, the Worker can take JWTs from any login that issues them: your own, Better Auth,
+Auth0, WorkOS or Clerk. Set `LOOPBACK_JWKS_URL` and the other JWT settings in the environment of
+every deploy, in place of `LOOPBACK_TOKENS`, and agents sign in with OAuth, with no token to
+configure.
 [`docs/hosting.md`](docs/hosting.md) explains the settings.
 
 ## Hosting for many people
