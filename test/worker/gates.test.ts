@@ -70,8 +70,10 @@ describe("the gate a deployment's settings choose", () => {
 			[TOKENS.ada.inbox, "person"],
 			[TOKENS.ada.agents, "agent"],
 		] as const) {
+			// oxlint-disable-next-line no-await-in-loop -- each token's whoami is sent once the last is answered: sent at once, they would reach the Worker together, and a failing first would no longer stop the second.
 			const response = await whoami(bearer, {});
 			expect(response.status).toBe(200);
+			// oxlint-disable-next-line no-await-in-loop -- the answer's body, read before the next token's whoami is sent.
 			expect(await response.json()).toEqual({
 				space: "default",
 				actor: { id: "ada", name: "ada" },
@@ -147,8 +149,10 @@ describe("the gate a deployment's settings choose", () => {
 		expect((await answer({ kind: "person" })).status).toBe(404);
 
 		for (const claims of [{}, { kind: "agent" }, { kind: "Person" }, { kind: true }]) {
+			// oxlint-disable-next-line no-await-in-loop -- each claim's reply is sent once the last is refused: sent at once, they would reach the Worker together, and a failing one would no longer stop the rest.
 			const refused = await answer(claims);
 			expect(refused.status, JSON.stringify(claims)).toBe(403);
+			// oxlint-disable-next-line no-await-in-loop -- the refusal's body, read before the next claim's reply is sent.
 			expect(await refused.json()).toMatchObject({ code: "reply.not_a_person" });
 		}
 
@@ -189,9 +193,11 @@ describe("the gate a deployment's settings choose", () => {
 		let ask = (await snapshotOf(inbox)).open.find(asking(question));
 
 		for (let attempt = 0; ask === undefined && attempt < 100; attempt += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- a poll: the pause before the next read of the person's snapshot, until the ask appears.
 			await new Promise((resolve) => {
 				setTimeout(resolve, 50);
 			});
+			// oxlint-disable-next-line no-await-in-loop -- a poll: each read of the person's snapshot follows the pause after the last, until the ask appears.
 			ask = (await snapshotOf(inbox)).open.find(asking(question));
 		}
 
@@ -289,8 +295,10 @@ describe("the gate a deployment's settings choose", () => {
 		"answers llms.txt and its resource metadata with the 500, given %s",
 		async (_case, settings, message) => {
 			for (const path of ["/llms.txt", "/.well-known/oauth-protected-resource"]) {
+				// oxlint-disable-next-line no-await-in-loop -- each path is fetched once the last is answered: fetched at once, they would reach the Worker together, and a failing first would no longer stop the second.
 				const response = await fetchWorker(`${ORIGIN}${path}`, {}, settings);
 				expect(response.status, path).toBe(500);
+				// oxlint-disable-next-line no-await-in-loop -- the answer's body, read before the next path is fetched.
 				expect(await response.json(), path).toEqual(notConfigured(message));
 			}
 		},

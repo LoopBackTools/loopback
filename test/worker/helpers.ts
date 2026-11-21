@@ -119,12 +119,14 @@ export const opened = async (
 	token: string = TOKENS.owner.inbox,
 ): Promise<Ask> => {
 	for (let attempt = 0; attempt < 100; attempt += 1) {
+		// oxlint-disable-next-line no-await-in-loop -- a poll: each read of the snapshot follows the pause after the last, until the ask appears.
 		const found = (await snapshotOf(token)).open.find(test);
 
 		if (found !== undefined) {
 			return found;
 		}
 
+		// oxlint-disable-next-line no-await-in-loop -- a poll: the pause before the next read of the snapshot, until the ask appears.
 		await new Promise((resolve) => {
 			setTimeout(resolve, 50);
 		});
@@ -155,10 +157,12 @@ export const drain = async (person: string): Promise<void> => {
 		);
 
 	for (let run = 0; run < 10; run += 1) {
+		// oxlint-disable-next-line no-await-in-loop -- the relay table is counted after the last alarm ran, so the drain stops once it is empty.
 		if ((await waiting()) === 0) {
 			return;
 		}
 
+		// oxlint-disable-next-line no-await-in-loop -- an alarm runs only once the count says something waits, each after the last.
 		await runDurableObjectAlarm(store);
 	}
 

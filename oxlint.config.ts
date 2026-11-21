@@ -64,7 +64,7 @@ export default defineConfig({
 			excludeFiles: ["src/web/**", "test/web/**"],
 			rules: {
 				"block-scoped-var": "error",
-				"no-await-in-loop": "off", // migrating
+				"no-await-in-loop": "error",
 				"no-caller": "error",
 				"no-extend-native": "error",
 				"no-iterator": "error",

@@ -119,8 +119,12 @@ const target = (file: string, specifier: string) =>
 const offenders = async ({ files, holds, allowed }: Part) => {
 	const found: Array<string> = [];
 
-	for (const file of await files()) {
-		for (const specifier of await importsOf(file)) {
+	const read = await Promise.all(
+		(await files()).map(async (file) => ({ file, specifiers: await importsOf(file) })),
+	);
+
+	for (const { file, specifiers } of read) {
+		for (const specifier of specifiers) {
 			if (specifier.startsWith(".")) {
 				if (!holds(target(file, specifier))) {
 					found.push(`${file} imports ${specifier}, outside its part`);
@@ -157,8 +161,10 @@ describe("the Worker's parts", () => {
 		const found = await files();
 		expect(found.length).toBeGreaterThan(0);
 
-		for (const file of found) {
-			expect((await readFile(join(root, file), "utf8")).trim()).not.toBe("");
+		const sources = await Promise.all(found.map((file) => readFile(join(root, file), "utf8")));
+
+		for (const source of sources) {
+			expect(source.trim()).not.toBe("");
 		}
 	});
 
@@ -182,8 +188,12 @@ describe("the Worker's parts", () => {
 		expect(files.length).toBeGreaterThan(0);
 		const found: Array<string> = [];
 
-		for (const file of files) {
-			for (const specifier of await importsOf(file)) {
+		const read = await Promise.all(
+			files.map(async (file) => ({ file, specifiers: await importsOf(file) })),
+		);
+
+		for (const { file, specifiers } of read) {
+			for (const specifier of specifiers) {
 				if (allows([RELEASE], specifier)) {
 					found.push(`${file} imports ${specifier}`);
 				}
@@ -198,8 +208,12 @@ describe("the Worker's parts", () => {
 		expect(files.length).toBeGreaterThan(0);
 		const found: Array<string> = [];
 
-		for (const file of files) {
-			if (/\bconsole\b/.test(codeOf(await readFile(join(root, file), "utf8")))) {
+		const read = await Promise.all(
+			files.map(async (file) => ({ file, source: await readFile(join(root, file), "utf8") })),
+		);
+
+		for (const { file, source } of read) {
+			if (/\bconsole\b/.test(codeOf(source))) {
 				found.push(file);
 			}
 		}

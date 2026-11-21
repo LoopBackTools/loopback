@@ -119,6 +119,7 @@ const rpc = async (
 	for (;;) {
 		const left = deadline - Date.now();
 
+		// oxlint-disable-next-line no-await-in-loop -- the body is read as it streams, each chunk after the last, until it ends or is cut.
 		const next = await Promise.race([
 			reader.read(),
 			...(Number.isFinite(left) ? [pause(Math.max(left, 0)).then(() => "cut" as const)] : []),
@@ -126,7 +127,6 @@ const rpc = async (
 
 		if (next === "cut") {
 			cut = true;
-			await reader.cancel();
 			break;
 		}
 
@@ -135,6 +135,10 @@ const rpc = async (
 		}
 
 		body += decoder.decode(next.value, { stream: true });
+	}
+
+	if (cut) {
+		await reader.cancel();
 	}
 
 	const messages = (
@@ -187,7 +191,7 @@ const reply = (ask: OpenAsk, text: string) =>
 const openAsk = async (question: string): Promise<OpenAsk> => {
 	for (let attempt = 0; attempt < 50; attempt += 1) {
 		// SAFETY: the API answers /snapshot with its open asks.
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the deployment's snapshot, read as this shape; checking it would add a refusal.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, no-await-in-loop -- the deployment's snapshot, read as this shape; checking it would add a refusal. And it is a poll: each read of the snapshot follows the pause after the last, until the ask appears.
 		const snapshot = (await (await api("/snapshot")).json()) as {
 			readonly open: ReadonlyArray<
 				OpenAsk & {
@@ -202,6 +206,7 @@ const openAsk = async (question: string): Promise<OpenAsk> => {
 			return found;
 		}
 
+		// oxlint-disable-next-line no-await-in-loop -- a poll: the pause before the next read of the snapshot, until the ask appears.
 		await pause(200);
 	}
 
@@ -216,6 +221,7 @@ const report = (line: string) => console.log(`${new Date().toISOString()}  ${lin
 report(`server/discover: ${(await rpc("server/discover", {})).ms} ms`);
 
 for (let i = 0; i < 20; i += 1) {
+	// oxlint-disable-next-line no-await-in-loop -- the check sends one request after another, paced as an agent's.
 	await rpc("tools/list", {});
 }
 

@@ -174,7 +174,9 @@ describe("the inbox's pages", () => {
 
 	it("serve every file the build wrote under the policy, the worker Graphviz runs in among them", async () => {
 		for (const file of files) {
+			// oxlint-disable-next-line no-await-in-loop -- each built file is fetched once the last is read: fetched at once, they would reach the preview's Worker together, and a failing one would no longer stop the rest.
 			const response = await fetch(`${origin}/${file}`);
+			// oxlint-disable-next-line no-await-in-loop -- the file's body, read before the next file is fetched.
 			await response.arrayBuffer();
 			expect(response.status, file).toBe(200);
 			expectPolicy(response);
@@ -310,9 +312,11 @@ describe("the inbox's page in a browser", () => {
 		let shown = await tab.evaluate<Shown>(look);
 
 		for (let tries = 0; tries < 120 && (shown.drawn.length === 0 || !shown.settled); tries += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- a poll: the pause before the tab is looked at again, until the page has drawn and settled.
 			await new Promise((resolve) => {
 				setTimeout(resolve, 250);
 			});
+			// oxlint-disable-next-line no-await-in-loop -- a poll: the tab is looked at again after each pause, until the page has drawn and settled.
 			shown = await tab.evaluate<Shown>(look);
 		}
 
