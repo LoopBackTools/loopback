@@ -69,6 +69,7 @@ const readSecrets = (given: string): { readonly file: string; readonly text: str
 		return { file, text: readFileSync(file, "utf8") };
 	} catch (error) {
 		throw new FailedError(
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- readFileSync's error, read for its code; a check would change what a thrown non-object gives.
 			(error as { code?: unknown }).code === "ENOENT"
 				? `There is no secrets file at ${file}.`
 				: `The secrets file ${file} can't be read: ${error instanceof Error ? error.message : String(error)}`,
@@ -159,6 +160,7 @@ export const deploy = (
 		}
 		const { text } = secrets;
 		if (text.trimStart().startsWith("{")) {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the secrets file's JSON, read as an object; checking it would add a refusal.
 			const value = (JSON.parse(text) as Record<string, unknown>)["LOOPBACK_TOKENS"];
 			return typeof value === "string" ? { tokens: value, from: "file" } : undefined;
 		}

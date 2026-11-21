@@ -53,6 +53,7 @@ const expect = (condition: boolean, message: string) => {
 const json = async (response: Response) => {
 	const text = await response.text();
 	try {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the API's JSON, read as an object; checking it would add a refusal.
 		return JSON.parse(text) as Record<string, unknown>;
 	} catch {
 		throw new Error(`${response.status}, not JSON: ${text.slice(0, 200)}`);
@@ -61,6 +62,7 @@ const json = async (response: Response) => {
 
 /** A tool's text, its blocks joined. */
 const textOf = (result: { readonly content?: unknown }): string =>
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the tool's result, read as this shape; checking it would add a refusal.
 	((result.content as Array<{ type: string; text?: string }> | undefined) ?? [])
 		.map((block) => block.text ?? "")
 		.join("\n");
@@ -80,6 +82,7 @@ const openAsk = async (
 	tries = 50,
 ): Promise<AskRef & { readonly version: number }> => {
 	const snapshot = await json(await fetch(`${api}/snapshot`, { headers: auth }));
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the snapshot's open asks, read as this shape; checking it would add a refusal.
 	const open = snapshot["open"] as Array<{
 		id: string;
 		owner: string;
@@ -138,6 +141,7 @@ await check("the two tokens are one person's", async () => {
 	const [inbox, agents] = await Promise.all(
 		[auth, agent].map(async (headers) => {
 			const whoami = await json(await fetch(`${api}/whoami`, { headers }));
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- whoami's actor, read as this shape; checking it would add a refusal.
 			return (whoami["actor"] as { id?: string } | undefined)?.id;
 		}),
 	);
@@ -245,6 +249,7 @@ await check("the event socket sends the person's store, then a new ask", async (
 		const timer = setTimeout(() => reject(new Error(`frames: ${JSON.stringify(frames)}`)), 15_000);
 		socket.addEventListener("error", () => reject(new Error("the socket failed to open")));
 		socket.addEventListener("message", (event) => {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an events frame, read as this shape; checking it would add a refusal.
 			const frame = JSON.parse(String(event.data)) as { type: string; ask?: AskRef };
 			frames.push(frame);
 			if (frames.length === 1) {

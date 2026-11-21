@@ -11,7 +11,7 @@ const INBOX = "https://inbox.example";
  */
 describe("a Worker serving the API alone", () => {
 	it("is the test Worker with LOOPBACK_INBOX_URL set", () => {
-		expect((env as { readonly LOOPBACK_INBOX_URL?: string }).LOOPBACK_INBOX_URL).toBe(INBOX);
+		expect(env).toHaveProperty("LOOPBACK_INBOX_URL", INBOX);
 	});
 
 	it("links an agent to the inbox on that origin, at the app's paths", async () => {

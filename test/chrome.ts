@@ -120,6 +120,7 @@ export const launch = async (): Promise<Chrome> => {
 	>();
 	const events = new Set<(message: Message) => void>();
 	socket.addEventListener("message", (event) => {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a DevTools message, read as this shape; checking it would add a refusal.
 		const message = JSON.parse(String(event.data)) as Message;
 		if (message.id === undefined) {
 			for (const listener of events) {
@@ -146,6 +147,7 @@ export const launch = async (): Promise<Chrome> => {
 
 	const tab = async (): Promise<Tab> => {
 		const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- DevTools' reply, read as this shape; checking it would add a refusal.
 		const { sessionId } = (await send("Target.attachToTarget", { targetId, flatten: true })) as {
 			sessionId: string;
 		};
@@ -175,12 +177,14 @@ export const launch = async (): Promise<Chrome> => {
 					awaitPromise: true,
 					returnByValue: true,
 				});
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- DevTools' exceptionDetails, read as this shape; checking it would add a refusal.
 				const thrown = evaluated["exceptionDetails"] as
 					| { readonly exception?: { readonly description?: string }; readonly text?: string }
 					| undefined;
 				if (thrown !== undefined) {
 					throw new Error(thrown.exception?.description ?? thrown.text ?? "It threw.");
 				}
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the evaluated value, read as the caller's type; checking it would add a refusal.
 				return (evaluated["result"] as { readonly value?: T }).value as T;
 			},
 			beforeEachLoad: async (source) => {

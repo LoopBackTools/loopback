@@ -43,6 +43,7 @@ const run = (hook: string, input: HookEvent): Record<string, unknown> | undefine
 	});
 	expect(result.stderr).toBe("");
 	expect(result.status).toBe(0);
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what a hook prints, read as a JSON object; checking it would add a refusal.
 	return result.stdout === "" ? undefined : (JSON.parse(result.stdout) as Record<string, unknown>);
 };
 
@@ -74,6 +75,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const projectFrom = (cwd: string) => {
 	const output = run("ask-through-loopback.sh", { cwd });
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
 	const hook = output?.["hookSpecificOutput"] as { permissionDecisionReason: string };
 	return /project: "([^"]*)"/.exec(hook.permissionDecisionReason)?.[1];
 };
@@ -95,6 +97,7 @@ describe("the project an ask names", () => {
 
 const context = (cwd: string) => {
 	const output = run("session-context.sh", { cwd, hook_event_name: "SessionStart" });
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
 	const hook = output?.["hookSpecificOutput"] as Record<string, string>;
 	expect(hook["hookEventName"]).toBe("SessionStart");
 	return hook["additionalContext"] ?? "";
@@ -140,6 +143,7 @@ describe("Claude Code's built-in question prompt", () => {
 });
 
 describe("every hook that calls Loopback", () => {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<{ hooks: Array<Record<string, unknown>> }>>;
 	};
@@ -167,6 +171,7 @@ const matches = (matcher: string | undefined, tool: string) =>
 
 describe("plan mode and permission prompts", () => {
 	type Matcher = { matcher: string; hooks: Array<Record<string, unknown>> };
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<Matcher>>;
 	};
@@ -278,6 +283,7 @@ const answered = (event: string) => ({
 
 describe("when Claude Code's own prompt answers first", () => {
 	type Matcher = { matcher?: string; hooks: Array<Record<string, unknown>> };
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<Matcher>>;
 	};
@@ -332,6 +338,7 @@ describe("when Claude Code's own prompt answers first", () => {
 				.some(
 					(hook) =>
 						hook["tool"] === "terminal_answered" &&
+						// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a hook's input in hooks.json, read as an object; checking it would add a refusal.
 						(hook["input"] as Record<string, unknown>)["event"] === "turn",
 				),
 		);
@@ -366,7 +373,8 @@ describe("when Claude Code's own prompt answers first", () => {
 					for (const key of path.split(".")) {
 						at =
 							at !== null && typeof at === "object"
-								? (at as Record<string, unknown>)[key]
+								? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an object the template reads by key; a read any other way would change what an inherited key gives.
+									(at as Record<string, unknown>)[key]
 								: undefined;
 					}
 					if (at === undefined || at === null) {
@@ -458,6 +466,7 @@ describe("when Claude Code's own prompt answers first", () => {
 		const problems = (sent: Record<string, unknown>, from: Record<string, unknown>) => {
 			const event = String(sent["event"]);
 			const rules = RULES[event];
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the event's tool_response, read as this shape; checking it would add a refusal.
 			const response = from["tool_response"] as Record<string, unknown> | undefined;
 			return [
 				...(rules === undefined ? [`"${event}" is no event terminal_answered takes`] : []),
@@ -490,6 +499,7 @@ describe("when Claude Code's own prompt answers first", () => {
 			matchers
 				.flatMap(({ hooks }) => hooks)
 				.filter((hook) => hook["tool"] === "terminal_answered")
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a hook's input in hooks.json, read as an object; checking it would add a refusal.
 				.map((hook) => ({ event, input: hook["input"] as Record<string, unknown> })),
 		);
 
@@ -509,6 +519,7 @@ describe("when Claude Code's own prompt answers first", () => {
 			),
 		)("on %s, fired in %s", (event, agent, input) => {
 			const from = payload(event, agent);
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the filled-in input, an object as its template is; checking it would add a refusal.
 			const sent = fill(input, from) as Record<string, unknown>;
 			expect(problems(sent, from), JSON.stringify(sent)).toEqual([]);
 		});
@@ -538,6 +549,7 @@ describe("a turn that ends", () => {
 	});
 
 	it("is sent back naming the tools that put something to the person, and only those", () => {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
 		const reason = (stop("Shall I deploy?") as { reason: string }).reason;
 		for (const tool of ["ask_question", "request_review", "request_action"]) {
 			expect(reason).toContain(`${tool} tool`);

@@ -39,6 +39,7 @@ beforeAll(async () => {
 	});
 	server = await createServer({ root, logLevel: "silent", server: { port: 0, host: "127.0.0.1" } });
 	await server.listen();
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a listening HTTP server's address, an AddressInfo; checking it would add a refusal.
 	const address = server.httpServer?.address() as AddressInfo | null;
 	if (address === null || address === undefined) {
 		throw new Error("the dev server isn't listening");

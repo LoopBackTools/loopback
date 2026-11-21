@@ -55,11 +55,11 @@ const out = execFileSync(
 	],
 	{ encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
 );
-const events = (
-	JSON.parse(out) as {
-		readonly events: { readonly events: ReadonlyArray<{ readonly $workers?: Invocation }> };
-	}
-).events.events;
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the observability query's JSON, read as this shape; checking it would add a refusal.
+const queried = JSON.parse(out) as {
+	readonly events: { readonly events: ReadonlyArray<{ readonly $workers?: Invocation }> };
+};
+const events = queried.events.events;
 
 /** What a request was: its MCP method, or its route with ids left out, or the object's event. */
 const kindOf = (invocation: Invocation): string => {

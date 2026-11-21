@@ -98,6 +98,7 @@ beforeAll(async () => {
 		plugins: [cloudflare({ persistState: { path: state } })],
 		preview: { port: 0, host: "127.0.0.1", open: false },
 	});
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a listening HTTP server's address, an AddressInfo; checking it would add a refusal.
 	const address = server.httpServer.address() as AddressInfo | null;
 	if (address === null) {
 		throw new Error("The preview server isn't listening.");
@@ -201,6 +202,7 @@ describe("the inbox's page in a browser", () => {
 		if (chrome === undefined || outside === undefined) {
 			throw new Error("No browser.");
 		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a listening HTTP server's address, an AddressInfo; checking it would add a refusal.
 		const elsewhere = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
 		const image = `${elsewhere}/markdown-image.png`;
 
@@ -225,6 +227,7 @@ describe("the inbox's page in a browser", () => {
 		});
 		await agent.close();
 		expect(sent.isError).toBeFalsy();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the snapshot, read as this shape; checking it would add a refusal.
 		const snapshot = (await (
 			await fetch(`${origin}/api/v1/snapshot`, {
 				headers: { Authorization: `Bearer ${TOKENS.owner.inbox}` },
