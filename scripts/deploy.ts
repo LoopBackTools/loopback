@@ -44,6 +44,7 @@ const spawned: Run = (command, args, { env = process.env, shown = false } = {}) 
 try {
 	deploy(process.argv.slice(2), process.env, spawned);
 } catch (error) {
+	// oxlint-disable-next-line @nkzw/no-instanceof -- the deploy's own refusals are told from a crash by their class.
 	if (error instanceof Failed || error instanceof Unreadable) {
 		console.error(error.message);
 		process.exitCode = 1;

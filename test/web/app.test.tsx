@@ -26,6 +26,7 @@ const WHOAMI: Readonly<Record<string, object>> = {
 const serving = ({ vouched }: { vouched: boolean }) => {
 	const seen: Array<{ url: string; authorization: string | null }> = [];
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+		// oxlint-disable-next-line @nkzw/no-instanceof -- fetch is given a string, a URL or a Request, told apart by class.
 		const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 		const authorization = new Headers(init?.headers).get("Authorization");
 		seen.push({ url, authorization });
