@@ -139,7 +139,7 @@ another on the same account.
 it. It is `<name>-files`, and the deploy also printed it in "After the deploy, loopback holds Space,
 holds Person, and binds <bucket>".
 
-Then delete the Worker. It asks you to confirm, and deletes every ask in it:
+Then delete the Worker. It asks you to confirm, and deletes every ask in it. Here and for the bucket below, `cf` asks to confirm and, without a terminal, aborts unless given `--force`:
 
 ```sh
 pnpm exec cf workers delete loopback
