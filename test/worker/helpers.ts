@@ -51,7 +51,7 @@ export const api = (
 	return fetchWorker(`${BASE}${path}`, { ...rest, headers }, settings);
 };
 
-export const json = (body: unknown, method = "POST") => ({
+export const json = <Body>(body: Body, method = "POST") => ({
 	method,
 	body: JSON.stringify(body),
 	headers: { "Content-Type": "application/json" },

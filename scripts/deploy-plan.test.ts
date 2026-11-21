@@ -248,7 +248,7 @@ describe("the account, as `cf` prints it", () => {
 	});
 });
 
-const deployment = (versions: unknown) => ({
+const deployment = <Versions>(versions: Versions) => ({
 	deployments: [
 		{
 			id: "old",

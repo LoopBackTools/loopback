@@ -39,7 +39,7 @@ interface Account {
 
 const INSTALLED: Account = { exists: true, secrets: ["LOOPBACK_TOKENS"], plan: "paid" };
 
-const ok = (value: unknown): Ran => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
+const ok = <Value>(value: Value): Ran => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
 
 /**
  * A stand-in for spawning: answers the release check with `release`, `cf`'s reads from `before`

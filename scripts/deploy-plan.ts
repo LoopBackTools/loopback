@@ -183,6 +183,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words.
 const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unknown>> => {
 	if (!Array.isArray(value) || !value.every(isRecord)) {
 		throw new UnreadableError(
@@ -193,10 +194,12 @@ const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unk
 };
 
 /** One page of the account's Durable Object namespaces, which must be a list. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words.
 export const namespacesPage = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
 	arrayOf(value, "`cf durable-objects namespaces list`");
 
 /** The Worker's secrets, which must be a list. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words.
 export const secretsOf = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
 	arrayOf(value, "`cf workers secrets list`");
 
@@ -205,6 +208,7 @@ export const secretsOf = (value: unknown): ReadonlyArray<Record<string, unknown>
  * an object with a `deployments` list, the latest of which holds exactly one version at 100%. A
  * deployment split between versions has no one current version, so it is refused.
  */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words.
 export const latestVersionId = (value: unknown): string => {
 	const what = "`cf workers deployments list`";
 	if (!isRecord(value)) {
@@ -242,6 +246,7 @@ export const latestVersionId = (value: unknown): string => {
 };
 
 /** A version as `cf workers versions get` prints it: an object with its `bindings` at the top level. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words.
 export const versionOf = (value: unknown): Record<string, unknown> => {
 	if (!isRecord(value) || !Array.isArray(value["bindings"])) {
 		throw new UnreadableError(

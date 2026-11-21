@@ -103,7 +103,7 @@ const openAsk = async (
 };
 
 /** The person replies to an ask from their inbox, the only credential that may. */
-const reply = async (ask: AskRef, body: unknown) => {
+const reply = async <Body>(ask: AskRef, body: Body) => {
 	const response = await fetch(`${api}/asks/${ask.id}/reply${ownerQuery(ask)}`, {
 		method: "POST",
 		headers: { ...auth, "Content-Type": "application/json" },
