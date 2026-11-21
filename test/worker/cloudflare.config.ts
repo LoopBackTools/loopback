@@ -3,6 +3,7 @@
 // project that tests another setting adds it (see vitest.config.ts). There are no assets: the tests
 // call the Worker's routes, which run before any asset.
 import { bindings, defineConfig, exports } from "cf/config";
+// oxlint-disable-next-line import-x/no-namespace -- cf takes the Worker's entry module as this namespace import, the form it documents, and types the Worker's Env from it; a default import leaves Env untyped.
 import * as entrypoint from "../../src/worker.ts" with { type: "cf-worker" };
 import { TOKENS } from "./tokens.ts";
 

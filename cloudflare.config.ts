@@ -1,6 +1,7 @@
 import { inboxOrigin, planOf } from "@loopbacktools/server/edge";
 import { bindings, defineConfig, exports } from "cf/config";
 import { planNotice } from "./scripts/plan.ts";
+// oxlint-disable-next-line import-x/no-namespace -- cf takes the Worker's entry module as this namespace import, the form it documents, and types the Worker's Env from it; a default import leaves Env untyped.
 import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 
 /**
