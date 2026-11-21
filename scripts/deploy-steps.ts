@@ -62,6 +62,20 @@ export type Run = (command: string, args: ReadonlyArray<string>, options?: RunOp
 /** Prints a line of what the deploy found or does. */
 export type Say = (...parts: Array<unknown>) => void;
 
+/** The secrets file's text, from its path with a leading `~/` read as the home folder. */
+const readSecrets = (given: string): { readonly file: string; readonly text: string } => {
+	const file = resolve(given.startsWith("~/") ? join(homedir(), given.slice(2)) : given);
+	try {
+		return { file, text: readFileSync(file, "utf8") };
+	} catch (error) {
+		throw new Failed(
+			(error as { code?: unknown }).code === "ENOENT"
+				? `There is no secrets file at ${file}.`
+				: `The secrets file ${file} can't be read: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+};
+
 export const deploy = (
 	argv: ReadonlyArray<string>,
 	environment: Readonly<Record<string, string | undefined>>,
@@ -126,20 +140,6 @@ export const deploy = (
 			version: currentVersion(name),
 			secrets: secrets === undefined ? [] : secretsOf(secrets),
 		});
-	};
-
-	/** The secrets file's text, from its path with a leading `~/` read as the home folder. */
-	const readSecrets = (given: string): { readonly file: string; readonly text: string } => {
-		const file = resolve(given.startsWith("~/") ? join(homedir(), given.slice(2)) : given);
-		try {
-			return { file, text: readFileSync(file, "utf8") };
-		} catch (error) {
-			throw new Failed(
-				(error as { code?: unknown }).code === "ENOENT"
-					? `There is no secrets file at ${file}.`
-					: `The secrets file ${file} can't be read: ${error instanceof Error ? error.message : String(error)}`,
-			);
-		}
 	};
 
 	/**

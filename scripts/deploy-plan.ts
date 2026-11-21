@@ -317,6 +317,9 @@ export interface Arguments {
 
 export const USAGE = "Usage: pnpm run deploy [--dry-run] [--secrets-file <file>]";
 
+/** A refusal of the deploy's arguments: the problem, then the usage. */
+const refused = (problem: string) => ({ refused: `${problem}\n${USAGE}` });
+
 /**
  * The deploy's arguments: `--dry-run`, and one secrets file, as `--secrets-file <file>` or
  * `--secrets-file=<file>`. Anything else is refused with the usage, since a deploy that read past
@@ -326,7 +329,6 @@ export const USAGE = "Usage: pnpm run deploy [--dry-run] [--secrets-file <file>]
 export const parseArguments = (
 	argv: ReadonlyArray<string>,
 ): Arguments | { readonly refused: string } => {
-	const refused = (problem: string) => ({ refused: `${problem}\n${USAGE}` });
 	let dryRun = false;
 	let secretsFile: string | undefined;
 	for (let at = 0; at < argv.length; at++) {

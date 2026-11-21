@@ -66,7 +66,6 @@ export default defineConfig({
 		"typescript/no-unsafe-argument": "off", // migrating
 		"typescript/no-unsafe-return": "off", // migrating
 		"typescript/no-unsafe-type-assertion": "off", // migrating
-		"unicorn/consistent-function-scoping": "off", // migrating
 	},
 	overrides: [
 		...cloudflare.overrides,
@@ -75,6 +74,11 @@ export default defineConfig({
 			// form its config documents: the loader stands the import in for the module's path.
 			files: ["cloudflare.config.ts", "test/worker/cloudflare.config.ts"],
 			rules: { "import-x/no-namespace": "off" },
+		},
+		{
+			// A test's helper stays inside the describe or test that uses it, next to its cases.
+			files: ["**/*.test.ts", "**/*.test.tsx"],
+			rules: { "unicorn/consistent-function-scoping": "off" },
 		},
 	],
 });
