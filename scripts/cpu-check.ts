@@ -115,6 +115,7 @@ const rpc = async (
 		if (next.done) {
 			break;
 		}
+		// oxlint-disable-next-line typescript/no-unsafe-argument -- Node's fetch types a body's chunks as any; they are the bytes TextDecoder takes.
 		body += decoder.decode(next.value, { stream: true });
 	}
 	const messages = (

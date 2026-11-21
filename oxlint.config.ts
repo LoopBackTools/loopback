@@ -59,7 +59,6 @@ export default defineConfig({
 		"quality/no-object-parameters": "off", // migrating
 		"quality/no-unknown-returns": "off", // migrating
 		"quality/no-unsafe-dictionary-type": "off", // migrating
-		"typescript/no-unsafe-argument": "off", // migrating
 		"typescript/no-unsafe-return": "off", // migrating
 		"typescript/no-unsafe-type-assertion": "off", // migrating
 	},
