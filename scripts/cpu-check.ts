@@ -33,7 +33,10 @@ const BLOCKING_WAIT_MS = Number(process.env["CPU_CHECK_WAIT_MS"] ?? 90_000);
 const auth = { Authorization: `Bearer ${agentsToken}` };
 /** The person's inbox's, on every API call: only it answers. */
 const inbox = { Authorization: `Bearer ${inboxToken}` };
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const pause = (ms: number) =>
+	new Promise((resolve) => {
+		setTimeout(resolve, ms);
+	});
 
 interface Message {
 	readonly id?: number;

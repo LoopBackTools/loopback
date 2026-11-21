@@ -90,7 +90,9 @@ const openAsk = async (
 	if (tries === 0) {
 		throw new Error(`The ask "${text}" never opened.`);
 	}
-	await new Promise((resolve) => setTimeout(resolve, 200));
+	await new Promise((resolve) => {
+		setTimeout(resolve, 200);
+	});
 	return openAsk(text, tries - 1);
 };
 

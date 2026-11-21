@@ -178,7 +178,9 @@ describe("the gate a deployment's settings choose", () => {
 			(await api("/snapshot", { token: bearer, settings: JWT })).json();
 		let ask = (await snapshotOf(inbox)).open.find(asking(question));
 		for (let attempt = 0; ask === undefined && attempt < 100; attempt += 1) {
-			await new Promise((resolve) => setTimeout(resolve, 50));
+			await new Promise((resolve) => {
+				setTimeout(resolve, 50);
+			});
 			ask = (await snapshotOf(inbox)).open.find(asking(question));
 		}
 		if (ask === undefined) {

@@ -78,7 +78,9 @@ export const launch = async (): Promise<Chrome> => {
 		],
 		{ stdio: ["ignore", "ignore", "pipe"] },
 	);
-	const exited = new Promise<void>((resolve) => chrome.once("exit", () => resolve()));
+	const exited = new Promise<void>((resolve) => {
+		chrome.once("exit", () => resolve());
+	});
 	const close = async () => {
 		// A Chrome that never started (a failed spawn) has no pid, and never exits.
 		if (chrome.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null) {

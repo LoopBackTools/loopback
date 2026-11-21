@@ -56,7 +56,6 @@ export default defineConfig({
 
 		"@nkzw/no-instanceof": "off", // migrating
 		"no-console": "off", // migrating
-		"no-promise-executor-return": "off", // migrating
 		"quality/no-conditional-empty-object-spread": "off", // migrating
 		"quality/no-known-value-widening": "off", // migrating
 		"quality/no-object-parameters": "off", // migrating

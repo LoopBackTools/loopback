@@ -184,13 +184,17 @@ describe("the inbox's page in a browser", () => {
 			reached.push(`${request.method} ${request.url}`);
 			response.writeHead(200, { "Content-Type": "image/png" }).end(picture);
 		});
-		await new Promise<void>((resolve) => outside?.listen(0, "127.0.0.1", resolve));
+		await new Promise<void>((resolve) => {
+			outside?.listen(0, "127.0.0.1", resolve);
+		});
 		chrome = await launch();
 	}, 60_000);
 
 	afterAll(async () => {
 		await chrome?.close();
-		await new Promise((resolve) => outside?.close(resolve));
+		await new Promise((resolve) => {
+			outside?.close(resolve);
+		});
 	});
 
 	it("draws an agent's dot diagram, and refuses its outside image before it leaves the browser", async () => {
@@ -272,7 +276,9 @@ describe("the inbox's page in a browser", () => {
 		})()`;
 		let shown = await tab.evaluate<Shown>(look);
 		for (let tries = 0; tries < 120 && (shown.drawn.length === 0 || !shown.settled); tries += 1) {
-			await new Promise((resolve) => setTimeout(resolve, 250));
+			await new Promise((resolve) => {
+				setTimeout(resolve, 250);
+			});
 			shown = await tab.evaluate<Shown>(look);
 		}
 

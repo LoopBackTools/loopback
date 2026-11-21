@@ -109,7 +109,9 @@ export const opened = async (
 		if (found !== undefined) {
 			return found;
 		}
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await new Promise((resolve) => {
+			setTimeout(resolve, 50);
+		});
 	}
 	throw new Error("The ask never opened.");
 };
