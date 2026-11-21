@@ -12,7 +12,7 @@ import {
 	planLine,
 	holdersOf,
 	secretsOf,
-	Unreadable,
+	UnreadableError,
 	USAGE,
 	versionOf,
 } from "./deploy-plan.ts";
@@ -244,7 +244,7 @@ describe("the account, as `cf` prints it", () => {
 	});
 
 	it("stops when a page repeats a record already seen, rather than loop", () => {
-		expect(() => allPages(() => page1)).toThrow(Unreadable);
+		expect(() => allPages(() => page1)).toThrow(UnreadableError);
 	});
 });
 
@@ -261,13 +261,13 @@ const deployment = (versions: unknown) => ({
 
 describe("an account read that can't be trusted stops the deploy", () => {
 	it("refuses a namespaces page that isn't an array, as an envelope that changed would be", () => {
-		expect(() => namespacesPage({ data: [] })).toThrow(Unreadable);
-		expect(() => namespacesPage(undefined)).toThrow(Unreadable);
+		expect(() => namespacesPage({ data: [] })).toThrow(UnreadableError);
+		expect(() => namespacesPage(undefined)).toThrow(UnreadableError);
 		expect(namespacesPage([])).toEqual([]);
 	});
 
 	it("refuses a secrets list that isn't an array", () => {
-		expect(() => secretsOf({ data: [{ name: "LOOPBACK_TOKENS" }] })).toThrow(Unreadable);
+		expect(() => secretsOf({ data: [{ name: "LOOPBACK_TOKENS" }] })).toThrow(UnreadableError);
 		expect(secretsOf([{ name: "LOOPBACK_TOKENS" }])).toEqual([{ name: "LOOPBACK_TOKENS" }]);
 	});
 
@@ -276,13 +276,13 @@ describe("an account read that can't be trusted stops the deploy", () => {
 	});
 
 	it("refuses a deployments result without a deployments array, or an empty one", () => {
-		expect(() => latestVersionId({ data: [] })).toThrow(Unreadable);
-		expect(() => latestVersionId({ deployments: [] })).toThrow(Unreadable);
+		expect(() => latestVersionId({ data: [] })).toThrow(UnreadableError);
+		expect(() => latestVersionId({ deployments: [] })).toThrow(UnreadableError);
 	});
 
 	it("refuses a latest deployment that gives no version_id", () => {
-		expect(() => latestVersionId(deployment([{ percentage: 100 }]))).toThrow(Unreadable);
-		expect(() => latestVersionId(deployment([]))).toThrow(Unreadable);
+		expect(() => latestVersionId(deployment([{ percentage: 100 }]))).toThrow(UnreadableError);
+		expect(() => latestVersionId(deployment([]))).toThrow(UnreadableError);
 	});
 
 	it("refuses a deployment without a string created_on, rather than let a tie pick one", () => {
@@ -291,7 +291,7 @@ describe("an account read that can't be trusted stops the deploy", () => {
 			created_on: "",
 			versions: [{ version_id: "v1", percentage: 100 }],
 		};
-		expect(() => latestVersionId({ deployments: [undated] })).toThrow(Unreadable);
+		expect(() => latestVersionId({ deployments: [undated] })).toThrow(UnreadableError);
 		expect(() =>
 			latestVersionId({
 				deployments: [
@@ -317,9 +317,9 @@ describe("an account read that can't be trusted stops the deploy", () => {
 	});
 
 	it("refuses a version without a bindings array", () => {
-		expect(() => versionOf({ id: "v1", annotations: {} })).toThrow(Unreadable);
-		expect(() => versionOf({ result: { bindings: [] } })).toThrow(Unreadable);
-		expect(() => versionOf(undefined)).toThrow(Unreadable);
+		expect(() => versionOf({ id: "v1", annotations: {} })).toThrow(UnreadableError);
+		expect(() => versionOf({ result: { bindings: [] } })).toThrow(UnreadableError);
+		expect(() => versionOf(undefined)).toThrow(UnreadableError);
 		expect(versionOf({ bindings: [] })).toEqual({ bindings: [] });
 	});
 });

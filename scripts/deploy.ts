@@ -24,8 +24,8 @@
  */
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
-import { Unreadable } from "./deploy-plan.ts";
-import { deploy, Failed } from "./deploy-steps.ts";
+import { UnreadableError } from "./deploy-plan.ts";
+import { deploy, FailedError } from "./deploy-steps.ts";
 import type { Run } from "./deploy-steps.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -44,8 +44,7 @@ const spawned: Run = (command, args, { env = process.env, shown = false } = {}) 
 try {
 	deploy(process.argv.slice(2), process.env, spawned);
 } catch (error) {
-	// oxlint-disable-next-line @nkzw/no-instanceof -- the deploy's own refusals are told from a crash by their class.
-	if (error instanceof Failed || error instanceof Unreadable) {
+	if (error instanceof FailedError || error instanceof UnreadableError) {
 		console.error(error.message);
 		process.exitCode = 1;
 	} else {

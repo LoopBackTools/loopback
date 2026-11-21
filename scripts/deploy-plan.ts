@@ -168,7 +168,7 @@ export const observedFrom = (name: string, read: Read): Observed => {
  * as an envelope that changed would. Reading nothing where something is would plan the spaces away,
  * so the deploy stops instead.
  */
-export class Unreadable extends Error {
+export class UnreadableError extends Error {
 	override readonly name = "Unreadable";
 }
 
@@ -177,7 +177,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unknown>> => {
 	if (!Array.isArray(value) || !value.every(isRecord)) {
-		throw new Unreadable(
+		throw new UnreadableError(
 			`${what} was not a list of records: ${JSON.stringify(value)?.slice(0, 200)}`,
 		);
 	}
@@ -200,11 +200,11 @@ export const secretsOf = (value: unknown): ReadonlyArray<Record<string, unknown>
 export const latestVersionId = (value: unknown): string => {
 	const what = "`cf workers deployments list`";
 	if (!isRecord(value)) {
-		throw new Unreadable(`${what} was not an object with deployments`);
+		throw new UnreadableError(`${what} was not an object with deployments`);
 	}
 	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
 	if (deployments.some((each) => typeof each["created_on"] !== "string")) {
-		throw new Unreadable(
+		throw new UnreadableError(
 			`${what} gave a deployment with no created_on, so the latest can't be told`,
 		);
 	}
@@ -212,7 +212,7 @@ export const latestVersionId = (value: unknown): string => {
 		String(b["created_on"]).localeCompare(String(a["created_on"])),
 	)[0];
 	if (latest === undefined) {
-		throw new Unreadable(`${what} gave no deployment`);
+		throw new UnreadableError(`${what} gave no deployment`);
 	}
 	const versions = arrayOf(latest["versions"], `${what}'s latest deployment's versions`);
 	const [only, ...others] = versions;
@@ -220,13 +220,13 @@ export const latestVersionId = (value: unknown): string => {
 		others.length > 0 ||
 		(only !== undefined && only["percentage"] !== undefined && only["percentage"] !== 100)
 	) {
-		throw new Unreadable(
+		throw new UnreadableError(
 			`The latest deployment is split between versions, so no one version is current: ${JSON.stringify(versions)}`,
 		);
 	}
 	const id = only?.["version_id"];
 	if (typeof id !== "string") {
-		throw new Unreadable(`${what}'s latest deployment gave no version_id`);
+		throw new UnreadableError(`${what}'s latest deployment gave no version_id`);
 	}
 	return id;
 };
@@ -234,7 +234,7 @@ export const latestVersionId = (value: unknown): string => {
 /** A version as `cf workers versions get` prints it: an object with its `bindings` at the top level. */
 export const versionOf = (value: unknown): Record<string, unknown> => {
 	if (!isRecord(value) || !Array.isArray(value["bindings"])) {
-		throw new Unreadable(
+		throw new UnreadableError(
 			`\`cf workers versions get\` printed no bindings at its top level: ${JSON.stringify(value)?.slice(0, 200)}`,
 		);
 	}
@@ -259,7 +259,7 @@ export const allPages = (
 			const id = record["id"];
 			if (id !== undefined) {
 				if (seen.has(id)) {
-					throw new Unreadable(`Page ${page} repeats the record ${JSON.stringify(id)}.`);
+					throw new UnreadableError(`Page ${page} repeats the record ${JSON.stringify(id)}.`);
 				}
 				seen.add(id);
 			}

@@ -38,7 +38,7 @@ const VITEST = join(root, "node_modules/.bin/vitest");
 const RELEASE_CHECK = ["run", "--project", "node", "test/release.test.ts"] as const;
 
 /** Why the deploy stopped, in the words its person is told. */
-export class Failed extends Error {
+export class FailedError extends Error {
 	override readonly name = "Failed";
 }
 
@@ -68,7 +68,7 @@ const readSecrets = (given: string): { readonly file: string; readonly text: str
 	try {
 		return { file, text: readFileSync(file, "utf8") };
 	} catch (error) {
-		throw new Failed(
+		throw new FailedError(
 			(error as { code?: unknown }).code === "ENOENT"
 				? `There is no secrets file at ${file}.`
 				: `The secrets file ${file} can't be read: ${error instanceof Error ? error.message : String(error)}`,
@@ -95,7 +95,7 @@ export const deploy = (
 			if (about === "worker" && /\b10007\b|does not exist|not found/i.test(said)) {
 				return undefined;
 			}
-			throw new Failed(`\`cf ${args.join(" ")}\` failed:\n${said}`);
+			throw new FailedError(`\`cf ${args.join(" ")}\` failed:\n${said}`);
 		}
 		try {
 			const parsed: unknown = JSON.parse(ran.stdout);
@@ -103,7 +103,7 @@ export const deploy = (
 				? (parsed as { readonly result: unknown }).result
 				: parsed;
 		} catch {
-			throw new Failed(`\`cf ${args.join(" ")}\` printed something other than JSON:\n${said}`);
+			throw new FailedError(`\`cf ${args.join(" ")}\` printed something other than JSON:\n${said}`);
 		}
 	};
 
@@ -182,13 +182,13 @@ export const deploy = (
 
 	const parsed = parseArguments(argv);
 	if ("refused" in parsed) {
-		throw new Failed(parsed.refused);
+		throw new FailedError(parsed.refused);
 	}
 	const { dryRun } = parsed;
 	const name = environment["LOOPBACK_NAME"] || "loopback";
 	const account = environment["CLOUDFLARE_ACCOUNT_ID"];
 	if (account === undefined || account === "") {
-		throw new Failed(
+		throw new FailedError(
 			"CLOUDFLARE_ACCOUNT_ID is not set. Set it to the account to deploy to, so the deploy reads and changes that account and no other.",
 		);
 	}
@@ -200,14 +200,14 @@ export const deploy = (
 		const named = environment["LOOPBACK_INBOX_URL"]?.trim() ?? "";
 		inbox = named === "" ? undefined : inboxOrigin(named);
 	} catch (error) {
-		throw new Failed(
+		throw new FailedError(
 			`LOOPBACK_INBOX_URL: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 
 	const release = run(VITEST, RELEASE_CHECK, { env: environment });
 	if (release.status !== 0) {
-		throw new Failed(
+		throw new FailedError(
 			`The install isn't the release vendor/SOURCE pins, so the deploy stops before it reads the account. Run \`pnpm install --frozen-lockfile\`, then deploy again. The release check said:\n${release.stdout}${release.stderr}`,
 		);
 	}
@@ -228,7 +228,7 @@ export const deploy = (
 	const behindLogin = (environment["LOOPBACK_JWKS_URL"] ?? "") !== "";
 	const plan = planDeploy(observed, { name, jwt, ...(tokens === undefined ? {} : { tokens }) });
 	if (plan.kind === "refuse") {
-		throw new Failed(plan.reason);
+		throw new FailedError(plan.reason);
 	}
 	const source: TokenSource = behindLogin
 		? { from: "login" }
@@ -255,7 +255,7 @@ export const deploy = (
 	if (dryRun) {
 		const built = run(CF, [...args, "--dry-run"], { env, shown: true });
 		if (built.status !== 0) {
-			throw new Failed(
+			throw new FailedError(
 				"Stopped: `cf deploy --dry-run` failed, so the build or its config is wrong.",
 			);
 		}
@@ -281,7 +281,7 @@ export const deploy = (
 
 	const done = run(CF, args, { env, shown: true });
 	if (done.status !== 0) {
-		throw new Failed("Stopped: `cf deploy` failed. Run the deploy again.");
+		throw new FailedError("Stopped: `cf deploy` failed. Run the deploy again.");
 	}
 	const after = observe(name);
 	const wrong = checkDeployed(after, plan.filesBucket, behindLogin ? "jwt" : "tokens");
@@ -289,7 +289,7 @@ export const deploy = (
 		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space, ${after.holdsPerson ? "holds" : "does not hold"} Person, and binds ${after.filesBucket ?? "no FILES bucket"}.`,
 	);
 	if (wrong !== undefined) {
-		throw new Failed(
+		throw new FailedError(
 			`The deploy ran, but ${wrong}: ${JSON.stringify(after)}. Stop, and report it.`,
 		);
 	}

@@ -42,7 +42,7 @@ const token = (claims: Readonly<Record<string, unknown>> = {}) =>
 beforeEach(() => {
 	const real = globalThis.fetch;
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-		// oxlint-disable-next-line @nkzw/no-instanceof -- fetch is given a string, a URL or a Request, told apart by class.
+		// oxlint-disable-next-line @nkzw/no-instanceof -- fetch is given a string, a URL or a Request: only a class or typeof check tells a Request apart, and new Request(input) would take its body from the real fetch.
 		const url = input instanceof Request ? input.url : String(input);
 		return url === JWKS_URL ? Response.json(jwks) : real(input, init);
 	});

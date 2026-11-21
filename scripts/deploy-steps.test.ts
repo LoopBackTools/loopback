@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deploy, Failed } from "./deploy-steps.ts";
+import { deploy, FailedError } from "./deploy-steps.ts";
 import type { Ran, RunOptions } from "./deploy-steps.ts";
 
 /**
@@ -140,22 +140,22 @@ describe("the deploy's arguments", () => {
 	it("refuses one it doesn't know before it runs anything", () => {
 		const { run, calls } = runner({});
 		const { failed } = deployWith(["--dryrun"], {}, run);
-		expect(failed).toBeInstanceOf(Failed);
-		expect((failed as Failed).message).toMatch(/^Unknown argument "--dryrun"\.\nUsage: /);
+		expect(failed).toBeInstanceOf(FailedError);
+		expect((failed as FailedError).message).toMatch(/^Unknown argument "--dryrun"\.\nUsage: /);
 		expect(calls).toEqual([]);
 	});
 
 	it("refuses --mode cpu-check rather than redeploy the live Worker under its own name", () => {
 		const { run, calls } = runner({});
 		const { failed } = deployWith(["--mode", "cpu-check"], {}, run);
-		expect((failed as Failed).message).toMatch(/pnpm exec cf deploy --mode cpu-check/);
+		expect((failed as FailedError).message).toMatch(/pnpm exec cf deploy --mode cpu-check/);
 		expect(calls).toEqual([]);
 	});
 
 	it("stops on a secrets file that isn't there, before it runs anything", () => {
 		const { run, calls } = runner({});
 		const { failed } = deployWith(["--secrets-file=/nowhere/loopback.secrets"], {}, run);
-		expect((failed as Failed).message).toBe(
+		expect((failed as FailedError).message).toBe(
 			"There is no secrets file at /nowhere/loopback.secrets.",
 		);
 		expect(calls).toEqual([]);
@@ -177,9 +177,9 @@ describe("the release check", () => {
 	it("runs first, and a failing one stops the deploy before the account is read", () => {
 		const { run, calls } = runner({ release: 1 });
 		const { failed } = deployWith([], {}, run);
-		expect(failed).toBeInstanceOf(Failed);
-		expect((failed as Failed).message).toMatch(/isn't the release vendor\/SOURCE pins/);
-		expect((failed as Failed).message).toContain("release check output");
+		expect(failed).toBeInstanceOf(FailedError);
+		expect((failed as FailedError).message).toMatch(/isn't the release vendor\/SOURCE pins/);
+		expect((failed as FailedError).message).toContain("release check output");
 		expect(calls.map((call) => [call.command, ...call.args])).toEqual([
 			["vitest", "run", "--project", "node", "test/release.test.ts"],
 		]);
@@ -251,8 +251,8 @@ describe("the check after a deploy", () => {
 	it("stops when the Worker holds no Person after the deploy, where every person's asks go", () => {
 		const { run } = runner({ after: { ...INSTALLED, holdsPerson: false } });
 		const { failed } = deployWith([], { LOOPBACK_PLAN: "paid" }, run);
-		expect(failed).toBeInstanceOf(Failed);
-		expect((failed as Failed).message).toMatch(
+		expect(failed).toBeInstanceOf(FailedError);
+		expect((failed as FailedError).message).toMatch(
 			/^The deploy ran, but the Worker doesn't hold each person's store \(Person\)/,
 		);
 	});
@@ -260,7 +260,9 @@ describe("the check after a deploy", () => {
 	it("stops when a deploy with no secrets file leaves the Worker without its tokens", () => {
 		const { run } = runner({ after: { ...INSTALLED, secrets: [] } });
 		const { failed } = deployWith([], { LOOPBACK_PLAN: "paid" }, run);
-		expect(failed).toBeInstanceOf(Failed);
-		expect((failed as Failed).message).toMatch(/^The deploy ran, but it has no LOOPBACK_TOKENS/);
+		expect(failed).toBeInstanceOf(FailedError);
+		expect((failed as FailedError).message).toMatch(
+			/^The deploy ran, but it has no LOOPBACK_TOKENS/,
+		);
 	});
 });
