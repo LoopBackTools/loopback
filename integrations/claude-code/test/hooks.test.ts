@@ -366,6 +366,7 @@ describe("when Claude Code's own prompt answers first", () => {
 		 * anything else as its JSON, and "" when it is absent or null. Every key is kept, so a field
 		 * the event lacks is sent as "".
 		 */
+		// oxlint-disable-next-line anti-slop/no-unknown-returns, quality/no-unknown-returns -- a hook's input is any JSON, filled in as it is; any type for it is a dictionary of a union.
 		const fill = (value: unknown, from: Record<string, unknown>): unknown => {
 			if (typeof value === "string") {
 				return value.replaceAll(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {

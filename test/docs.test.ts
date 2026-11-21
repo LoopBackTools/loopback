@@ -72,18 +72,21 @@ describe("docs/hosting.md, against the vendored server", () => {
 
 /**
  * The doc's one `observability: { … }` block, read as the object it writes: its keys quoted and its
- * trailing commas dropped, so a block of plain values reads as JSON.
+ * trailing commas dropped, so a block of plain values reads as JSON. Parsed as `cf` parses a
+ * Worker's, which refuses a key it doesn't know.
  */
-const observabilityBlock = (): unknown => {
+const observabilityBlock = () => {
 	const block = /^```ts\n(observability: \{[\s\S]*?\n\}),?\n```$/m.exec(written)?.[1];
 	if (block === undefined) {
 		throw new Error("docs/hosting.md gives no observability block.");
 	}
-	return JSON.parse(
-		block
-			.replace(/^observability:\s*/, "")
-			.replaceAll(/([{,]\s*)(\w+):/g, '$1"$2":')
-			.replaceAll(/,(\s*[}\]])/g, "$1"),
+	return InputWorkerSchema.shape.observability.parse(
+		JSON.parse(
+			block
+				.replace(/^observability:\s*/, "")
+				.replaceAll(/([{,]\s*)(\w+):/g, '$1"$2":')
+				.replaceAll(/,(\s*[}\]])/g, "$1"),
+		),
 	);
 };
 
@@ -147,8 +150,7 @@ describe("docs/hosting.md's logs, Issues and traces", () => {
 	});
 
 	it("gives settings cf deploys: the shipped config's, with Issues on and a log destination added", async () => {
-		// Parsed as `cf` parses a Worker's, which refuses a key it doesn't know.
-		const given = InputWorkerSchema.shape.observability.parse(observabilityBlock());
+		const given = observabilityBlock();
 		const { issues, logs, ...rest } = given ?? {};
 		const { destinations, ...kept } = logs ?? {};
 		expect(issues).toEqual({ enabled: true });

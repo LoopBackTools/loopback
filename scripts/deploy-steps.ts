@@ -89,6 +89,7 @@ export const deploy = (
 	 * `undefined` when it doesn't exist; any other failure stops the deploy, since reading nothing where
 	 * something is would plan the spaces away.
 	 */
+	// oxlint-disable-next-line anti-slop/no-unknown-returns, quality/no-unknown-returns -- what cf prints, unknown until deploy-plan.ts's readers check it; a schema here would refuse it in other words.
 	const cf = (args: ReadonlyArray<string>, about: "account" | "worker" = "account"): unknown => {
 		const ran = run(CF, args, { env: environment });
 		const said = `${ran.stdout}${ran.stderr}`;
