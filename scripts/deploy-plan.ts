@@ -103,6 +103,7 @@ export const filesBucketOf = (version: Record<string, unknown> | undefined): str
 	const files = bindings.find(
 		(binding) => binding["name"] === "FILES" && binding["type"] === "r2_bucket",
 	);
+	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	return typeof files?.["bucket_name"] === "string" ? files["bucket_name"] : undefined;
 };
 
@@ -118,8 +119,10 @@ export const settingsOf = (
 		: [];
 	return Object.fromEntries(
 		bindings.flatMap((binding) =>
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 			binding["type"] === "plain_text" && typeof binding["name"] === "string"
-				? [[binding["name"], typeof binding["text"] === "string" ? binding["text"] : undefined]]
+				? // oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
+					[[binding["name"], typeof binding["text"] === "string" ? binding["text"] : undefined]]
 				: [],
 		),
 	);
@@ -132,6 +135,7 @@ export const holdersOf = (
 ): ReadonlySet<string> =>
 	new Set(
 		namespaces.flatMap((namespace) =>
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 			namespace["class"] === className && typeof namespace["script"] === "string"
 				? [namespace["script"]]
 				: [],
@@ -158,6 +162,7 @@ export const observedFrom = (name: string, read: Read): Observed => {
 	};
 	const kept = {
 		secrets: read.secrets.flatMap((secret) =>
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 			typeof secret["name"] === "string" ? [secret["name"]] : [],
 		),
 		settings: settingsOf(read.version),
@@ -175,6 +180,7 @@ export class UnreadableError extends Error {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
+	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
 const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unknown>> => {
@@ -205,6 +211,7 @@ export const latestVersionId = (value: unknown): string => {
 		throw new UnreadableError(`${what} was not an object with deployments`);
 	}
 	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
+	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	if (deployments.some((each) => typeof each["created_on"] !== "string")) {
 		throw new UnreadableError(
 			`${what} gave a deployment with no created_on, so the latest can't be told`,
@@ -227,6 +234,7 @@ export const latestVersionId = (value: unknown): string => {
 		);
 	}
 	const id = only?.["version_id"];
+	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	if (typeof id !== "string") {
 		throw new UnreadableError(`${what}'s latest deployment gave no version_id`);
 	}

@@ -157,7 +157,7 @@ describe("every hook that calls Loopback", () => {
 
 	it("calls a tool the server has", () => {
 		expect(called.length).toBeGreaterThan(0);
-		expect(called.filter((tool) => typeof tool !== "string" || !TOOLS.includes(tool))).toEqual([]);
+		expect(called.filter((tool) => !TOOLS.some((name) => name === tool))).toEqual([]);
 	});
 });
 
@@ -368,11 +368,13 @@ describe("when Claude Code's own prompt answers first", () => {
 		 */
 		// oxlint-disable-next-line anti-slop/no-unknown-returns, quality/no-unknown-returns -- a hook's input is any JSON, filled in as it is; any type for it is a dictionary of a union.
 		const fill = (value: unknown, from: Record<string, unknown>): unknown => {
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 			if (typeof value === "string") {
 				return value.replaceAll(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
 					let at: unknown = from;
 					for (const key of path.split(".")) {
 						at =
+							// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 							at !== null && typeof at === "object"
 								? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an object the template reads by key; a read any other way would change what an inherited key gives.
 									(at as Record<string, unknown>)[key]
@@ -381,12 +383,14 @@ describe("when Claude Code's own prompt answers first", () => {
 					if (at === undefined || at === null) {
 						return "";
 					}
+					// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 					return typeof at === "string" ? at : JSON.stringify(at);
 				});
 			}
 			if (Array.isArray(value)) {
 				return value.map((each) => fill(each, from));
 			}
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 			if (value !== null && typeof value === "object") {
 				return Object.fromEntries(
 					Object.entries(value).map(([key, each]) => [key, fill(each, from)]),
@@ -487,6 +491,7 @@ describe("when Claude Code's own prompt answers first", () => {
 					.filter((key) => !["event", "session", "agent", "plan"].includes(key))
 					.map((key) => `it sends ${key}, which terminal_answered refuses`),
 				...Object.entries(sent)
+					// oxlint-disable-next-line anti-slop/no-runtime-typeof -- the server takes each field the hook sends only as a string, and this checks the JSON it would send.
 					.filter(([, value]) => typeof value !== "string")
 					.map(([key]) => `its ${key} isn't a string`),
 				...(sent["session"] === from["session_id"] && sent["session"] !== ""

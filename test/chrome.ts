@@ -165,6 +165,7 @@ export const launch = async (): Promise<Chrome> => {
 					events.add(listener);
 				});
 				const navigated = await command("Page.navigate", { url });
+				// oxlint-disable-next-line anti-slop/no-runtime-typeof -- DevTools names a failed navigation by an errorText string; another check would take other replies as failures.
 				if (typeof navigated["errorText"] === "string") {
 					throw new Error(`${url} didn't load: ${navigated["errorText"]}`);
 				}

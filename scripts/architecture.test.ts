@@ -95,7 +95,7 @@ const importsOf = async (file: string): Promise<Array<string>> => {
 			).join("\n")
 		: typesAsValues;
 	const read = parse(stripTypeScriptTypes(imports, { mode: "strip" }))[0].flatMap((entry) =>
-		typeof entry.specifier === "string" ? [entry.specifier] : [],
+		entry.specifier === undefined || entry.specifier === null ? [] : [entry.specifier],
 	);
 	const dynamic = file.endsWith(".tsx")
 		? [...source.matchAll(/import\(\s*["']([^"']+)["']/g)].flatMap(([, specifier]) =>

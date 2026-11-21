@@ -107,6 +107,7 @@ export const deploy = (
 		}
 		try {
 			const parsed: unknown = JSON.parse(ran.stdout);
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 			return typeof parsed === "object" && parsed !== null && "result" in parsed
 				? (parsed as { readonly result: unknown }).result
 				: parsed;
@@ -169,6 +170,7 @@ export const deploy = (
 		if (text.trimStart().startsWith("{")) {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the secrets file's JSON, read as an object; checking it would add a refusal.
 			const value = (JSON.parse(text) as Record<string, unknown>)["LOOPBACK_TOKENS"];
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of the secrets file's LOOPBACK_TOKENS; a schema in its place would refuse in other words.
 			return typeof value === "string" ? { tokens: value, from: "file" } : undefined;
 		}
 		for (const line of text.split(/\r?\n/)) {
