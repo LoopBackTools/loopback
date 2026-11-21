@@ -56,15 +56,17 @@ const preambleFromItsModule: Plugin = {
 // The Worker and its inbox, from cloudflare.config.ts: one build, and one Worker in `pnpm dev`, which
 // serves the page under public/_headers as a deployment does. Serving the API alone, the build is the
 // Worker's alone: the inbox's page isn't built, so nothing is uploaded as assets.
-export default defineConfig({
-	plugins: [
-		react(),
-		preambleFromItsModule,
-		tailwindcss(),
-		cloudflare({ experimental: { headersAndRedirectsDevModeSupport: true } }),
-	],
-	...(apiAlone
+const plugins = [
+	react(),
+	preambleFromItsModule,
+	tailwindcss(),
+	cloudflare({ experimental: { headersAndRedirectsDevModeSupport: true } }),
+];
+
+export default defineConfig(
+	apiAlone
 		? {
+				plugins,
 				builder: {
 					buildApp: async (builder) => {
 						const workers = Object.values(builder.environments).filter(
@@ -74,5 +76,5 @@ export default defineConfig({
 					},
 				},
 			}
-		: {}),
-});
+		: { plugins },
+);

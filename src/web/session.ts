@@ -45,7 +45,7 @@ export const tokenAtom = Atom.keepAlive(
 
 /** A client with the token, or with none, for a page whose host already signs its requests in. */
 const clientFor = (token: string | null): LoopbackApi & AudienceApi =>
-	make({ baseUrl: location.origin, ...(token === null ? {} : { token }) });
+	make(token === null ? { baseUrl: location.origin } : { baseUrl: location.origin, token });
 
 /**
  * What signs this page in, and the space it opens: the token it holds, or else its host, as a Worker

@@ -101,7 +101,7 @@ const jwtGateFrom = (settings: Settings): Gate => {
 	} = settings;
 	const nameClaim = valueOf(settings.LOOPBACK_NAME_CLAIM);
 	const kindClaim = kindClaimOf(settings.LOOPBACK_KIND_CLAIM);
-	return jwtGate({
+	const login = {
 		jwksUrl,
 		issuer,
 		audience: audience
@@ -109,7 +109,9 @@ const jwtGateFrom = (settings: Settings): Gate => {
 			.map((each) => each.trim())
 			.filter((each) => each.length > 0),
 		spaceClaim,
-		...(nameClaim === undefined ? {} : { nameClaim }),
+	};
+	return jwtGate({
+		...(nameClaim === undefined ? login : { ...login, nameClaim }),
 		// Only the person's own token answers an ask: a token is theirs only when the login says so,
 		// and an agent's otherwise, so a login that says nothing lets no agent answer for anyone.
 		as: (claims) => (claims[kindClaim] === "person" ? "person" : "agent"),

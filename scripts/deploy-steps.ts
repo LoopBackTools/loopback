@@ -235,7 +235,7 @@ export const deploy = (
 		].map((setting) => [setting, environment[setting]]),
 	);
 	const behindLogin = (environment["LOOPBACK_JWKS_URL"] ?? "") !== "";
-	const plan = planDeploy(observed, { name, jwt, ...(tokens === undefined ? {} : { tokens }) });
+	const plan = planDeploy(observed, tokens === undefined ? { name, jwt } : { name, jwt, tokens });
 	if (plan.kind === "refuse") {
 		throw new FailedError(plan.reason);
 	}
@@ -250,11 +250,9 @@ export const deploy = (
 
 	// What `cf deploy` runs with: the plan's bucket, or none, so it provisions one.
 	const { LOOPBACK_FILES_BUCKET: _, ...rest } = environment;
-	const env = {
-		...rest,
-		LOOPBACK_NAME: name,
-		...(plan.filesBucket === undefined ? {} : { LOOPBACK_FILES_BUCKET: plan.filesBucket }),
-	};
+	const named = { ...rest, LOOPBACK_NAME: name };
+	const env =
+		plan.filesBucket === undefined ? named : { ...named, LOOPBACK_FILES_BUCKET: plan.filesBucket };
 	// Upgrading, `cf` refuses rather than provisions a new bucket if the name never reaches the config.
 	const args = plan.filesBucket === undefined ? ["deploy"] : ["deploy", "--no-provision"];
 	if (secrets !== undefined) {
@@ -269,11 +267,12 @@ export const deploy = (
 			);
 		}
 	}
-	const changed = changes(observed, {
-		plan: planOf(environment["LOOPBACK_PLAN"]),
-		...(inbox === undefined ? {} : { inbox }),
-		...(plan.filesBucket === undefined ? {} : { filesBucket: plan.filesBucket }),
-	});
+	const deploying = { plan: planOf(environment["LOOPBACK_PLAN"]) };
+	const linked = inbox === undefined ? deploying : { ...deploying, inbox };
+	const changed = changes(
+		observed,
+		plan.filesBucket === undefined ? linked : { ...linked, filesBucket: plan.filesBucket },
+	);
 	if (!observed.exists) {
 		say(`${name} doesn't exist yet: there is no current version to compare.`);
 	} else if (changed.length === 0) {

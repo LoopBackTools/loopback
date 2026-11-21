@@ -32,7 +32,7 @@ export default defineConfig({
 		"anti-slop/no-array-filter-map": "error",
 		"anti-slop/no-reduce-accumulator-copy": "error",
 		"anti-slop/no-chained-type-assertions": "error",
-		"anti-slop/no-conditional-empty-object-spread": "off", // migrating
+		"anti-slop/no-conditional-empty-object-spread": "error",
 		"anti-slop/no-known-value-widening": "error",
 		"anti-slop/no-module-mocking": "error",
 		"anti-slop/no-object-parameters": "error",
@@ -54,7 +54,6 @@ export default defineConfig({
 		"anti-slop-effect/no-service-constructor-imports": "error",
 		"anti-slop-effect/prefer-effect-match": "error",
 
-		"quality/no-conditional-empty-object-spread": "off", // migrating
 		"quality/no-unsafe-dictionary-type": "off", // migrating
 	},
 });

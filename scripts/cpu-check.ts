@@ -68,28 +68,28 @@ const rpc = async (
 }> => {
 	const id = nextId++;
 	const started = Date.now();
+	const headers = {
+		...auth,
+		"Content-Type": "application/json",
+		Accept: "application/json, text/event-stream",
+		"MCP-Protocol-Version": "2026-07-28",
+		"Mcp-Method": method,
+	};
+	const meta = {
+		"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+		"io.modelcontextprotocol/clientInfo": { name: "cpu-check", version: "1.0.0" },
+		"io.modelcontextprotocol/clientCapabilities": {},
+	};
 	const response = await fetch(`${url}/mcp`, {
 		method: "POST",
-		headers: {
-			...auth,
-			"Content-Type": "application/json",
-			Accept: "application/json, text/event-stream",
-			"MCP-Protocol-Version": "2026-07-28",
-			"Mcp-Method": method,
-			...(options.name === undefined ? {} : { "Mcp-Name": options.name }),
-		},
+		headers: options.name === undefined ? headers : { ...headers, "Mcp-Name": options.name },
 		body: JSON.stringify({
 			jsonrpc: "2.0",
 			id,
 			method,
 			params: {
 				...params,
-				_meta: {
-					...(options.progress === true ? { progressToken: id } : {}),
-					"io.modelcontextprotocol/protocolVersion": "2026-07-28",
-					"io.modelcontextprotocol/clientInfo": { name: "cpu-check", version: "1.0.0" },
-					"io.modelcontextprotocol/clientCapabilities": {},
-				},
+				_meta: options.progress === true ? { progressToken: id, ...meta } : meta,
 			},
 		}),
 	});

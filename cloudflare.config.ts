@@ -86,6 +86,7 @@ const gate = process.env["LOOPBACK_JWKS_URL"]
 export default defineConfig(({ mode }) => ({
 	worker: {
 		name: mode === CPU_CHECK ? `${name}-cpu-check` : name,
+		// oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread, quality/no-conditional-empty-object-spread -- cf types the Worker and its Env from this one literal, its keys in order; building it in statements would change one or the other.
 		...(mode === CPU_CHECK ? { limits: { cpuMs: 10 } } : {}),
 		entrypoint,
 		compatibilityDate: "2026-10-19",
@@ -101,6 +102,7 @@ export default defineConfig(({ mode }) => ({
 			logs: { headSamplingRate: 1 },
 			traces: { enabled: true, headSamplingRate: 1 },
 		},
+		// oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread, quality/no-conditional-empty-object-spread -- cf types the Worker and its Env from this one literal, its keys in order; building it in statements would change one or the other.
 		...(inbox === undefined
 			? {
 					assets: {
@@ -118,6 +120,7 @@ export default defineConfig(({ mode }) => ({
 			// token from `openssl rand -hex 32`, or the JWT gate's settings.
 			...gate,
 			LOOPBACK_PLAN: bindings.text(plan(mode)),
+			// oxlint-disable-next-line anti-slop/no-conditional-empty-object-spread, quality/no-conditional-empty-object-spread -- cf types the Worker and its Env from this one literal, its keys in order; building it in statements would change one or the other.
 			...(inbox === undefined ? {} : { LOOPBACK_INBOX_URL: bindings.text(inbox) }),
 			// Which deploy the code is from, which the edge names on every answer, and a space on older
 			// code restarts onto.

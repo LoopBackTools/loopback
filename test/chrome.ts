@@ -140,9 +140,8 @@ export const launch = async (): Promise<Chrome> => {
 		new Promise<Record<string, unknown>>((resolve, reject) => {
 			last += 1;
 			pending.set(last, { resolve, reject });
-			socket.send(
-				JSON.stringify({ id: last, method, params, ...(sessionId ? { sessionId } : {}) }),
-			);
+			const message = { id: last, method, params };
+			socket.send(JSON.stringify(sessionId ? { ...message, sessionId } : message));
 		});
 
 	const tab = async (): Promise<Tab> => {

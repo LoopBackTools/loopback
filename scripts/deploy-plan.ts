@@ -151,16 +151,18 @@ export interface Read {
 /** What the account holds of the deployment named `name`, from what `cf` printed. */
 export const observedFrom = (name: string, read: Read): Observed => {
 	const filesBucket = filesBucketOf(read.version);
-	return {
+	const held = {
 		exists: read.version !== undefined,
 		holdsSpace: holdersOf(read.namespaces, "Space").has(name),
 		holdsPerson: holdersOf(read.namespaces, "Person").has(name),
-		...(filesBucket === undefined ? {} : { filesBucket }),
+	};
+	const kept = {
 		secrets: read.secrets.flatMap((secret) =>
 			typeof secret["name"] === "string" ? [secret["name"]] : [],
 		),
 		settings: settingsOf(read.version),
 	};
+	return filesBucket === undefined ? { ...held, ...kept } : { ...held, filesBucket, ...kept };
 };
 
 /**
