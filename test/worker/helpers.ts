@@ -15,6 +15,12 @@ export { TOKENS };
 export const ORIGIN = "https://loopback.test";
 export const BASE = `${ORIGIN}/api/v1`;
 
+/** A JSON value, as a request's body carries one. */
+type Json = string | number | boolean | null | ReadonlyArray<Json> | JsonObject;
+
+/** A JSON object: its fields, each a JSON value. */
+type JsonObject = { readonly [key: string]: Json };
+
 /** Settings that replace the test Worker's own: one left out as `undefined`, or another value. */
 export type Settings = Readonly<Record<string, string | undefined>>;
 
@@ -55,7 +61,8 @@ export const api = (
 	return fetchWorker(`${BASE}${path}`, { ...rest, headers }, settings);
 };
 
-export const json = <Body>(body: Body, method = "POST") => ({
+/** A request with a JSON body: a JSON value, or a reply, which the contract types as an interface. */
+export const json = (body: Json | Reply, method = "POST") => ({
 	method,
 	body: JSON.stringify(body),
 	headers: { "Content-Type": "application/json" },

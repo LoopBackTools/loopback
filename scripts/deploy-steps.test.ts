@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deploy, FailedError } from "./deploy-steps.ts";
 import type { Ran, RunOptions } from "./deploy-steps.ts";
+import type { Json } from "./json.ts";
 
 /**
  * The deploy's steps, in the order it takes them, run against a stand-in for every command it would
@@ -40,7 +41,7 @@ interface Account {
 
 const INSTALLED: Account = { exists: true, secrets: ["LOOPBACK_TOKENS"], plan: "paid" };
 
-const ok = <Value>(value: Value): Ran => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
+const ok = (value: Json): Ran => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
 
 /**
  * A stand-in for spawning: answers the release check with `release`, `cf`'s reads from `before`

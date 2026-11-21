@@ -10,7 +10,7 @@
  */
 import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import type { JsonObject } from "./json.ts";
+import type { Json, JsonObject } from "./json.ts";
 
 const [origin, inboxToken, agentsToken, ...more] = process.argv.slice(2);
 
@@ -119,7 +119,7 @@ const openAsk = async (
 };
 
 /** The person replies to an ask from their inbox, the only credential that may. */
-const reply = async <Body>(ask: AskRef, body: Body) => {
+const reply = async (ask: AskRef, body: Json) => {
 	const response = await fetch(`${api}/asks/${ask.id}/reply${ownerQuery(ask)}`, {
 		method: "POST",
 		headers: { ...auth, "Content-Type": "application/json" },

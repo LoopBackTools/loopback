@@ -99,7 +99,7 @@ export default defineConfig({
 				"typescript/no-redundant-type-constituents": "error",
 				"typescript/no-this-alias": "error",
 				"typescript/no-unnecessary-template-expression": "error",
-				"typescript/no-unnecessary-type-parameters": "off", // migrating
+				"typescript/no-unnecessary-type-parameters": "error",
 				"typescript/no-unsafe-enum-assignment": "error",
 				"typescript/no-unsafe-enum-comparison": "error",
 				"typescript/no-useless-default-assignment": "error",
