@@ -54,8 +54,10 @@ const COMPATIBILITY = {
 /** What every deployment of the Worker is, however it is deployed. */
 const expectKept = (worker: Worker) => {
 	expect(worker).toMatchObject(COMPATIBILITY);
+	// No request's query string reaches its logs or traces: cf sends it as `redact_query_string`.
 	expect(worker.observability).toEqual({
 		enabled: true,
+		redactQueryString: true,
 		logs: { headSamplingRate: 1 },
 		traces: { enabled: true, headSamplingRate: 1 },
 	});

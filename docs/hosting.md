@@ -159,6 +159,68 @@ The inbox is a head on `@loopbacktools/client`, and you can bring your own:
 the client is the REST calls, the live event socket and the inbox's state, with a promise API for any
 framework and an Effect service, and knows nothing of React or of `@loopbacktools/inbox`.
 
+## Logs, Issues and traces
+
+What Loopback records of itself travels one pipe, Cloudflare's own: Workers Logs stores each line,
+Workers Issues raises the failures among them, and an OpenTelemetry destination of yours, if you
+name one, receives the lines too. No line holds anything a person or agent wrote, or a token.
+
+The core and the edge write every line through `@loopbacktools/server/log`: one flat object,
+through the console method of its severity, which Workers Logs stores as its level. `error` is a
+failure someone must act on, and opens an issue; `warn` is something degraded but handled, and
+never does; `info` is a notable fact, and `debug` detail. A line's fields are named as
+OpenTelemetry names them:
+
+- `message`, fixed English for its event, and `event`, the event's stable dotted name, such as
+  `edge.not_configured` for a deployment missing a setting or holding one it can't use. `EVENTS`,
+  from the same module, names every event the core and the edge log.
+- `service.name`, `loopback-core` or `loopback-edge`, and `service.version`, the server's release.
+- `exception.type`, `exception.message` and `exception.stacktrace`, for what failed. Only an error
+  line holds a stack, its frames alone, and a line holds a message only when the error's class
+  declares it as fixed text (`SafeMessage`).
+- `error.type`, a kind of failure, and Loopback's own ids, under `loopback.*`.
+
+Cloudflare adds the time, the request, the trace and the Durable Object. This repository's Worker
+writes no line of its own: a setting it can't use is the edge's `edge.not_configured`. An edge of
+your own writes through the same module, `log` outside Effect and `loggerLayer` within it, so its
+lines have the same shape.
+
+**Turn on Workers Issues.** Issues groups failures into issues: uncaught exceptions, failed
+invocations, 5xx responses and error lines. Turn it on in `cloudflare.config.ts`, beside the
+settings it ships with, since Issues turned on in the dashboard is turned off by the next deploy
+that doesn't set it. With a log destination too (below), the Worker's `observability` reads:
+
+```ts
+observability: {
+	enabled: true,
+	redactQueryString: true,
+	issues: { enabled: true },
+	logs: { headSamplingRate: 1, destinations: ["your-logs-destination"] },
+	traces: { enabled: true, headSamplingRate: 1 },
+},
+```
+
+An issue reaches someone through an automation: on the Worker's Issues page, under Automations, add
+one, with a trigger and a destination for it, such as a webhook, a chat or an incident tool. An
+occurrence threshold of 1 tells you of an issue the first time it happens, and a recurrence after
+inactivity tells you again when one comes back after a quiet spell. `cf` makes them too
+([automations](https://developers.cloudflare.com/workers/observability/issues/automations/)).
+
+**Send the logs on.** Workers Logs keeps lines for 7 days. To have them in a tool of your own as
+well, make an OpenTelemetry destination for logs on the account (in the dashboard, Observability,
+then Destinations: OTLP over HTTP, with JSON), and name it in `observability.logs.destinations`, as
+above. Leave `persist` unset, which keeps it `true`: Issues reads only what Cloudflare stores, so a
+Worker that only exports leaves it nothing.
+
+**Traces stay in Cloudflare.** `cloudflare.config.ts` traces every request (`traces.enabled`,
+sampled at 1), and Cloudflare keeps each trace for 7 days; sample fewer, or turn tracing off with
+`traces: { enabled: false }`, as you choose. A trace records each SQL statement a store runs with its
+bind values (`db.query.text` and `cloudflare.durable_object.query.bindings`), and those are
+people's words: the questions, replies and notes in their asks. So never give traces a destination:
+`observability.traces.destinations` would send all of it out of Cloudflare. And
+`redactQueryString: true` keeps every request's query string, such as the person an ask's
+`?owner=` names, out of logs and traces alike.
+
 ## Upgrading
 
 One deploy upgrades every tenant, and the edge and the core are one Worker, so there is no order to keep. (A host that runs its core as a Worker of its own deploys the core first.) A deploy resets

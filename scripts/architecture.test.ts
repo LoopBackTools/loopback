@@ -8,12 +8,14 @@ import { describe, expect, it } from "vitest";
  * This repository is one Worker, made of two parts, each built on our packages and on nothing of the
  * other's:
  *
- *     src/worker.ts, settings.ts  →  @loopbacktools/server/edge, /core
+ *     src/worker.ts, settings.ts  →  @loopbacktools/server/edge, /core, /log
  *     src/web                         →  @loopbacktools/app, inbox, client, contract
  *
  * The composition is the Worker's own settings in front of the server's edge and core; the web inbox
- * is our app, signed in with this deployment's token. The release check is for tests only. These
- * rules read the source; tests may import what they test.
+ * is our app, signed in with this deployment's token. Nothing in src writes to the console: a line
+ * the Worker writes goes through the server's log helper, so it has the one shape the core's and
+ * the edge's have. The release check is for tests only. These rules read the source; tests may
+ * import what they test.
  */
 
 const root = resolve(import.meta.dirname, "..");
@@ -46,7 +48,11 @@ const PARTS: Readonly<Record<string, Part>> = {
 	"the composition (src/worker.ts, src/settings.ts)": {
 		files: async () => COMPOSITION,
 		holds: (path) => (COMPOSITION as readonly string[]).includes(path),
-		allowed: ["@loopbacktools/server/edge", "@loopbacktools/server/core"],
+		allowed: [
+			"@loopbacktools/server/edge",
+			"@loopbacktools/server/core",
+			"@loopbacktools/server/log",
+		],
 	},
 	"the web inbox (src/web)": {
 		files: () => filesIn("src/web"),
@@ -130,6 +136,12 @@ const untested = async () => [
 
 const RELEASE = "@loopbacktools/server/release";
 
+const LOG = "@loopbacktools/server/log";
+
+/** A file's code without its comments: block comments, and line comments alone or after a space. */
+const codeOf = (source: string) =>
+	source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+
 describe("the Worker's parts", () => {
 	// A rule over files that do not exist passes by matching nothing: a renamed folder would disarm it
 	// without a word. So each part must hold code.
@@ -162,6 +174,16 @@ describe("the Worker's parts", () => {
 			for (const specifier of await importsOf(file)) {
 				if (allows([RELEASE], specifier)) found.push(`${file} imports ${specifier}`);
 			}
+		}
+		expect(found).toEqual([]);
+	});
+
+	it(`write nothing to the console in src, leaving every line to ${LOG}`, async () => {
+		const files = await filesIn("src");
+		expect(files.length).toBeGreaterThan(0);
+		const found: string[] = [];
+		for (const file of files) {
+			if (/\bconsole\b/.test(codeOf(await readFile(join(root, file), "utf8")))) found.push(file);
 		}
 		expect(found).toEqual([]);
 	});

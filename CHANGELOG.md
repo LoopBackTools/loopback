@@ -73,6 +73,12 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   refresh preamble loaded from its module rather than inline. `test/pages.test.ts` builds the
   Worker, serves it as a deployment does, and opens an agent's update in headless Chrome, so it needs
   Chrome on the machine, or `CHROME_PATH` naming one.
+- **Logs, Issues and traces.** The core and the edge write one log line, through
+  `@loopbacktools/server/log`, which Workers Logs stores at its own level and Workers Issues raises
+  when it's an error; the Worker writes none of its own. The config keeps every request's query
+  string out of logs and traces (`redactQueryString`), and `docs/hosting.md` says how to turn on
+  Issues with an automation and send the logs to an OpenTelemetry destination, and why traces,
+  which record what people wrote, should never leave Cloudflare.
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at

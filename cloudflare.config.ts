@@ -85,8 +85,11 @@ export default defineConfig(({ mode }) => ({
 		// to hear that an agent left mid-wait, and leave the reply for its retry: without it, the signal
 		// never fires on a disconnect. A compatibility date of 2026-11-17 or later turns it on too.
 		compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
+		// Logs and traces stay in Cloudflare, and a request's query string reaches neither. Issues, a
+		// log destination and whether to trace are the deployment's own choice (docs/hosting.md).
 		observability: {
 			enabled: true,
+			redactQueryString: true,
 			logs: { headSamplingRate: 1 },
 			traces: { enabled: true, headSamplingRate: 1 },
 		},
