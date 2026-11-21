@@ -67,7 +67,6 @@ export default defineConfig({
 		"typescript/no-unsafe-return": "off", // migrating
 		"typescript/no-unsafe-type-assertion": "off", // migrating
 		"unicorn/consistent-function-scoping": "off", // migrating
-		"unicorn/prefer-string-raw": "off", // migrating
 		"unicorn/prefer-string-replace-all": "off", // migrating
 	},
 	overrides: [

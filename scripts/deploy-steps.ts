@@ -172,7 +172,7 @@ export const deploy = (
 				quoted?.[2] === undefined
 					? value
 					: quoted[1] === '"'
-						? quoted[2].replaceAll('\\"', '"')
+						? quoted[2].replaceAll(String.raw`\"`, '"')
 						: quoted[2];
 			return { tokens, from: "file" };
 		}
