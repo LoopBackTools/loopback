@@ -58,11 +58,32 @@ export default defineConfig({
 		...cloudflare.overrides,
 		// Everything but the inbox's page code (src/web and test/web, which
 		// tsconfig.web.json covers) keeps the correctness, suspicious and perf rules the old
-		// .oxlintrc.json ran that the preset lacks, with the options it gave them.
+		// .oxlintrc.json ran that the preset lacks, with the options it gave them, and those the
+		// preset switches off for it: its TypeScript-file override's fifteen the compiler also
+		// refuses, its test override's unbound-method, and require-awaited-expect-poll, which it
+		// runs in test files only. no-unreachable is the one the compiler leaves a hint.
 		{
 			files: ["**/*"],
 			excludeFiles: ["src/web/**", "test/web/**"],
 			rules: {
+				"constructor-super": "error",
+				"getter-return": "error",
+				"no-class-assign": "error",
+				"no-const-assign": "error",
+				"no-dupe-class-members": "error",
+				"no-dupe-keys": "error",
+				"no-func-assign": "error",
+				"no-import-assign": "error",
+				"no-new-native-nonconstructor": "error",
+				"no-obj-calls": "error",
+				"no-setter-return": "error",
+				"no-this-before-super": "error",
+				"no-unreachable": "error",
+				"no-unsafe-negation": "error",
+				"no-with": "error",
+				"typescript/unbound-method": "error",
+				"vitest/require-awaited-expect-poll": "error",
+
 				"block-scoped-var": "error",
 				"no-await-in-loop": "error",
 				"no-caller": "error",
