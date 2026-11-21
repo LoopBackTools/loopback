@@ -18,6 +18,7 @@ if (
 	agentsToken === undefined ||
 	more.length > 0
 ) {
+	// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stderr.write throws.
 	console.error("Usage: node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token>");
 	process.exit(2);
 }
@@ -32,10 +33,12 @@ const check = async (what: string, test: () => Promise<string | void>) => {
 	const started = Date.now();
 	try {
 		const said = await test();
+		// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
 		console.log(
 			`ok   ${what} (${Date.now() - started} ms)${said === undefined ? "" : `: ${said}`}`,
 		);
 	} catch (error) {
+		// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stderr.write throws.
 		console.error(`FAIL ${what}: ${error instanceof Error ? error.message : String(error)}`);
 		process.exit(1);
 	}
@@ -265,4 +268,5 @@ await check("the event socket sends the person's store, then a new ask", async (
 });
 
 await client.close();
+// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
 console.log("Every check passed.");

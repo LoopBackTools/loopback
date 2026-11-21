@@ -45,6 +45,7 @@ try {
 	deploy(process.argv.slice(2), process.env, spawned);
 } catch (error) {
 	if (error instanceof FailedError || error instanceof UnreadableError) {
+		// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stderr.write throws.
 		console.error(error.message);
 		process.exitCode = 1;
 	} else {

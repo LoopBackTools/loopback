@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 
 const [worker, since] = process.argv.slice(2);
 if (worker === undefined || since === undefined || Number.isNaN(Date.parse(since))) {
+	// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stderr.write throws.
 	console.error("usage: node scripts/cpu-report.ts <worker name> <ISO time the check started>");
 	process.exit(2);
 }
@@ -103,6 +104,7 @@ const percentile = (values: ReadonlyArray<number>, p: number): number => {
 	return sorted[Math.min(sorted.length - 1, Math.round((p / 100) * (sorted.length - 1)))] ?? 0;
 };
 
+// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
 console.log(
 	["request", "n", "median", "p90", "p99", "max", "over 10 ms", "exceededCpu", "wall max"].join(
 		"\t",
@@ -111,6 +113,7 @@ console.log(
 for (const [kind, group] of [...groups].toSorted(
 	(a, b) => Math.max(...b[1].cpu) - Math.max(...a[1].cpu),
 )) {
+	// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
 	console.log(
 		[
 			kind,

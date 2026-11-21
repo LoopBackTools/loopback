@@ -17,6 +17,7 @@ const url = process.env["LOOPBACK_URL"]?.replace(/\/$/, "");
 const agentsToken = process.env["LOOPBACK_AGENTS_TOKEN"];
 const inboxToken = process.env["LOOPBACK_INBOX_TOKEN"];
 if (url === undefined || agentsToken === undefined || inboxToken === undefined) {
+	// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stderr.write throws.
 	console.error("Set LOOPBACK_URL, LOOPBACK_AGENTS_TOKEN and LOOPBACK_INBOX_TOKEN.");
 	process.exit(2);
 }
@@ -178,6 +179,7 @@ const openAsk = async (question: string): Promise<OpenAsk> => {
 };
 
 const run = Date.now().toString(36);
+// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
 const report = (line: string) => console.log(`${new Date().toISOString()}  ${line}`);
 
 report(`server/discover: ${(await rpc("server/discover", {})).ms} ms`);

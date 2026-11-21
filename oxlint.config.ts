@@ -62,17 +62,6 @@ export default defineConfig({
 	overrides: [
 		...cloudflare.overrides,
 		{
-			// Command-line scripts, whose output is what console prints. console drops a line quietly
-			// when its reader has gone (a closed pipe), where process.stdout.write would throw.
-			files: [
-				"scripts/cpu-check.ts",
-				"scripts/cpu-report.ts",
-				"scripts/deploy.ts",
-				"scripts/smoke.ts",
-			],
-			rules: { "no-console": "off" },
-		},
-		{
 			// The deploy's scripts and the tests assert the shape of what they read rather than check it:
 			// cf's, a Worker's, DevTools' and the hooks' replies, a server's address, a caught error, and
 			// the test Worker's env. A check would refuse what they take today, so their assertions stay.
