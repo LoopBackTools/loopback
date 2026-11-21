@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Predicate } from "effect";
 
 /**
  * A headless Chrome on a profile of its own, driven over the DevTools protocol through Node's own
@@ -202,8 +203,7 @@ export const launch = async (): Promise<Chrome> => {
 
 				const navigated = await command("Page.navigate", { url });
 
-				// oxlint-disable-next-line anti-slop/no-runtime-typeof -- DevTools names a failed navigation by an errorText string; another check would take other replies as failures.
-				if (typeof navigated["errorText"] === "string") {
+				if (Predicate.isString(navigated["errorText"])) {
 					throw new Error(`${url} didn't load: ${navigated["errorText"]}`);
 				}
 

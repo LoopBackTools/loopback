@@ -1,6 +1,7 @@
 import { RegistryProvider } from "@effect/atom-react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Predicate } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/web/app.ts";
 import { tokenAtom } from "../../src/web/session.ts";
@@ -26,8 +27,7 @@ const WHOAMI = new Map([
 const serving = ({ vouched }: { vouched: boolean }) => {
 	const seen: Array<{ url: string; authorization: string | null }> = [];
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-		// oxlint-disable-next-line anti-slop/no-runtime-typeof -- fetch is given a string, a URL or a Request, and only typeof or a class check tells a string apart.
-		const url = typeof input === "string" ? input : "href" in input ? input.href : input.url;
+		const url = Predicate.isString(input) ? input : "href" in input ? input.href : input.url;
 		const authorization = new Headers(init?.headers).get("Authorization");
 		seen.push({ url, authorization });
 		const token = authorization?.replace(/^Bearer /, "");

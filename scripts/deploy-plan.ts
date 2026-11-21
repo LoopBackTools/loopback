@@ -1,4 +1,5 @@
 import { readTokens } from "@loopbacktools/server/edge";
+import { Predicate } from "effect";
 import { BOTH_GATES, JWT_REQUIRED, missingJwtSetting, NO_TOKENS } from "../src/settings.ts";
 import type { Json, JsonObject } from "./json.ts";
 
@@ -123,8 +124,7 @@ export const filesBucketOf = (version: JsonObject | undefined): string | undefin
 		(binding) => binding["name"] === "FILES" && binding["type"] === "r2_bucket",
 	);
 
-	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-	return typeof files?.["bucket_name"] === "string" ? files["bucket_name"] : undefined;
+	return Predicate.isString(files?.["bucket_name"]) ? files["bucket_name"] : undefined;
 };
 
 /**
@@ -138,10 +138,8 @@ export const settingsOf = (
 
 	return Object.fromEntries(
 		bindings.flatMap((binding) =>
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-			binding["type"] === "plain_text" && typeof binding["name"] === "string"
-				? // oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-					[[binding["name"], typeof binding["text"] === "string" ? binding["text"] : undefined]]
+			binding["type"] === "plain_text" && Predicate.isString(binding["name"])
+				? [[binding["name"], Predicate.isString(binding["text"]) ? binding["text"] : undefined]]
 				: [],
 		),
 	);
@@ -154,8 +152,7 @@ export const holdersOf = (
 ): ReadonlySet<string> =>
 	new Set(
 		namespaces.flatMap((namespace) =>
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-			namespace["class"] === className && typeof namespace["script"] === "string"
+			namespace["class"] === className && Predicate.isString(namespace["script"])
 				? [namespace["script"]]
 				: [],
 		),
@@ -183,8 +180,7 @@ export const observedFrom = (name: string, read: Read): Observed => {
 
 	const kept = {
 		secrets: read.secrets.flatMap((secret) =>
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-			typeof secret["name"] === "string" ? [secret["name"]] : [],
+			Predicate.isString(secret["name"]) ? [secret["name"]] : [],
 		),
 		settings: settingsOf(read.version),
 	};
@@ -201,9 +197,7 @@ export class UnreadableError extends Error {
 	override readonly name = "Unreadable";
 }
 
-const isRecord = (value: Json | undefined): value is JsonObject =>
-	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-	typeof value === "object" && value !== null && !Array.isArray(value);
+const isRecord = (value: Json | undefined): value is JsonObject => Predicate.isObject(value);
 
 const arrayOf = (value: Json | undefined, what: string): ReadonlyArray<JsonObject> => {
 	if (!Array.isArray(value) || !value.every(isRecord)) {
@@ -238,10 +232,8 @@ export const latestVersionId = (value: Json | undefined): string => {
 	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
 
 	if (
-		!deployments.every(
-			(each): each is JsonObject & { readonly created_on: string } =>
-				// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-				typeof each["created_on"] === "string",
+		!deployments.every((each): each is JsonObject & { readonly created_on: string } =>
+			Predicate.isString(each["created_on"]),
 		)
 	) {
 		throw new UnreadableError(
@@ -269,8 +261,7 @@ export const latestVersionId = (value: Json | undefined): string => {
 
 	const id = only?.["version_id"];
 
-	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-	if (typeof id !== "string") {
+	if (!Predicate.isString(id)) {
 		throw new UnreadableError(`${what}'s latest deployment gave no version_id`);
 	}
 

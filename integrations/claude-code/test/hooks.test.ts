@@ -392,14 +392,14 @@ describe("when Claude Code's own prompt answers first", () => {
 		 * the event lacks is sent as "".
 		 */
 		const fill = (value: Json, from: JsonObject): Json => {
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, told apart here by typeof: the plugin doesn't depend on Effect, whose Predicate.isString would do it, and this config reports typeof inside a local type guard too.
 			if (typeof value === "string") {
 				return value.replaceAll(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
 					let at: Json | undefined = from;
 
 					for (const key of path.split(".")) {
 						at =
-							// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
+							// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, told apart here by typeof: the plugin doesn't depend on Effect, whose Predicate.isObjectOrArray would do it, and this config reports typeof inside a local type guard too.
 							at !== null && typeof at === "object"
 								? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an object the template reads by key; a read any other way would change what an inherited key gives. SAFETY: `at` is a non-null object here, which the template reads by key.
 									(at as JsonObject)[key]
@@ -410,7 +410,7 @@ describe("when Claude Code's own prompt answers first", () => {
 						return "";
 					}
 
-					// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
+					// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, told apart here by typeof: the plugin doesn't depend on Effect, whose Predicate.isString would do it, and this config reports typeof inside a local type guard too.
 					return typeof at === "string" ? at : JSON.stringify(at);
 				});
 			}
@@ -419,7 +419,7 @@ describe("when Claude Code's own prompt answers first", () => {
 				return value.map((each) => fill(each, from));
 			}
 
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
+			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, told apart here by typeof: the plugin doesn't depend on Effect, whose Predicate.isObjectOrArray would do it, and this config reports typeof inside a local type guard too.
 			if (value !== null && typeof value === "object") {
 				return Object.fromEntries(
 					Object.entries(value).map(([key, each]) => [key, fill(each, from)]),
@@ -524,7 +524,7 @@ describe("when Claude Code's own prompt answers first", () => {
 					.filter((key) => !["event", "session", "agent", "plan"].includes(key))
 					.map((key) => `it sends ${key}, which terminal_answered refuses`),
 				...Object.entries(sent)
-					// oxlint-disable-next-line anti-slop/no-runtime-typeof -- the server takes each field the hook sends only as a string, and this checks the JSON it would send.
+					// oxlint-disable-next-line anti-slop/no-runtime-typeof -- the server takes each field the hook sends only as a string, and this checks the JSON it would send: the plugin doesn't depend on Effect, whose Predicate.isString would do it, and this config reports typeof inside a local type guard too.
 					.filter(([, value]) => typeof value !== "string")
 					.map(([key]) => `its ${key} isn't a string`),
 				...(sent["session"] === from["session_id"] && sent["session"] !== ""

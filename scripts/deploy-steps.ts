@@ -15,6 +15,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { planOf } from "@loopbacktools/server/edge";
 import { inboxOrigin } from "@loopbacktools/server/edge";
+import { Predicate } from "effect";
 import {
 	allPages,
 	changes,
@@ -117,10 +118,7 @@ export const deploy = (
 			// oxlint-disable-next-line typescript/no-unsafe-assignment -- JSON.parse returns any, and what cf prints is JSON, read below and by deploy-plan.ts.
 			const parsed: Json = JSON.parse(ran.stdout);
 
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
-			return typeof parsed === "object" && parsed !== null && "result" in parsed
-				? parsed.result
-				: parsed;
+			return Predicate.isObjectOrArray(parsed) && "result" in parsed ? parsed.result : parsed;
 		} catch {
 			throw new FailedError(`\`cf ${args.join(" ")}\` printed something other than JSON:\n${said}`);
 		}
@@ -190,8 +188,7 @@ export const deploy = (
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the secrets file's JSON, read as an object; checking it would add a refusal.
 			const value = (JSON.parse(text) as JsonObject)["LOOPBACK_TOKENS"];
 
-			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of the secrets file's LOOPBACK_TOKENS; a schema in its place would refuse in other words.
-			return typeof value === "string" ? { tokens: value, from: "file" } : undefined;
+			return Predicate.isString(value) ? { tokens: value, from: "file" } : undefined;
 		}
 
 		for (const line of text.split(/\r?\n/)) {
