@@ -20,8 +20,23 @@ const TOOLS = Object.keys(AGENT_OPERATIONS);
 /** The tools of Loopback's that a hook's text names, in the order `TOOLS` gives them. */
 const toolsIn = (text: string) => TOOLS.filter((tool) => text.includes(tool));
 
+/** The event's JSON a hook reads on stdin: the fields these cases give it. */
+interface HookEvent {
+	readonly cwd?: string;
+	readonly hook_event_name?: string;
+	readonly tool_name?: string;
+	readonly tool_input?: {
+		readonly project: string;
+		readonly questions: ReadonlyArray<{ readonly question: string }>;
+	};
+	readonly permission_mode?: string;
+	readonly last_assistant_message?: string;
+	readonly stop_hook_active?: boolean;
+	readonly background_tasks?: ReadonlyArray<{ readonly description: string }>;
+}
+
 /** What a hook printed, parsed, or `undefined` when it printed nothing and let the event through. */
-const run = (hook: string, input: object): Record<string, unknown> | undefined => {
+const run = (hook: string, input: HookEvent): Record<string, unknown> | undefined => {
 	const result = spawnSync("bash", [join(hooks, hook)], {
 		input: JSON.stringify(input),
 		encoding: "utf8",
@@ -507,7 +522,7 @@ describe("when Claude Code's own prompt answers first", () => {
 });
 
 describe("a turn that ends", () => {
-	const stop = (message: string, more: object = {}) =>
+	const stop = (message: string, more: HookEvent = {}) =>
 		run("stop-if-asking.sh", { cwd: checkout, last_assistant_message: message, ...more });
 
 	it.each([
