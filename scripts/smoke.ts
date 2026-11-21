@@ -42,7 +42,9 @@ const check = async (what: string, test: () => Promise<string | void>) => {
 };
 
 const expect = (condition: boolean, message: string) => {
-	if (!condition) throw new Error(message);
+	if (!condition) {
+		throw new Error(message);
+	}
 };
 
 const json = async (response: Response) => {
@@ -82,8 +84,12 @@ const openAsk = async (
 		prompt: { questions?: { question: string }[] };
 	}[];
 	const found = open.find((ask) => ask.prompt.questions?.[0]?.question === text);
-	if (found !== undefined) return found;
-	if (tries === 0) throw new Error(`The ask "${text}" never opened.`);
+	if (found !== undefined) {
+		return found;
+	}
+	if (tries === 0) {
+		throw new Error(`The ask "${text}" never opened.`);
+	}
 	await new Promise((resolve) => setTimeout(resolve, 200));
 	return openAsk(text, tries - 1);
 };
@@ -101,7 +107,9 @@ const reply = async (ask: AskRef, body: unknown) => {
 /** A 1 KB PNG: the signature, then filler. */
 const png = new Uint8Array(1024);
 png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-for (let index = 8; index < png.length; index += 1) png[index] = index % 251;
+for (let index = 8; index < png.length; index += 1) {
+	png[index] = index % 251;
+}
 
 await check("GET /llms.txt answers 200 text/plain", async () => {
 	const response = await fetch(`${origin}/llms.txt`);

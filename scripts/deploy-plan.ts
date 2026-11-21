@@ -56,17 +56,23 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 	const jwt = given.jwt ?? {};
 	const set = (setting: string) => (jwt[setting] ?? "") !== "";
 	if (set("LOOPBACK_JWKS_URL")) {
-		if (given.tokens !== undefined) return refuse(BOTH_GATES);
+		if (given.tokens !== undefined) {
+			return refuse(BOTH_GATES);
+		}
 		if (observed.secrets.includes("LOOPBACK_TOKENS")) {
 			return refuse(
 				`${BOTH_GATES} ${name} still has LOOPBACK_TOKENS: delete it with \`cf workers secrets delete LOOPBACK_TOKENS --worker ${name}\` to move it behind your login.`,
 			);
 		}
 		const missing = JWT_REQUIRED.find((setting) => !set(setting));
-		if (missing !== undefined) return refuse(missingJwtSetting(missing));
+		if (missing !== undefined) {
+			return refuse(missingJwtSetting(missing));
+		}
 	} else if (given.tokens !== undefined) {
 		const tokens = readTokens(given.tokens);
-		if ("problem" in tokens) return refuse(tokens.problem);
+		if ("problem" in tokens) {
+			return refuse(tokens.problem);
+		}
 	} else if (!observed.secrets.includes("LOOPBACK_TOKENS")) {
 		return refuse(NO_TOKENS);
 	}
@@ -193,7 +199,9 @@ export const secretsOf = (value: unknown): readonly Record<string, unknown>[] =>
  */
 export const latestVersionId = (value: unknown): string => {
 	const what = "`cf workers deployments list`";
-	if (!isRecord(value)) throw new Unreadable(`${what} was not an object with deployments`);
+	if (!isRecord(value)) {
+		throw new Unreadable(`${what} was not an object with deployments`);
+	}
 	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
 	if (deployments.some((each) => typeof each["created_on"] !== "string")) {
 		throw new Unreadable(
@@ -203,7 +211,9 @@ export const latestVersionId = (value: unknown): string => {
 	const latest = deployments.toSorted((a, b) =>
 		String(b["created_on"]).localeCompare(String(a["created_on"])),
 	)[0];
-	if (latest === undefined) throw new Unreadable(`${what} gave no deployment`);
+	if (latest === undefined) {
+		throw new Unreadable(`${what} gave no deployment`);
+	}
 	const versions = arrayOf(latest["versions"], `${what}'s latest deployment's versions`);
 	const [only, ...others] = versions;
 	if (
@@ -215,8 +225,9 @@ export const latestVersionId = (value: unknown): string => {
 		);
 	}
 	const id = only?.["version_id"];
-	if (typeof id !== "string")
+	if (typeof id !== "string") {
 		throw new Unreadable(`${what}'s latest deployment gave no version_id`);
+	}
 	return id;
 };
 
@@ -241,12 +252,15 @@ export const allPages = (
 	const seen = new Set<unknown>();
 	for (let page = 1; ; page++) {
 		const records = read(page);
-		if (records.length === 0) return all;
+		if (records.length === 0) {
+			return all;
+		}
 		for (const record of records) {
 			const id = record["id"];
 			if (id !== undefined) {
-				if (seen.has(id))
+				if (seen.has(id)) {
 					throw new Unreadable(`Page ${page} repeats the record ${JSON.stringify(id)}.`);
+				}
 				seen.add(id);
 			}
 		}
@@ -265,8 +279,12 @@ export const checkDeployed = (
 	kept: string | undefined,
 	gate: "tokens" | "jwt",
 ): string | undefined => {
-	if (!after.holdsSpace) return "the Worker doesn't hold the spaces";
-	if (!after.holdsPerson) return "the Worker doesn't hold each person's store (Person)";
+	if (!after.holdsSpace) {
+		return "the Worker doesn't hold the spaces";
+	}
+	if (!after.holdsPerson) {
+		return "the Worker doesn't hold each person's store (Person)";
+	}
 	if (after.filesBucket === undefined) {
 		return kept === undefined
 			? "it binds no FILES bucket"
@@ -281,7 +299,9 @@ export const checkDeployed = (
 			: "it has no LOOPBACK_TOKENS, so no token signs in";
 	}
 	const missing = JWT_REQUIRED.find((setting) => !(setting in after.settings));
-	if (missing !== undefined) return `it binds no ${missing}, which its JWT gate needs`;
+	if (missing !== undefined) {
+		return `it binds no ${missing}, which its JWT gate needs`;
+	}
 	if (after.secrets.includes("LOOPBACK_TOKENS")) {
 		return "it still has LOOPBACK_TOKENS beside the JWT gate's settings";
 	}
@@ -321,7 +341,9 @@ export const parseArguments = (
 			if (file === undefined || file === "" || file.startsWith("--")) {
 				return refused("--secrets-file needs a file.");
 			}
-			if (secretsFile !== undefined) return refused("--secrets-file is given twice.");
+			if (secretsFile !== undefined) {
+				return refused("--secrets-file is given twice.");
+			}
 			secretsFile = file;
 			continue;
 		}
@@ -386,7 +408,9 @@ export interface Planned {
  * config binds it exactly when the Worker has no assets, so the version's own assets aren't read.
  */
 export const changes = (before: Observed, planned: Planned): readonly string[] => {
-	if (!before.exists) return [];
+	if (!before.exists) {
+		return [];
+	}
 	const lines: string[] = [];
 	const plan = before.settings["LOOPBACK_PLAN"];
 	if (!("LOOPBACK_PLAN" in before.settings)) {

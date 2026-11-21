@@ -22,7 +22,9 @@ const CHROMES = [
 const chromePath = (): string => {
 	const given = process.env["CHROME_PATH"];
 	if (given !== undefined && given !== "") {
-		if (!existsSync(given)) throw new Error(`CHROME_PATH names ${given}, which isn't there.`);
+		if (!existsSync(given)) {
+			throw new Error(`CHROME_PATH names ${given}, which isn't there.`);
+		}
 		return given;
 	}
 	const found = CHROMES.find((path) => existsSync(path));
@@ -92,7 +94,9 @@ export const launch = async (): Promise<Chrome> => {
 			chrome.stderr.on("data", (chunk: Buffer) => {
 				said += chunk.toString();
 				const listening = /DevTools listening on (ws:\/\/\S+)/.exec(said)?.[1];
-				if (listening !== undefined) resolve(listening);
+				if (listening !== undefined) {
+					resolve(listening);
+				}
 			});
 			chrome.once("exit", (code) => reject(new Error(`Chrome exited (${code}):\n${said}`)));
 			chrome.once("error", reject);
@@ -116,13 +120,18 @@ export const launch = async (): Promise<Chrome> => {
 	socket.addEventListener("message", (event) => {
 		const message = JSON.parse(String(event.data)) as Message;
 		if (message.id === undefined) {
-			for (const listener of events) listener(message);
+			for (const listener of events) {
+				listener(message);
+			}
 			return;
 		}
 		const waiting = pending.get(message.id);
 		pending.delete(message.id);
-		if (message.error === undefined) waiting?.resolve(message.result ?? {});
-		else waiting?.reject(new Error(message.error.message));
+		if (message.error === undefined) {
+			waiting?.resolve(message.result ?? {});
+		} else {
+			waiting?.reject(new Error(message.error.message));
+		}
 	});
 	const send = (method: string, params: Record<string, unknown> = {}, sessionId?: string) =>
 		new Promise<Record<string, unknown>>((resolve, reject) => {

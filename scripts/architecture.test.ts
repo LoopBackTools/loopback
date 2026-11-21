@@ -148,8 +148,9 @@ describe("the Worker's parts", () => {
 	it.each(Object.entries(PARTS))("include %s, with code in it", async (_part, { files }) => {
 		const found = await files();
 		expect(found.length).toBeGreaterThan(0);
-		for (const file of found)
+		for (const file of found) {
 			expect((await readFile(join(root, file), "utf8")).trim()).not.toBe("");
+		}
 	});
 
 	it("leave no code in src outside a part", async () => {
@@ -172,7 +173,9 @@ describe("the Worker's parts", () => {
 		const found: string[] = [];
 		for (const file of files) {
 			for (const specifier of await importsOf(file)) {
-				if (allows([RELEASE], specifier)) found.push(`${file} imports ${specifier}`);
+				if (allows([RELEASE], specifier)) {
+					found.push(`${file} imports ${specifier}`);
+				}
 			}
 		}
 		expect(found).toEqual([]);
@@ -183,7 +186,9 @@ describe("the Worker's parts", () => {
 		expect(files.length).toBeGreaterThan(0);
 		const found: string[] = [];
 		for (const file of files) {
-			if (/\bconsole\b/.test(codeOf(await readFile(join(root, file), "utf8")))) found.push(file);
+			if (/\bconsole\b/.test(codeOf(await readFile(join(root, file), "utf8")))) {
+				found.push(file);
+			}
 		}
 		expect(found).toEqual([]);
 	});

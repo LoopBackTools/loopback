@@ -62,10 +62,14 @@ const events = (
 
 /** What a request was: its MCP method, or its route with ids left out, or the object's event. */
 const kindOf = (invocation: Invocation): string => {
-	if (invocation.executionModel === "durableObject") return `DO ${invocation.eventType}`;
+	if (invocation.executionModel === "durableObject") {
+		return `DO ${invocation.eventType}`;
+	}
 	const request = invocation.event?.request;
 	const method = request?.headers?.["mcp-method"];
-	if (method !== undefined) return method;
+	if (method !== undefined) {
+		return method;
+	}
 	const path = new URL(request?.url ?? "http://unknown/").pathname
 		.replace(/\/asks\/[^/]+/, "/asks/:id")
 		.replace(/\/uploads\/.+/, "/uploads/:space/:token")
@@ -75,13 +79,19 @@ const kindOf = (invocation: Invocation): string => {
 
 const groups = new Map<string, { cpu: number[]; wall: number[]; over: number; killed: number }>();
 for (const { $workers: invocation } of events) {
-	if (invocation?.cpuTimeMs === undefined) continue;
+	if (invocation?.cpuTimeMs === undefined) {
+		continue;
+	}
 	const kind = kindOf(invocation);
 	const group = groups.get(kind) ?? { cpu: [], wall: [], over: 0, killed: 0 };
 	group.cpu.push(invocation.cpuTimeMs);
 	group.wall.push(invocation.wallTimeMs ?? 0);
-	if (invocation.cpuTimeMs > 10) group.over += 1;
-	if (invocation.outcome === "exceededCpu") group.killed += 1;
+	if (invocation.cpuTimeMs > 10) {
+		group.over += 1;
+	}
+	if (invocation.outcome === "exceededCpu") {
+		group.killed += 1;
+	}
 	groups.set(kind, group);
 }
 

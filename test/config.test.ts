@@ -22,19 +22,27 @@ const load = async (
 ) => {
 	const saved = { ...process.env };
 	for (const name of Object.keys(process.env)) {
-		if (name.startsWith("LOOPBACK_")) delete process.env[name];
+		if (name.startsWith("LOOPBACK_")) {
+			delete process.env[name];
+		}
 	}
 	// The plan is set, so a load doesn't print the notice a deploy for Free prints.
 	Object.assign(process.env, { LOOPBACK_PLAN: "free", ...settings });
 	try {
 		const { result } = await loadAndParseConfig(resolve(root, path), { isPreview: false, mode });
-		if (!result.success) throw new Error(`${path} doesn't parse: ${String(result.error)}`);
+		if (!result.success) {
+			throw new Error(`${path} doesn't parse: ${String(result.error)}`);
+		}
 		const { worker } = result.data;
-		if (worker === undefined) throw new Error(`${path} declares no Worker`);
+		if (worker === undefined) {
+			throw new Error(`${path} declares no Worker`);
+		}
 		return worker;
 	} finally {
 		for (const name of Object.keys(process.env)) {
-			if (!(name in saved)) delete process.env[name];
+			if (!(name in saved)) {
+				delete process.env[name];
+			}
 		}
 		Object.assign(process.env, saved);
 	}

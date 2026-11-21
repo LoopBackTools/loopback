@@ -9,8 +9,11 @@ const profiles = () => readdirSync(tmpdir()).filter((name) => name.startsWith("l
 const saved = process.env["CHROME_PATH"];
 
 afterEach(() => {
-	if (saved === undefined) delete process.env["CHROME_PATH"];
-	else process.env["CHROME_PATH"] = saved;
+	if (saved === undefined) {
+		delete process.env["CHROME_PATH"];
+	} else {
+		process.env["CHROME_PATH"] = saved;
+	}
 });
 
 describe("the headless Chrome the pages test opens", () => {

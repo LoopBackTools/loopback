@@ -91,7 +91,9 @@ const noGate = (message: string): Gate => {
 /** The JWT gate, from its settings, or no gate for the first required one missing. */
 const jwtGateFrom = (settings: Settings): Gate => {
 	const missing = JWT_REQUIRED.find((name) => valueOf(settings[name]) === undefined);
-	if (missing !== undefined) return noGate(missingJwtSetting(missing));
+	if (missing !== undefined) {
+		return noGate(missingJwtSetting(missing));
+	}
 	// Each is set: the defaults are never taken.
 	const {
 		LOOPBACK_JWKS_URL: jwksUrl = "",
@@ -142,12 +144,20 @@ const inboxSetting = (
  */
 export const gateFrom = (settings: Settings): Gate => {
 	const { problem } = inboxSetting(settings);
-	if (problem !== undefined) return noGate(problem);
+	if (problem !== undefined) {
+		return noGate(problem);
+	}
 	const tokens = settings.LOOPBACK_TOKENS;
 	const jwks = valueOf(settings.LOOPBACK_JWKS_URL);
-	if (valueOf(tokens) !== undefined && jwks !== undefined) return noGate(BOTH_GATES);
-	if (jwks !== undefined) return jwtGateFrom(settings);
-	if (tokens !== undefined) return tokensGate(tokens);
+	if (valueOf(tokens) !== undefined && jwks !== undefined) {
+		return noGate(BOTH_GATES);
+	}
+	if (jwks !== undefined) {
+		return jwtGateFrom(settings);
+	}
+	if (tokens !== undefined) {
+		return tokensGate(tokens);
+	}
 	return tokensRefused(NO_TOKENS);
 };
 
@@ -158,7 +168,9 @@ export const gateFrom = (settings: Settings): Gate => {
  */
 export const peopleFrom = (settings: Settings): People => {
 	const tokens = settings.LOOPBACK_TOKENS;
-	if (valueOf(settings.LOOPBACK_JWKS_URL) !== undefined || tokens === undefined) return NO_PEOPLE;
+	if (valueOf(settings.LOOPBACK_JWKS_URL) !== undefined || tokens === undefined) {
+		return NO_PEOPLE;
+	}
 	return tokensPeople(tokens);
 };
 
@@ -169,6 +181,8 @@ export const peopleFrom = (settings: Settings): People => {
 export const inboxFrom = (settings: Settings): Inbox => {
 	// A value that can't be read is already every call's 500 (gateFrom): it has no origin here.
 	const elsewhere = inboxSetting(settings).origin;
-	if (elsewhere === undefined) return APP_INBOX;
+	if (elsewhere === undefined) {
+		return APP_INBOX;
+	}
 	return inboxAt(elsewhere);
 };

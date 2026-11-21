@@ -59,7 +59,9 @@ const runner = (options: {
 		const account = (deployed ? options.after : undefined) ?? options.before ?? INSTALLED;
 		const [first, second] = args;
 		if (first === "deploy") {
-			if (!args.includes("--dry-run")) deployed = true;
+			if (!args.includes("--dry-run")) {
+				deployed = true;
+			}
 			return { status: 0, stdout: "", stderr: "" };
 		}
 		if (first === "durable-objects") {
@@ -74,8 +76,12 @@ const runner = (options: {
 					: [],
 			);
 		}
-		if (!account.exists) return { status: 1, stdout: "", stderr: "[10007] does not exist" };
-		if (second === "secrets") return ok(account.secrets.map((name) => ({ name })));
+		if (!account.exists) {
+			return { status: 1, stdout: "", stderr: "[10007] does not exist" };
+		}
+		if (second === "secrets") {
+			return ok(account.secrets.map((name) => ({ name })));
+		}
 		if (second === "deployments") {
 			return ok({
 				deployments: [

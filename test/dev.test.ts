@@ -24,7 +24,9 @@ const saved = { ...process.env };
 
 beforeAll(async () => {
 	for (const name of Object.keys(process.env)) {
-		if (name.startsWith("LOOPBACK_")) delete process.env[name];
+		if (name.startsWith("LOOPBACK_")) {
+			delete process.env[name];
+		}
 	}
 	Object.assign(process.env, {
 		LOOPBACK_PLAN: "free",
@@ -38,14 +40,18 @@ beforeAll(async () => {
 	server = await createServer({ root, logLevel: "silent", server: { port: 0, host: "127.0.0.1" } });
 	await server.listen();
 	const address = server.httpServer?.address() as AddressInfo | null;
-	if (address === null || address === undefined) throw new Error("the dev server isn't listening");
+	if (address === null || address === undefined) {
+		throw new Error("the dev server isn't listening");
+	}
 	origin = `http://127.0.0.1:${address.port}`;
 }, 60_000);
 
 afterAll(async () => {
 	await server?.close();
 	for (const name of Object.keys(process.env)) {
-		if (!(name in saved)) delete process.env[name];
+		if (!(name in saved)) {
+			delete process.env[name];
+		}
 	}
 	Object.assign(process.env, saved);
 });

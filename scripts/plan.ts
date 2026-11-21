@@ -7,7 +7,9 @@ import { planOf } from "@loopbacktools/server/edge";
  * to Free unseen.
  */
 export const planNotice = (value: string | undefined): string | undefined => {
-	if (planOf(value) === "paid") return undefined;
+	if (planOf(value) === "paid") {
+		return undefined;
+	}
 	const why =
 		value === undefined || value.trim() === ""
 			? "LOOPBACK_PLAN is not set"

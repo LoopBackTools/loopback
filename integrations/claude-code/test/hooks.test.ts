@@ -360,11 +360,15 @@ describe("when Claude Code's own prompt answers first", () => {
 								? (at as Record<string, unknown>)[key]
 								: undefined;
 					}
-					if (at === undefined || at === null) return "";
+					if (at === undefined || at === null) {
+						return "";
+					}
 					return typeof at === "string" ? at : JSON.stringify(at);
 				});
 			}
-			if (Array.isArray(value)) return value.map((each) => fill(each, from));
+			if (Array.isArray(value)) {
+				return value.map((each) => fill(each, from));
+			}
 			if (value !== null && typeof value === "object") {
 				return Object.fromEntries(
 					Object.entries(value).map(([key, each]) => [key, fill(each, from)]),

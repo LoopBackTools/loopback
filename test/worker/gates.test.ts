@@ -189,7 +189,9 @@ describe("the gate a deployment's settings choose", () => {
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			ask = (await snapshotOf(inbox)).open.find(asking(question));
 		}
-		if (ask === undefined) throw new Error("The ask never opened.");
+		if (ask === undefined) {
+			throw new Error("The ask never opened.");
+		}
 		expect(ask.owner).toBe("person-1");
 
 		const answer = {

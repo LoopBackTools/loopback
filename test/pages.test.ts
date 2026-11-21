@@ -71,13 +71,17 @@ const walk = (folder: string, under = folder): readonly string[] =>
 
 beforeAll(async () => {
 	for (const name of Object.keys(process.env)) {
-		if (name.startsWith("LOOPBACK_")) delete process.env[name];
+		if (name.startsWith("LOOPBACK_")) {
+			delete process.env[name];
+		}
 	}
 	Object.assign(process.env, { LOOPBACK_PLAN: "free", LOOPBACK_TOKENS: JSON.stringify(TOKENS) });
 	const builder = await createBuilder({ root, logLevel: "error" });
 	await builder.buildApp();
 	const assets = builder.environments["client"]?.config.build.outDir;
-	if (assets === undefined) throw new Error("The build has no client environment.");
+	if (assets === undefined) {
+		throw new Error("The build has no client environment.");
+	}
 	files = walk(assets).filter((file) => !["_headers", "_redirects"].includes(file));
 	built = JSON.parse(readFileSync(join(assets, "..", "worker.config.json"), "utf8"));
 	// The build's own Worker and assets, served as `vite preview` serves them, with only the
@@ -92,15 +96,21 @@ beforeAll(async () => {
 		preview: { port: 0, host: "127.0.0.1", open: false },
 	});
 	const address = server.httpServer.address() as AddressInfo | null;
-	if (address === null) throw new Error("The preview server isn't listening.");
+	if (address === null) {
+		throw new Error("The preview server isn't listening.");
+	}
 	origin = `http://127.0.0.1:${address.port}`;
 }, 180_000);
 
 afterAll(async () => {
 	await server?.close();
-	if (state !== "") rmSync(state, { recursive: true, force: true });
+	if (state !== "") {
+		rmSync(state, { recursive: true, force: true });
+	}
 	for (const name of Object.keys(process.env)) {
-		if (!(name in saved)) delete process.env[name];
+		if (!(name in saved)) {
+			delete process.env[name];
+		}
 	}
 	Object.assign(process.env, saved);
 });
@@ -181,7 +191,9 @@ describe("the inbox's page in a browser", () => {
 	});
 
 	it("draws an agent's dot diagram, and refuses its outside image before it leaves the browser", async () => {
-		if (chrome === undefined || outside === undefined) throw new Error("No browser.");
+		if (chrome === undefined || outside === undefined) {
+			throw new Error("No browser.");
+		}
 		const elsewhere = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
 		const image = `${elsewhere}/markdown-image.png`;
 
@@ -218,7 +230,9 @@ describe("the inbox's page in a browser", () => {
 			}[];
 		};
 		const update = snapshot.open.find((ask) => ask.prompt.title === title);
-		if (update === undefined) throw new Error(`The update isn't open: ${JSON.stringify(snapshot)}`);
+		if (update === undefined) {
+			throw new Error(`The update isn't open: ${JSON.stringify(snapshot)}`);
+		}
 
 		// The person opens it with their inbox token, as the sign-in page keeps it.
 		const tab = await chrome.tab();

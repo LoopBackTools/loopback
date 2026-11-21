@@ -18,8 +18,11 @@ const readToken = (): string | null => {
 /** Remembers the token in this browser, or forgets it. */
 const storeToken = (token: string | null) => {
 	try {
-		if (token === null) localStorage.removeItem(TOKEN_KEY);
-		else localStorage.setItem(TOKEN_KEY, token);
+		if (token === null) {
+			localStorage.removeItem(TOKEN_KEY);
+		} else {
+			localStorage.setItem(TOKEN_KEY, token);
+		}
 	} catch {
 		// Storage can be unavailable (a private window); the token then lasts for this tab only.
 	}
@@ -87,7 +90,9 @@ export const session: Session = {
 	useSignedIn: () => {
 		const current = useCurrent();
 		const setToken = useAtomSet(tokenAtom);
-		if (current === null || current === undefined) return current;
+		if (current === null || current === undefined) {
+			return current;
+		}
 		// A page its host signs in has nothing here to sign out of.
 		return current.token === null ? {} : { signOut: () => setToken(null) };
 	},
@@ -104,8 +109,9 @@ export const workspaces: Workspaces = {
 	},
 	useClient: () => {
 		const current = useCurrent();
-		if (current === null || current === undefined)
+		if (current === null || current === undefined) {
 			throw new Error("The inbox opened before the page was signed in.");
+		}
 		return current.client;
 	},
 };

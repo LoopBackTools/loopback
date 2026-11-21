@@ -18,9 +18,13 @@ const CPU_CHECK = "cpu-check";
  * for Free. A deploy that falls back to Free says so (scripts/plan.ts).
  */
 const plan = (mode: string | undefined) => {
-	if (mode === CPU_CHECK) return "free";
+	if (mode === CPU_CHECK) {
+		return "free";
+	}
 	const notice = mode === "development" ? undefined : planNotice(process.env["LOOPBACK_PLAN"]);
-	if (notice !== undefined) console.warn(notice);
+	if (notice !== undefined) {
+		console.warn(notice);
+	}
 	return planOf(process.env["LOOPBACK_PLAN"]);
 };
 
@@ -42,7 +46,9 @@ const bucket = process.env["LOOPBACK_FILES_BUCKET"];
  */
 const inbox = ((value: string | undefined): string | undefined => {
 	const given = value?.trim() ?? "";
-	if (given === "") return undefined;
+	if (given === "") {
+		return undefined;
+	}
 	try {
 		return inboxOrigin(given);
 	} catch (error) {

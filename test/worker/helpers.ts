@@ -29,7 +29,9 @@ export const fetchWorker = async (
 	init: RequestInit = {},
 	settings?: Settings,
 ): Promise<Response> => {
-	if (settings === undefined) return exports.default.fetch(url, init);
+	if (settings === undefined) {
+		return exports.default.fetch(url, init);
+	}
 	const ctx = createExecutionContext();
 	const response = await worker.fetch(new Request(url, init), { ...env, ...settings } as Env, ctx);
 	await waitOnExecutionContext(ctx);
@@ -43,7 +45,9 @@ export const api = (
 ) => {
 	const { token = TOKENS.owner.inbox, settings, ...rest } = init;
 	const headers = new Headers(rest.headers);
-	if (token !== null) headers.set("Authorization", `Bearer ${token}`);
+	if (token !== null) {
+		headers.set("Authorization", `Bearer ${token}`);
+	}
 	return fetchWorker(`${BASE}${path}`, { ...rest, headers }, settings);
 };
 
@@ -102,7 +106,9 @@ export const opened = async (
 ): Promise<Ask> => {
 	for (let attempt = 0; attempt < 100; attempt += 1) {
 		const found = (await snapshotOf(token)).open.find(test);
-		if (found !== undefined) return found;
+		if (found !== undefined) {
+			return found;
+		}
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
 	throw new Error("The ask never opened.");
@@ -128,10 +134,13 @@ export const drain = async (person: string): Promise<void> => {
 				state.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM relay").one().n,
 		);
 	for (let run = 0; run < 10; run += 1) {
-		if ((await waiting()) === 0) return;
+		if ((await waiting()) === 0) {
+			return;
+		}
 		await runDurableObjectAlarm(store);
 	}
 	const left = await waiting();
-	if (left > 0)
+	if (left > 0) {
 		throw new Error(`${person}'s store's relay still holds ${left} rows after ten alarms.`);
+	}
 };

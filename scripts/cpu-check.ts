@@ -91,7 +91,9 @@ const rpc = async (
 	});
 	// Read the body as it streams, cutting it off once it has been held `holdMs`.
 	const reader = (response.body ?? new Response("").body)?.getReader();
-	if (reader === undefined) throw new Error(`${method} answered with no body.`);
+	if (reader === undefined) {
+		throw new Error(`${method} answered with no body.`);
+	}
 	const decoder = new TextDecoder();
 	let body = "";
 	let cut = false;
@@ -107,7 +109,9 @@ const rpc = async (
 			await reader.cancel();
 			break;
 		}
-		if (next.done) break;
+		if (next.done) {
+			break;
+		}
 		body += decoder.decode(next.value, { stream: true });
 	}
 	const messages = (
@@ -161,7 +165,9 @@ const openAsk = async (question: string): Promise<OpenAsk> => {
 			>;
 		};
 		const found = snapshot.open.find((ask) => ask.prompt.questions?.[0]?.question === question);
-		if (found !== undefined) return found;
+		if (found !== undefined) {
+			return found;
+		}
 		await pause(200);
 	}
 	throw new Error(`The ask "${question}" never opened.`);
@@ -172,7 +178,9 @@ const report = (line: string) => console.log(`${new Date().toISOString()}  ${lin
 
 report(`server/discover: ${(await rpc("server/discover", {})).ms} ms`);
 
-for (let i = 0; i < 20; i += 1) await rpc("tools/list", {});
+for (let i = 0; i < 20; i += 1) {
+	await rpc("tools/list", {});
+}
 report("tools/list ×20: done");
 
 const listen = await rpc(
@@ -216,7 +224,9 @@ const ticketText = (
 	.map((block) => block.text ?? "")
 	.join("\n");
 const uploadUrl = /@FILE '([^']+)'/.exec(ticketText)?.[1];
-if (uploadUrl === undefined) throw new Error(`create_upload answered no ticket: ${ticketText}`);
+if (uploadUrl === undefined) {
+	throw new Error(`create_upload answered no ticket: ${ticketText}`);
+}
 const png = Uint8Array.from(
 	atob(
 		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",

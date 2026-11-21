@@ -26,7 +26,9 @@ const server = (file: string) =>
 /** The names an `export { … } from "@loopbacktools/server/core"` line gives, in the order written. */
 const exportLine = (text: string) => {
 	const names = /export \{ ([^}]+) \} from "@loopbacktools\/server\/core"/.exec(text)?.[1];
-	if (names === undefined) throw new Error("No core Worker export line.");
+	if (names === undefined) {
+		throw new Error("No core Worker export line.");
+	}
 	return names.split(",").map((name) => name.trim());
 };
 
@@ -74,7 +76,9 @@ describe("docs/hosting.md, against the vendored server", () => {
  */
 const observabilityBlock = (): unknown => {
 	const block = /^```ts\n(observability: \{[\s\S]*?\n\}),?\n```$/m.exec(written)?.[1];
-	if (block === undefined) throw new Error("docs/hosting.md gives no observability block.");
+	if (block === undefined) {
+		throw new Error("docs/hosting.md gives no observability block.");
+	}
 	return JSON.parse(
 		block
 			.replace(/^observability:\s*/, "")
@@ -90,15 +94,18 @@ const observabilityBlock = (): unknown => {
 const shipped = async () => {
 	const saved = { ...process.env };
 	for (const name of Object.keys(process.env)) {
-		if (name.startsWith("LOOPBACK_")) delete process.env[name];
+		if (name.startsWith("LOOPBACK_")) {
+			delete process.env[name];
+		}
 	}
 	try {
 		const { result } = await loadAndParseConfig(join(root, "cloudflare.config.ts"), {
 			isPreview: false,
 			mode: "development",
 		});
-		if (!result.success)
+		if (!result.success) {
 			throw new Error(`cloudflare.config.ts doesn't parse: ${String(result.error)}`);
+		}
 		return result.data.worker?.observability;
 	} finally {
 		Object.assign(process.env, saved);

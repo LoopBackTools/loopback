@@ -10,7 +10,9 @@ import { defineConfig, type Plugin } from "vite";
  */
 const apiAlone = ((value: string | undefined): boolean => {
 	const given = value?.trim() ?? "";
-	if (given === "") return false;
+	if (given === "") {
+		return false;
+	}
 	try {
 		inboxOrigin(given);
 		return true;

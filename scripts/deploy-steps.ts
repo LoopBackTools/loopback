@@ -78,7 +78,9 @@ export const deploy = (
 		const ran = run(CF, args, { env: environment });
 		const said = `${ran.stdout}${ran.stderr}`;
 		if (ran.status !== 0) {
-			if (about === "worker" && /\b10007\b|does not exist|not found/i.test(said)) return undefined;
+			if (about === "worker" && /\b10007\b|does not exist|not found/i.test(said)) {
+				return undefined;
+			}
 			throw new Failed(`\`cf ${args.join(" ")}\` failed:\n${said}`);
 		}
 		try {
@@ -98,7 +100,9 @@ export const deploy = (
 	 */
 	const currentVersion = (worker: string): Record<string, unknown> | undefined => {
 		const deployments = cf(["workers", "deployments", "list", "--worker", worker], "worker");
-		if (deployments === undefined) return undefined;
+		if (deployments === undefined) {
+			return undefined;
+		}
 		const versionId = latestVersionId(deployments);
 		return versionOf(cf(["workers", "versions", "get", "--worker-id", worker, versionId]));
 	};
@@ -147,8 +151,12 @@ export const deploy = (
 		secrets: { readonly file: string; readonly text: string } | undefined,
 	): { readonly tokens: string; readonly from: "file" | "environment" } | undefined => {
 		const fromEnvironment = environment["LOOPBACK_TOKENS"];
-		if (secrets === undefined) return undefined;
-		if (fromEnvironment !== undefined) return { tokens: fromEnvironment, from: "environment" };
+		if (secrets === undefined) {
+			return undefined;
+		}
+		if (fromEnvironment !== undefined) {
+			return { tokens: fromEnvironment, from: "environment" };
+		}
 		const { text } = secrets;
 		if (text.trimStart().startsWith("{")) {
 			const value = (JSON.parse(text) as Record<string, unknown>)["LOOPBACK_TOKENS"];
@@ -156,7 +164,9 @@ export const deploy = (
 		}
 		for (const line of text.split(/\r?\n/)) {
 			const match = /^\s*(?:export\s+)?LOOPBACK_TOKENS\s*=\s*(.*?)\s*$/.exec(line);
-			if (match?.[1] === undefined) continue;
+			if (match?.[1] === undefined) {
+				continue;
+			}
 			const value = match[1];
 			const quoted = /^(["'])(.*)\1$/.exec(value);
 			const tokens =
@@ -171,7 +181,9 @@ export const deploy = (
 	};
 
 	const parsed = parseArguments(argv);
-	if ("refused" in parsed) throw new Failed(parsed.refused);
+	if ("refused" in parsed) {
+		throw new Failed(parsed.refused);
+	}
 	const { dryRun } = parsed;
 	const name = environment["LOOPBACK_NAME"] || "loopback";
 	const account = environment["CLOUDFLARE_ACCOUNT_ID"];
@@ -215,7 +227,9 @@ export const deploy = (
 	);
 	const behindLogin = (environment["LOOPBACK_JWKS_URL"] ?? "") !== "";
 	const plan = planDeploy(observed, { name, jwt, ...(tokens === undefined ? {} : { tokens }) });
-	if (plan.kind === "refuse") throw new Failed(plan.reason);
+	if (plan.kind === "refuse") {
+		throw new Failed(plan.reason);
+	}
 	const source: TokenSource = behindLogin
 		? { from: "login" }
 		: secrets === undefined
@@ -234,7 +248,9 @@ export const deploy = (
 	};
 	// Upgrading, `cf` refuses rather than provisions a new bucket if the name never reaches the config.
 	const args = plan.filesBucket === undefined ? ["deploy"] : ["deploy", "--no-provision"];
-	if (secrets !== undefined) args.push("--secrets-file", secrets.file);
+	if (secrets !== undefined) {
+		args.push("--secrets-file", secrets.file);
+	}
 
 	if (dryRun) {
 		const built = run(CF, [...args, "--dry-run"], { env, shown: true });
@@ -249,8 +265,9 @@ export const deploy = (
 		...(inbox === undefined ? {} : { inbox }),
 		...(plan.filesBucket === undefined ? {} : { filesBucket: plan.filesBucket }),
 	});
-	if (!observed.exists) say(`${name} doesn't exist yet: there is no current version to compare.`);
-	else if (changed.length === 0) {
+	if (!observed.exists) {
+		say(`${name} doesn't exist yet: there is no current version to compare.`);
+	} else if (changed.length === 0) {
 		say(`Nothing the deploy sets changes from ${name}'s current version.`);
 	} else {
 		say(
@@ -263,7 +280,9 @@ export const deploy = (
 	}
 
 	const done = run(CF, args, { env, shown: true });
-	if (done.status !== 0) throw new Failed("Stopped: `cf deploy` failed. Run the deploy again.");
+	if (done.status !== 0) {
+		throw new Failed("Stopped: `cf deploy` failed. Run the deploy again.");
+	}
 	const after = observe(name);
 	const wrong = checkDeployed(after, plan.filesBucket, behindLogin ? "jwt" : "tokens");
 	say(

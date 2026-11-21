@@ -19,7 +19,9 @@ import {
 /** The first message an accepted event socket receives, after which the socket is closed. */
 const firstFrame = async (response: Response): Promise<{ readonly type?: string }> => {
 	const socket = response.webSocket;
-	if (socket === null) throw new Error(`No socket: HTTP ${response.status}`);
+	if (socket === null) {
+		throw new Error(`No socket: HTTP ${response.status}`);
+	}
 	const arrived = new Promise<{ readonly type?: string }>((resolve) => {
 		socket.addEventListener("message", (event) => resolve(JSON.parse(String(event.data))), {
 			once: true,
