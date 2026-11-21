@@ -54,7 +54,6 @@ export default defineConfig({
 		"anti-slop-effect/no-service-constructor-imports": "error",
 		"anti-slop-effect/prefer-effect-match": "error",
 
-		"no-console": "off", // migrating
 		"quality/no-conditional-empty-object-spread": "off", // migrating
 		"quality/no-known-value-widening": "off", // migrating
 		"quality/no-object-parameters": "off", // migrating
@@ -77,6 +76,17 @@ export default defineConfig({
 			// A test's helper stays inside the describe or test that uses it, next to its cases.
 			files: ["**/*.test.ts", "**/*.test.tsx"],
 			rules: { "unicorn/consistent-function-scoping": "off" },
+		},
+		{
+			// Command-line scripts, whose output is what console prints. console drops a line quietly
+			// when its reader has gone (a closed pipe), where process.stdout.write would throw.
+			files: [
+				"scripts/cpu-check.ts",
+				"scripts/cpu-report.ts",
+				"scripts/deploy.ts",
+				"scripts/smoke.ts",
+			],
+			rules: { "no-console": "off" },
 		},
 	],
 });

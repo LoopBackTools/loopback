@@ -80,6 +80,7 @@ export const deploy = (
 	argv: ReadonlyArray<string>,
 	environment: Readonly<Record<string, string | undefined>>,
 	run: Run,
+	// oxlint-disable-next-line no-console -- the deploy prints what it finds as console.log formats it, the account's objects included.
 	say: Say = console.log,
 ): void => {
 	/**
