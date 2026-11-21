@@ -248,6 +248,17 @@ describe("the account, as `cf` prints it", () => {
 	});
 });
 
+const deployment = (versions: unknown) => ({
+	deployments: [
+		{
+			id: "old",
+			created_on: "2026-11-01T00:00:00Z",
+			versions: [{ version_id: "v0", percentage: 100 }],
+		},
+		{ id: "new", created_on: "2026-11-10T00:00:00Z", versions },
+	],
+});
+
 describe("an account read that can't be trusted stops the deploy", () => {
 	it("refuses a namespaces page that isn't an array, as an envelope that changed would be", () => {
 		expect(() => namespacesPage({ data: [] })).toThrow(Unreadable);
@@ -258,17 +269,6 @@ describe("an account read that can't be trusted stops the deploy", () => {
 	it("refuses a secrets list that isn't an array", () => {
 		expect(() => secretsOf({ data: [{ name: "LOOPBACK_TOKENS" }] })).toThrow(Unreadable);
 		expect(secretsOf([{ name: "LOOPBACK_TOKENS" }])).toEqual([{ name: "LOOPBACK_TOKENS" }]);
-	});
-
-	const deployment = (versions: unknown) => ({
-		deployments: [
-			{
-				id: "old",
-				created_on: "2026-11-01T00:00:00Z",
-				versions: [{ version_id: "v0", percentage: 100 }],
-			},
-			{ id: "new", created_on: "2026-11-10T00:00:00Z", versions },
-		],
 	});
 
 	it("takes the latest deployment's one version, sent all the traffic", () => {
@@ -387,6 +387,11 @@ describe("the account after a deploy", () => {
 	});
 });
 
+const refused = (argv: ReadonlyArray<string>) => {
+	const parsed = parseArguments(argv);
+	return "refused" in parsed ? parsed.refused : undefined;
+};
+
 describe("a deploy's arguments", () => {
 	it("takes none, --dry-run, and a secrets file as --secrets-file <file> or --secrets-file=<file>", () => {
 		expect(parseArguments([])).toEqual({ dryRun: false });
@@ -400,11 +405,6 @@ describe("a deploy's arguments", () => {
 			secretsFile: "~/loopback.secrets",
 		});
 	});
-
-	const refused = (argv: ReadonlyArray<string>) => {
-		const parsed = parseArguments(argv);
-		return "refused" in parsed ? parsed.refused : undefined;
-	};
 
 	it("refuses an argument it doesn't know, with the usage, rather than deploy for real", () => {
 		expect(refused(["--dryrun"])).toBe(`Unknown argument "--dryrun".\n${USAGE}`);

@@ -112,6 +112,9 @@ const shipped = async () => {
 	}
 };
 
+const quoted = (text: string) =>
+	[...text.matchAll(/readonly "?([\w.]+)"?\??:/g)].map((match) => match[1] ?? "");
+
 describe("docs/hosting.md's logs, Issues and traces", () => {
 	it("names every field of the server's log line", () => {
 		const declarations = server("log/line.d.ts");
@@ -119,8 +122,6 @@ describe("docs/hosting.md's logs, Issues and traces", () => {
 			new RegExp(
 				`export (?:interface ${name} extends Fields \\{|type ${name} = \\{)([\\s\\S]*?)\\n\\}`,
 			).exec(declarations)?.[1] ?? "";
-		const quoted = (text: string) =>
-			[...text.matchAll(/readonly "?([\w.]+)"?\??:/g)].map((match) => match[1] ?? "");
 		// Each field a line has, and those any line may carry: a kind of failure, and Loopback's ids.
 		const prefixes = [...body("Fields").matchAll(/\[key: `([\w.]+)\.\$\{string\}`\]/g)].map(
 			(match) => `${match[1] ?? ""}.*`,

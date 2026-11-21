@@ -72,13 +72,13 @@ beforeAll(() => {
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-describe("the project an ask names", () => {
-	const projectFrom = (cwd: string) => {
-		const output = run("ask-through-loopback.sh", { cwd });
-		const hook = output?.["hookSpecificOutput"] as { permissionDecisionReason: string };
-		return /project: "([^"]*)"/.exec(hook.permissionDecisionReason)?.[1];
-	};
+const projectFrom = (cwd: string) => {
+	const output = run("ask-through-loopback.sh", { cwd });
+	const hook = output?.["hookSpecificOutput"] as { permissionDecisionReason: string };
+	return /project: "([^"]*)"/.exec(hook.permissionDecisionReason)?.[1];
+};
 
+describe("the project an ask names", () => {
 	it("is the folder the repository is checked out in, from anywhere inside it", () => {
 		expect(projectFrom(checkout)).toBe("acme");
 		expect(projectFrom(join(checkout, "src"))).toBe("acme");
@@ -93,14 +93,14 @@ describe("the project an ask names", () => {
 	});
 });
 
-describe("as a session starts", () => {
-	const context = (cwd: string) => {
-		const output = run("session-context.sh", { cwd, hook_event_name: "SessionStart" });
-		const hook = output?.["hookSpecificOutput"] as Record<string, string>;
-		expect(hook["hookEventName"]).toBe("SessionStart");
-		return hook["additionalContext"] ?? "";
-	};
+const context = (cwd: string) => {
+	const output = run("session-context.sh", { cwd, hook_event_name: "SessionStart" });
+	const hook = output?.["hookSpecificOutput"] as Record<string, string>;
+	expect(hook["hookEventName"]).toBe("SessionStart");
+	return hook["additionalContext"] ?? "";
+};
 
+describe("as a session starts", () => {
 	it("tells the agent to reach the person through Loopback's tools, naming the project", () => {
 		const text = context(checkout);
 		expect(text).toContain(`project: "acme"`);
@@ -157,6 +157,14 @@ describe("every hook that calls Loopback", () => {
 	});
 });
 
+/** Whether Claude Code runs a matcher's hooks for a tool, read as its hooks reference says. */
+const matches = (matcher: string | undefined, tool: string) =>
+	matcher === undefined || matcher === "" || matcher === "*"
+		? true
+		: /^[\w\s,|-]+$/.test(matcher)
+			? matcher.split(/[|,]/).some((name) => name.trim() === tool)
+			: new RegExp(matcher).test(tool);
+
 describe("plan mode and permission prompts", () => {
 	type Matcher = { matcher: string; hooks: Array<Record<string, unknown>> };
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
@@ -164,13 +172,6 @@ describe("plan mode and permission prompts", () => {
 	};
 	const requests = config.hooks["PermissionRequest"] ?? [];
 
-	/** Whether Claude Code runs a matcher's hooks for a tool, read as its hooks reference says. */
-	const matches = (matcher: string, tool: string) =>
-		matcher === "" || matcher === "*"
-			? true
-			: /^[\w\s,|-]+$/.test(matcher)
-				? matcher.split(/[|,]/).some((name) => name.trim() === tool)
-				: new RegExp(matcher).test(tool);
 	/** The hooks Claude Code runs when it would ask permission for a tool. */
 	const hooksFor = (tool: string) =>
 		requests.filter(({ matcher }) => matches(matcher, tool)).flatMap(({ hooks }) => hooks);
@@ -263,36 +264,29 @@ describe("plan mode and permission prompts", () => {
 	});
 });
 
+/**
+ * Loopback's terminal_answered, as an `mcp_tool` hook calls it for `event`, for ten seconds at
+ * most. What it sends is checked against the server's rules below, not against a copy of it.
+ */
+const answered = (event: string) => ({
+	type: "mcp_tool",
+	server: "loopback",
+	tool: "terminal_answered",
+	timeout: 10,
+	input: expect.objectContaining({ event }),
+});
+
 describe("when Claude Code's own prompt answers first", () => {
 	type Matcher = { matcher?: string; hooks: Array<Record<string, unknown>> };
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<Matcher>>;
 	};
 
-	/** Whether Claude Code runs a matcher's hooks for a tool, read as its hooks reference says. */
-	const matches = (matcher: string | undefined, tool: string) =>
-		matcher === undefined || matcher === "" || matcher === "*"
-			? true
-			: /^[\w\s,|-]+$/.test(matcher)
-				? matcher.split(/[|,]/).some((name) => name.trim() === tool)
-				: new RegExp(matcher).test(tool);
 	/** The hooks Claude Code runs on `event`, for a tool on a tool event. */
 	const hooksOn = (event: string, tool = "") =>
 		(config.hooks[event] ?? [])
 			.filter(({ matcher }) => matches(matcher, tool))
 			.flatMap(({ hooks }) => hooks);
-
-	/**
-	 * Loopback's terminal_answered, as an `mcp_tool` hook calls it for `event`, for ten seconds at
-	 * most. What it sends is checked against the server's rules below, not against a copy of it.
-	 */
-	const answered = (event: string) => ({
-		type: "mcp_tool",
-		server: "loopback",
-		tool: "terminal_answered",
-		timeout: 10,
-		input: expect.objectContaining({ event }),
-	});
 
 	it("sends the plan ExitPlanMode went ahead with", () => {
 		expect(hooksOn("PostToolUse", "ExitPlanMode")).toEqual([answered("plan")]);
@@ -521,10 +515,10 @@ describe("when Claude Code's own prompt answers first", () => {
 	});
 });
 
-describe("a turn that ends", () => {
-	const stop = (message: string, more: HookEvent = {}) =>
-		run("stop-if-asking.sh", { cwd: checkout, last_assistant_message: message, ...more });
+const stop = (message: string, more: HookEvent = {}) =>
+	run("stop-if-asking.sh", { cwd: checkout, last_assistant_message: message, ...more });
 
+describe("a turn that ends", () => {
 	it.each([
 		["a question", "Shall I deploy?"],
 		["a question and what follows it", "Want me to render it? It'd be 1080 wide."],

@@ -62,11 +62,6 @@ export default defineConfig({
 	overrides: [
 		...cloudflare.overrides,
 		{
-			// A test's helper stays inside the describe or test that uses it, next to its cases.
-			files: ["**/*.test.ts", "**/*.test.tsx"],
-			rules: { "unicorn/consistent-function-scoping": "off" },
-		},
-		{
 			// Command-line scripts, whose output is what console prints. console drops a line quietly
 			// when its reader has gone (a closed pipe), where process.stdout.write would throw.
 			files: [
