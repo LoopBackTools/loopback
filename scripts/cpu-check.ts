@@ -16,6 +16,7 @@
 const url = process.env["LOOPBACK_URL"]?.replace(/\/$/, "");
 const agentsToken = process.env["LOOPBACK_AGENTS_TOKEN"];
 const inboxToken = process.env["LOOPBACK_INBOX_TOKEN"];
+
 if (url === undefined || agentsToken === undefined || inboxToken === undefined) {
 	// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stderr.write throws.
 	console.error("Set LOOPBACK_URL, LOOPBACK_AGENTS_TOKEN and LOOPBACK_INBOX_TOKEN.");
@@ -30,10 +31,13 @@ const LISTEN_HOLD_MS = Number(process.env["CPU_CHECK_LISTEN_MS"] ?? 300_000);
 
 /** How long the blocking question waits for its answer: longer waits show the CPU each lap costs. */
 const BLOCKING_WAIT_MS = Number(process.env["CPU_CHECK_WAIT_MS"] ?? 90_000);
+
 /** The agent's credential, on every MCP request. */
 const auth = { Authorization: `Bearer ${agentsToken}` };
+
 /** The person's inbox's, on every API call: only it answers. */
 const inbox = { Authorization: `Bearer ${inboxToken}` };
+
 const pause = (ms: number) =>
 	new Promise((resolve) => {
 		setTimeout(resolve, ms);
@@ -70,6 +74,7 @@ const rpc = async (
 }> => {
 	const id = nextId++;
 	const started = Date.now();
+
 	const headers = {
 		...auth,
 		"Content-Type": "application/json",
@@ -77,11 +82,13 @@ const rpc = async (
 		"MCP-Protocol-Version": "2026-07-28",
 		"Mcp-Method": method,
 	};
+
 	const meta = {
 		"io.modelcontextprotocol/protocolVersion": "2026-07-28",
 		"io.modelcontextprotocol/clientInfo": { name: "cpu-check", version: "1.0.0" },
 		"io.modelcontextprotocol/clientCapabilities": {},
 	};
+
 	const response = await fetch(`${url}/mcp`, {
 		method: "POST",
 		headers: options.name === undefined ? headers : { ...headers, "Mcp-Name": options.name },
@@ -95,32 +102,41 @@ const rpc = async (
 			},
 		}),
 	});
+
 	// Read the body as it streams, cutting it off once it has been held `holdMs`.
 	const reader = (response.body ?? new Response("").body)?.getReader();
+
 	if (reader === undefined) {
 		throw new Error(`${method} answered with no body.`);
 	}
+
 	const decoder = new TextDecoder();
 	let body = "";
 	let cut = false;
 	const deadline = started + (options.holdMs ?? Infinity);
+
 	for (;;) {
 		const left = deadline - Date.now();
+
 		const next = await Promise.race([
 			reader.read(),
 			...(Number.isFinite(left) ? [pause(Math.max(left, 0)).then(() => "cut" as const)] : []),
 		]);
+
 		if (next === "cut") {
 			cut = true;
 			await reader.cancel();
 			break;
 		}
+
 		if (next.done) {
 			break;
 		}
+
 		// oxlint-disable-next-line typescript/no-unsafe-argument -- Node's fetch types a body's chunks as any; they are the bytes TextDecoder takes.
 		body += decoder.decode(next.value, { stream: true });
 	}
+
 	const messages = (
 		body.startsWith("{")
 			? [body]
@@ -133,6 +149,7 @@ const rpc = async (
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an MCP message from the deployment, read as this shape; checking it would add a refusal.
 		return JSON.parse(frame) as Message;
 	});
+
 	return {
 		answer: messages.find((message) => message.id === id),
 		messages,
@@ -144,6 +161,7 @@ const rpc = async (
 const api = (path: string, init: RequestInit = {}) => {
 	const headers = new Headers(init.headers);
 	headers.set("Authorization", inbox.Authorization);
+
 	return fetch(`${url}/api/v1${path}`, { ...init, headers });
 };
 
@@ -177,16 +195,21 @@ const openAsk = async (question: string): Promise<OpenAsk> => {
 				}
 			>;
 		};
+
 		const found = snapshot.open.find((ask) => ask.prompt.questions?.[0]?.question === question);
+
 		if (found !== undefined) {
 			return found;
 		}
+
 		await pause(200);
 	}
+
 	throw new Error(`The ask "${question}" never opened.`);
 };
 
 const run = Date.now().toString(36);
+
 // oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
 const report = (line: string) => console.log(`${new Date().toISOString()}  ${line}`);
 
@@ -195,6 +218,7 @@ report(`server/discover: ${(await rpc("server/discover", {})).ms} ms`);
 for (let i = 0; i < 20; i += 1) {
 	await rpc("tools/list", {});
 }
+
 report("tools/list ×20: done");
 
 const listen = await rpc(
@@ -202,12 +226,14 @@ const listen = await rpc(
 	{ notifications: { toolsListChanged: true } },
 	{ holdMs: LISTEN_HOLD_MS },
 );
+
 report(
 	`subscriptions/listen: ${listen.cut ? "still open, cut" : "closed"} after ${listen.ms} ms, ${listen.messages.length} frames`,
 );
 
 // A blocking question, answered after 90 seconds.
 const blockingQuestion = `CPU check wait ${run}?`;
+
 const blocking = rpc(
 	"tools/call",
 	{
@@ -216,10 +242,15 @@ const blocking = rpc(
 	},
 	{ name: "ask_question", progress: true },
 );
+
 const blockingAsk = await openAsk(blockingQuestion);
+
 await pause(BLOCKING_WAIT_MS);
+
 await reply(blockingAsk, "Answered by the CPU check.");
+
 const waited = await blocking;
+
 report(
 	`blocking wait: ${waited.ms} ms, ${waited.messages.length - 1} progress frames, ${waited.answer?.error === undefined ? "answered" : `error ${waited.answer.error.message}`}`,
 );
@@ -230,25 +261,31 @@ const ticketCall = await rpc(
 	{ name: "create_upload", arguments: { contentType: "image/png" } },
 	{ name: "create_upload" },
 );
+
 // SAFETY: a tool's result content is a list of content blocks.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the tool's result, read as this shape; checking it would add a refusal.
 const ticketContent = ticketCall.answer?.result?.["content"] as
 	| ReadonlyArray<{ readonly text?: string }>
 	| undefined;
+
 const ticketText = (ticketContent ?? []).map((block) => block.text ?? "").join("\n");
 const uploadUrl = /@FILE '([^']+)'/.exec(ticketText)?.[1];
+
 if (uploadUrl === undefined) {
 	throw new Error(`create_upload answered no ticket: ${ticketText}`);
 }
+
 const png = Uint8Array.from(
 	atob(
 		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 	),
 	(c) => c.charCodeAt(0),
 );
+
 const put = await fetch(uploadUrl, {
 	method: "PUT",
 	headers: { "Content-Type": "image/png" },
 	body: png,
 });
+
 report(`upload: HTTP ${put.status}`);

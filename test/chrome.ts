@@ -21,18 +21,23 @@ const CHROMES = [
 
 const chromePath = (): string => {
 	const given = process.env["CHROME_PATH"];
+
 	if (given !== undefined && given !== "") {
 		if (!existsSync(given)) {
 			throw new Error(`CHROME_PATH names ${given}, which isn't there.`);
 		}
+
 		return given;
 	}
+
 	const found = CHROMES.find((path) => existsSync(path));
+
 	if (found === undefined) {
 		throw new Error(
 			`No Chrome to check the inbox's page in: install Chrome, or set CHROME_PATH to one. Looked in ${CHROMES.join(", ")}.`,
 		);
 	}
+
 	return found;
 };
 
@@ -67,6 +72,7 @@ export const launch = async (): Promise<Chrome> => {
 	// Which Chrome first, so a machine without one is told so before anything is made.
 	const path = chromePath();
 	const profile = mkdtempSync(join(tmpdir(), "loopback-chrome-"));
+
 	const chrome = spawn(
 		path,
 		[
@@ -80,24 +86,30 @@ export const launch = async (): Promise<Chrome> => {
 		],
 		{ stdio: ["ignore", "ignore", "pipe"] },
 	);
+
 	const exited = new Promise<void>((resolve) => {
 		chrome.once("exit", () => resolve());
 	});
+
 	const close = async () => {
 		// A Chrome that never started (a failed spawn) has no pid, and never exits.
 		if (chrome.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null) {
 			chrome.kill();
 			await exited;
 		}
+
 		rmSync(profile, { recursive: true, force: true });
 	};
+
 	let socket: WebSocket;
+
 	try {
 		const url = await new Promise<string>((resolve, reject) => {
 			let said = "";
 			chrome.stderr.on("data", (chunk: Buffer) => {
 				said += chunk.toString();
 				const listening = /DevTools listening on (ws:\/\/\S+)/.exec(said)?.[1];
+
 				if (listening !== undefined) {
 					resolve(listening);
 				}
@@ -105,6 +117,7 @@ export const launch = async (): Promise<Chrome> => {
 			chrome.once("exit", (code) => reject(new Error(`Chrome exited (${code}):\n${said}`)));
 			chrome.once("error", reject);
 		});
+
 		socket = new WebSocket(url);
 		await new Promise((resolve, reject) => {
 			socket.addEventListener("open", resolve, { once: true });
@@ -116,30 +129,37 @@ export const launch = async (): Promise<Chrome> => {
 	}
 
 	let last = 0;
+
 	const pending = new Map<
 		number,
 		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		{ resolve: (result: Record<string, unknown>) => void; reject: (error: Error) => void }
 	>();
+
 	const events = new Set<(message: Message) => void>();
 	socket.addEventListener("message", (event) => {
 		// SAFETY: DevTools sends JSON messages in this shape.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a DevTools message, read as this shape; checking it would add a refusal.
 		const message = JSON.parse(String(event.data)) as Message;
+
 		if (message.id === undefined) {
 			for (const listener of events) {
 				listener(message);
 			}
+
 			return;
 		}
+
 		const waiting = pending.get(message.id);
 		pending.delete(message.id);
+
 		if (message.error === undefined) {
 			waiting?.resolve(message.result ?? {});
 		} else {
 			waiting?.reject(new Error(message.error.message));
 		}
 	});
+
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	const send = (method: string, params: Record<string, unknown> = {}, sessionId?: string) =>
 		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
@@ -152,15 +172,19 @@ export const launch = async (): Promise<Chrome> => {
 
 	const tab = async (): Promise<Tab> => {
 		const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+
 		// SAFETY: DevTools answers Target.attachToTarget with the session's id.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- DevTools' reply, read as this shape; checking it would add a refusal.
 		const { sessionId } = (await send("Target.attachToTarget", { targetId, flatten: true })) as {
 			sessionId: string;
 		};
+
 		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- DevTools' JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		const command = (method: string, params: Record<string, unknown> = {}) =>
 			send(method, params, sessionId);
+
 		await command("Page.enable");
+
 		return {
 			goto: async (url) => {
 				const loaded = new Promise<void>((resolve) => {
@@ -170,13 +194,17 @@ export const launch = async (): Promise<Chrome> => {
 							resolve();
 						}
 					};
+
 					events.add(listener);
 				});
+
 				const navigated = await command("Page.navigate", { url });
+
 				// oxlint-disable-next-line anti-slop/no-runtime-typeof -- DevTools names a failed navigation by an errorText string; another check would take other replies as failures.
 				if (typeof navigated["errorText"] === "string") {
 					throw new Error(`${url} didn't load: ${navigated["errorText"]}`);
 				}
+
 				await loaded;
 			},
 			evaluate: async <T>(expression: string) => {
@@ -185,14 +213,17 @@ export const launch = async (): Promise<Chrome> => {
 					awaitPromise: true,
 					returnByValue: true,
 				});
+
 				// SAFETY: DevTools gives exceptionDetails in this shape, when a script throws.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- DevTools' exceptionDetails, read as this shape; checking it would add a refusal.
 				const thrown = evaluated["exceptionDetails"] as
 					| { readonly exception?: { readonly description?: string }; readonly text?: string }
 					| undefined;
+
 				if (thrown !== undefined) {
 					throw new Error(thrown.exception?.description ?? thrown.text ?? "It threw.");
 				}
+
 				// SAFETY: the caller asks for the type the script's value has.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the evaluated value, read as the caller's type; checking it would add a refusal.
 				return (evaluated["result"] as { readonly value?: T }).value as T;

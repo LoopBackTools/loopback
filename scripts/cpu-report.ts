@@ -11,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 
 const [worker, since] = process.argv.slice(2);
+
 if (worker === undefined || since === undefined || Number.isNaN(Date.parse(since))) {
 	// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stderr.write throws.
 	console.error("usage: node scripts/cpu-report.ts <worker name> <ISO time the check started>");
@@ -55,11 +56,13 @@ const out = execFileSync(
 	],
 	{ encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
 );
+
 // SAFETY: the observability query prints its events in this envelope.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the observability query's JSON, read as this shape; checking it would add a refusal.
 const queried = JSON.parse(out) as {
 	readonly events: { readonly events: ReadonlyArray<{ readonly $workers?: Invocation }> };
 };
+
 const events = queried.events.events;
 
 /** What a request was: its MCP method, or its route with ids left out, or the object's event. */
@@ -67,15 +70,19 @@ const kindOf = (invocation: Invocation): string => {
 	if (invocation.executionModel === "durableObject") {
 		return `DO ${invocation.eventType}`;
 	}
+
 	const request = invocation.event?.request;
 	const method = request?.headers?.["mcp-method"];
+
 	if (method !== undefined) {
 		return method;
 	}
+
 	const path = new URL(request?.url ?? "http://unknown/").pathname
 		.replace(/\/asks\/[^/]+/, "/asks/:id")
 		.replace(/\/uploads\/.+/, "/uploads/:space/:token")
 		.replace(/\/files\/.+/, "/files/:id");
+
 	return `${request?.method ?? "?"} ${path}`;
 };
 
@@ -83,25 +90,31 @@ const groups = new Map<
 	string,
 	{ cpu: Array<number>; wall: Array<number>; over: number; killed: number }
 >();
+
 for (const { $workers: invocation } of events) {
 	if (invocation?.cpuTimeMs === undefined) {
 		continue;
 	}
+
 	const kind = kindOf(invocation);
 	const group = groups.get(kind) ?? { cpu: [], wall: [], over: 0, killed: 0 };
 	group.cpu.push(invocation.cpuTimeMs);
 	group.wall.push(invocation.wallTimeMs ?? 0);
+
 	if (invocation.cpuTimeMs > 10) {
 		group.over += 1;
 	}
+
 	if (invocation.outcome === "exceededCpu") {
 		group.killed += 1;
 	}
+
 	groups.set(kind, group);
 }
 
 const percentile = (values: ReadonlyArray<number>, p: number): number => {
 	const sorted = values.toSorted((a, b) => a - b);
+
 	return sorted[Math.min(sorted.length - 1, Math.round((p / 100) * (sorted.length - 1)))] ?? 0;
 };
 
@@ -111,6 +124,7 @@ console.log(
 		"\t",
 	),
 );
+
 for (const [kind, group] of [...groups].toSorted(
 	(a, b) => Math.max(...b[1].cpu) - Math.max(...a[1].cpu),
 )) {

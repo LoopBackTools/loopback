@@ -22,11 +22,14 @@ const plan = (mode: string | undefined) => {
 	if (mode === CPU_CHECK) {
 		return "free";
 	}
+
 	const notice = mode === "development" ? undefined : planNotice(process.env["LOOPBACK_PLAN"]);
+
 	if (notice !== undefined) {
 		// oxlint-disable-next-line no-console -- the deployer's notice, on stderr as console writes it, which drops it quietly if stderr has closed.
 		console.warn(notice);
 	}
+
 	return planOf(process.env["LOOPBACK_PLAN"]);
 };
 
@@ -48,9 +51,11 @@ const bucket = process.env["LOOPBACK_FILES_BUCKET"];
  */
 const inbox = ((value: string | undefined): string | undefined => {
 	const given = value?.trim() ?? "";
+
 	if (given === "") {
 		return undefined;
 	}
+
 	try {
 		return inboxOrigin(given);
 	} catch (error) {
@@ -74,10 +79,12 @@ const JWT_SETTINGS = [
 	"LOOPBACK_NAME_CLAIM",
 	"LOOPBACK_KIND_CLAIM",
 ] as const;
+
 const gate = process.env["LOOPBACK_JWKS_URL"]
 	? Object.fromEntries(
 			JWT_SETTINGS.flatMap((setting) => {
 				const value = process.env[setting];
+
 				return value === undefined || value === "" ? [] : [[setting, bindings.text(value)]];
 			}),
 		)

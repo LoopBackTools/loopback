@@ -28,6 +28,7 @@ beforeAll(async () => {
 			delete process.env[name];
 		}
 	}
+
 	Object.assign(process.env, {
 		LOOPBACK_PLAN: "free",
 		LOOPBACK_TOKENS: JSON.stringify({
@@ -42,19 +43,23 @@ beforeAll(async () => {
 	// SAFETY: a server listening on a TCP port has an AddressInfo address.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a listening HTTP server's address, an AddressInfo; checking it would add a refusal.
 	const address = server.httpServer?.address() as AddressInfo | null;
+
 	if (address === null || address === undefined) {
 		throw new Error("the dev server isn't listening");
 	}
+
 	origin = `http://127.0.0.1:${address.port}`;
 }, 60_000);
 
 afterAll(async () => {
 	await server?.close();
+
 	for (const name of Object.keys(process.env)) {
 		if (!(name in saved)) {
 			delete process.env[name];
 		}
 	}
+
 	Object.assign(process.env, saved);
 });
 

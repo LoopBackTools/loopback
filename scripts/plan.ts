@@ -10,9 +10,11 @@ export const planNotice = (value: string | undefined): string | undefined => {
 	if (planOf(value) === "paid") {
 		return undefined;
 	}
+
 	const why =
 		value === undefined || value.trim() === ""
 			? "LOOPBACK_PLAN is not set"
 			: `LOOPBACK_PLAN is "${value}"`;
+
 	return `Deploying Loopback for Workers Free (${why}): a blocking question waits 10 minutes, then asks the agent to call again. On Workers Paid, deploy with LOOPBACK_PLAN=paid every time.`;
 };

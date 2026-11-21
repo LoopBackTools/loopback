@@ -22,6 +22,7 @@ export const directives = (policy: string | null) =>
 	Object.fromEntries(
 		(policy ?? "").split(";").flatMap((directive) => {
 			const [name, ...sources] = directive.trim().split(/\s+/);
+
 			return name === undefined || name === "" ? [] : [[name, sources] as const];
 		}),
 	);

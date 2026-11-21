@@ -45,6 +45,7 @@ beforeEach(() => {
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
 		// oxlint-disable-next-line @nkzw/no-instanceof -- fetch is given a string, a URL or a Request: only a class or typeof check tells a Request apart, and new Request(input) would take its body from the real fetch.
 		const url = input instanceof Request ? input.url : String(input);
+
 		return url === JWKS_URL ? Response.json(jwks) : real(input, init);
 	});
 });
@@ -78,6 +79,7 @@ describe("the gate a deployment's settings choose", () => {
 				credential,
 			});
 		}
+
 		expect((await whoami("b".repeat(64), {})).status).toBe(401);
 		// It takes credentials from no authorization server.
 		expect((await fetchWorker(`${ORIGIN}/.well-known/oauth-protected-resource`)).status).toBe(404);
@@ -141,12 +143,15 @@ describe("the gate a deployment's settings choose", () => {
 				token: await token(claims),
 				settings,
 			});
+
 		expect((await answer({ kind: "person" })).status).toBe(404);
+
 		for (const claims of [{}, { kind: "agent" }, { kind: "Person" }, { kind: true }]) {
 			const refused = await answer(claims);
 			expect(refused.status, JSON.stringify(claims)).toBe(403);
 			expect(await refused.json()).toMatchObject({ code: "reply.not_a_person" });
 		}
+
 		// LOOPBACK_KIND_CLAIM names the claim, when the login puts it under another name.
 		const elsewhere = { ...JWT, LOOPBACK_KIND_CLAIM: "loopback_kind" };
 		expect((await answer({ loopback_kind: "person" }, elsewhere)).status).toBe(404);
@@ -169,6 +174,7 @@ describe("the gate a deployment's settings choose", () => {
 			}),
 		);
 		const question = "Approve the plan you wrote yourself?";
+
 		const call = agent.callTool({
 			name: "ask_question",
 			arguments: {
@@ -176,18 +182,23 @@ describe("the gate a deployment's settings choose", () => {
 				project: "self-host",
 			},
 		});
+
 		const snapshotOf = async (bearer: string): Promise<Snapshot> =>
 			(await api("/snapshot", { token: bearer, settings: JWT })).json();
+
 		let ask = (await snapshotOf(inbox)).open.find(asking(question));
+
 		for (let attempt = 0; ask === undefined && attempt < 100; attempt += 1) {
 			await new Promise((resolve) => {
 				setTimeout(resolve, 50);
 			});
 			ask = (await snapshotOf(inbox)).open.find(asking(question));
 		}
+
 		if (ask === undefined) {
 			throw new Error("The ask never opened.");
 		}
+
 		expect(ask.owner).toBe("person-1");
 
 		const answer = {
@@ -195,20 +206,24 @@ describe("the gate a deployment's settings choose", () => {
 			version: 1,
 			answers: [{ question: "1", selected: ["Yes"] }],
 		} as const;
+
 		const refused = await api(`/asks/${ask.id}/reply?owner=person-1`, {
 			...json(answer),
 			token: agents,
 			settings: JWT,
 		});
+
 		expect(refused.status).toBe(403);
 		expect(await refused.json()).toMatchObject({ code: "reply.not_a_person" });
 		// The ask is still open, waiting on the person, whose own token answers it.
 		expect((await snapshotOf(inbox)).open.find(asking(question))?.id).toBe(ask.id);
+
 		const answered = await api(`/asks/${ask.id}/reply?owner=person-1`, {
 			...json(answer),
 			token: inbox,
 			settings: JWT,
 		});
+
 		expect(answered.status).toBe(200);
 		expect(textOf(await call)).toContain('Question 1: "Yes"');
 		await agent.close();
@@ -224,6 +239,7 @@ describe("the gate a deployment's settings choose", () => {
 			...JWT,
 			LOOPBACK_TOKENS: JSON.stringify(TOKENS),
 		});
+
 		expect(response.status).toBe(500);
 		expect(await response.json()).toEqual(
 			notConfigured(
@@ -294,6 +310,7 @@ describe("the gate a deployment's settings choose", () => {
 			},
 			{ LOOPBACK_TOKENS: undefined },
 		);
+
 		expect(response.status).toBe(500);
 		expect(await response.json()).toMatchObject({
 			code: "server.not_configured",

@@ -17,6 +17,7 @@ const TOKENS = JSON.stringify({
 		agents: "3c2d1e0f5a4b69788796a5b4c3d2e1f00f1e2d3c4b",
 	},
 });
+
 const ACCOUNT = { CLOUDFLARE_ACCOUNT_ID: "abc123" };
 
 /** A command the deploy ran: the program's file name and its arguments, with what it was given. */
@@ -52,19 +53,25 @@ const runner = (options: {
 }) => {
 	const calls: Array<Called> = [];
 	let deployed = false;
+
 	const run = (command: string, args: ReadonlyArray<string>, given: RunOptions = {}): Ran => {
 		calls.push({ command: basename(command), args, options: given });
+
 		if (basename(command) === "vitest") {
 			return { status: options.release ?? 0, stdout: "release check output", stderr: "" };
 		}
+
 		const account = (deployed ? options.after : undefined) ?? options.before ?? INSTALLED;
 		const [first, second] = args;
+
 		if (first === "deploy") {
 			if (!args.includes("--dry-run")) {
 				deployed = true;
 			}
+
 			return { status: 0, stdout: "", stderr: "" };
 		}
+
 		if (first === "durable-objects") {
 			return ok(
 				args.includes("1") && account.exists
@@ -77,12 +84,15 @@ const runner = (options: {
 					: [],
 			);
 		}
+
 		if (!account.exists) {
 			return { status: 1, stdout: "", stderr: "[10007] does not exist" };
 		}
+
 		if (second === "secrets") {
 			return ok(account.secrets.map((name) => ({ name })));
 		}
+
 		if (second === "deployments") {
 			return ok({
 				deployments: [
@@ -90,6 +100,7 @@ const runner = (options: {
 				],
 			});
 		}
+
 		if (second === "versions") {
 			return ok({
 				bindings: [
@@ -105,8 +116,10 @@ const runner = (options: {
 				],
 			});
 		}
+
 		throw new Error(`The deploy ran something unexpected: ${command} ${args.join(" ")}`);
 	};
+
 	return { run, calls };
 };
 
@@ -117,20 +130,24 @@ const deployWith = (
 	run: ReturnType<typeof runner>["run"],
 ) => {
 	const said: Array<string> = [];
+
 	const result = (() => {
 		try {
 			deploy(argv, { ...ACCOUNT, ...settings }, run, (...parts) => said.push(parts.join(" ")));
+
 			return undefined;
 		} catch (error) {
 			return error;
 		}
 	})();
+
 	return { failed: result, said: said.join("\n") };
 };
 
 const secretsFile = (text: string) => {
 	const file = join(mkdtempSync(join(tmpdir(), "loopback-deploy-")), "loopback.secrets");
 	writeFileSync(file, text);
+
 	return file;
 };
 
@@ -224,11 +241,13 @@ describe("a dry run", () => {
 	it("for a fresh install, builds with no bucket named, so the deploy provisions one", () => {
 		const file = secretsFile(JSON.stringify({ LOOPBACK_TOKENS: TOKENS }));
 		const { run, calls } = runner({ before: { exists: false, secrets: [] } });
+
 		const { failed, said } = deployWith(
 			["--dry-run", "--secrets-file", file],
 			{ LOOPBACK_FILES_BUCKET: "someone-elses-bucket" },
 			run,
 		);
+
 		expect(failed).toBeUndefined();
 		const built = calls.find(isDeploy);
 		expect(built?.args).toEqual(["deploy", "--secrets-file", file, "--dry-run"]);
@@ -248,11 +267,13 @@ describe("a dry run", () => {
 
 	it("shows the inbox's assets going when LOOPBACK_INBOX_URL is set", () => {
 		const { run } = runner({});
+
 		const { said } = deployWith(
 			["--dry-run"],
 			{ LOOPBACK_PLAN: "paid", LOOPBACK_INBOX_URL: "https://inbox.example" },
 			run,
 		);
+
 		expect(said).toMatch(/- Assets: our inbox stops being served here/);
 	});
 });

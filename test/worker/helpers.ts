@@ -32,9 +32,11 @@ export const fetchWorker = async (
 	if (settings === undefined) {
 		return exports.default.fetch(url, init);
 	}
+
 	const ctx = createExecutionContext();
 	const response = await worker.fetch(new Request(url, init), { ...env, ...settings }, ctx);
 	await waitOnExecutionContext(ctx);
+
 	return response;
 };
 
@@ -45,9 +47,11 @@ export const api = (
 ) => {
 	const { token = TOKENS.owner.inbox, settings, ...rest } = init;
 	const headers = new Headers(rest.headers);
+
 	if (token !== null) {
 		headers.set("Authorization", `Bearer ${token}`);
 	}
+
 	return fetchWorker(`${BASE}${path}`, { ...rest, headers }, settings);
 };
 
@@ -78,6 +82,7 @@ export const connect = async (options: { readonly token?: string } = {}) => {
 			},
 		}),
 	);
+
 	return client;
 };
 
@@ -90,9 +95,11 @@ export const textOf = (result: { readonly content?: unknown }) =>
 /** The inbox `token` opens, read as the inbox reads it first. */
 export const snapshotOf = async (token: string = TOKENS.owner.inbox): Promise<Snapshot> => {
 	const response = await api("/snapshot", { token });
+
 	if (response.status !== 200) {
 		throw new Error(`The snapshot answered ${response.status}: ${await response.text()}`);
 	}
+
 	return response.json();
 };
 
@@ -106,13 +113,16 @@ export const opened = async (
 ): Promise<Ask> => {
 	for (let attempt = 0; attempt < 100; attempt += 1) {
 		const found = (await snapshotOf(token)).open.find(test);
+
 		if (found !== undefined) {
 			return found;
 		}
+
 		await new Promise((resolve) => {
 			setTimeout(resolve, 50);
 		});
 	}
+
 	throw new Error("The ask never opened.");
 };
 
@@ -129,19 +139,24 @@ export const asking = (question: string) => (ask: Ask) =>
 export const drain = async (person: string): Promise<void> => {
 	const { space } = await (await api("/whoami")).json<{ readonly space: string }>();
 	const store = exports.Person.getByName(JSON.stringify([space, person]));
+
 	const waiting = () =>
 		runInDurableObject(
 			store,
 			(_object, state) =>
 				state.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM relay").one().n,
 		);
+
 	for (let run = 0; run < 10; run += 1) {
 		if ((await waiting()) === 0) {
 			return;
 		}
+
 		await runDurableObjectAlarm(store);
 	}
+
 	const left = await waiting();
+
 	if (left > 0) {
 		throw new Error(`${person}'s store's relay still holds ${left} rows after ten alarms.`);
 	}

@@ -17,6 +17,7 @@ const hooks = join(import.meta.dirname, "..", "hooks");
  * release's agent operations, each one an MCP tool of the same name.
  */
 const TOOLS = Object.keys(AGENT_OPERATIONS);
+
 /** The tools of Loopback's that a hook's text names, in the order `TOOLS` gives them. */
 const toolsIn = (text: string) => TOOLS.filter((tool) => text.includes(tool));
 
@@ -42,8 +43,10 @@ const run = (hook: string, input: HookEvent): Record<string, unknown> | undefine
 		input: JSON.stringify(input),
 		encoding: "utf8",
 	});
+
 	expect(result.stderr).toBe("");
 	expect(result.status).toBe(0);
+
 	// SAFETY: a hook prints one JSON object, or nothing when it lets the event through.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what a hook prints, read as a JSON object; checking it would add a refusal. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	return result.stdout === "" ? undefined : (JSON.parse(result.stdout) as Record<string, unknown>);
@@ -56,6 +59,7 @@ const git = (cwd: string, ...args: Array<string>) =>
 	});
 
 let root: string;
+
 /** A repository's main checkout, a worktree of it elsewhere, and a folder in no repository. */
 let checkout: string;
 let worktree: string;
@@ -80,6 +84,7 @@ const projectFrom = (cwd: string) => {
 	// SAFETY: ask-through-loopback.sh denies with its reason in hookSpecificOutput.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
 	const hook = output?.["hookSpecificOutput"] as { permissionDecisionReason: string };
+
 	return /project: "([^"]*)"/.exec(hook.permissionDecisionReason)?.[1];
 };
 
@@ -104,6 +109,7 @@ const context = (cwd: string) => {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
 	const hook = output?.["hookSpecificOutput"] as Record<string, string>;
 	expect(hook["hookEventName"]).toBe("SessionStart");
+
 	return hook["additionalContext"] ?? "";
 };
 
@@ -153,6 +159,7 @@ describe("every hook that calls Loopback", () => {
 		// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		hooks: Record<string, Array<{ hooks: Array<Record<string, unknown>> }>>;
 	};
+
 	/** The tool each `mcp_tool` hook calls, on every event. */
 	const called = Object.values(config.hooks).flatMap((matchers) =>
 		matchers
@@ -178,11 +185,13 @@ const matches = (matcher: string | undefined, tool: string) =>
 describe("plan mode and permission prompts", () => {
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	type Matcher = { matcher: string; hooks: Array<Record<string, unknown>> };
+
 	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
 		hooks: Record<string, Array<Matcher>>;
 	};
+
 	const requests = config.hooks["PermissionRequest"] ?? [];
 
 	/** The hooks Claude Code runs when it would ask permission for a tool. */
@@ -271,6 +280,7 @@ describe("plan mode and permission prompts", () => {
 			tool_input: { project: "acme", questions: [{ question: "Which port?" }] },
 			permission_mode: "plan",
 		};
+
 		expect(run("allow-loopback.sh", input)).toEqual({
 			hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } },
 		});
@@ -292,6 +302,7 @@ const answered = (event: string) => ({
 describe("when Claude Code's own prompt answers first", () => {
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	type Matcher = { matcher?: string; hooks: Array<Record<string, unknown>> };
+
 	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
@@ -353,6 +364,7 @@ describe("when Claude Code's own prompt answers first", () => {
 						(hook["input"] as Record<string, unknown>)["event"] === "turn",
 				),
 		);
+
 		expect(turns.map(([event]) => event)).toEqual(["Stop"]);
 	});
 
@@ -383,6 +395,7 @@ describe("when Claude Code's own prompt answers first", () => {
 			if (typeof value === "string") {
 				return value.replaceAll(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
 					let at: unknown = from;
+
 					for (const key of path.split(".")) {
 						at =
 							// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
@@ -391,22 +404,27 @@ describe("when Claude Code's own prompt answers first", () => {
 									(at as Record<string, unknown>)[key]
 								: undefined;
 					}
+
 					if (at === undefined || at === null) {
 						return "";
 					}
+
 					// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 					return typeof at === "string" ? at : JSON.stringify(at);
 				});
 			}
+
 			if (Array.isArray(value)) {
 				return value.map((each) => fill(each, from));
 			}
+
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- Claude Code fills in any JSON by its kind, and only typeof tells a string or an object apart there.
 			if (value !== null && typeof value === "object") {
 				return Object.fromEntries(
 					Object.entries(value).map(([key, each]) => [key, fill(each, from)]),
 				);
 			}
+
 			return value;
 		};
 
@@ -498,6 +516,7 @@ describe("when Claude Code's own prompt answers first", () => {
 			// SAFETY: tool_response, where an event has one, is an object.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the event's tool_response, read as this shape; checking it would add a refusal. And it is a hook's JSON, or hooks.json's, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 			const response = from["tool_response"] as Record<string, unknown> | undefined;
+
 			return [
 				...(rules === undefined ? [`"${event}" is no event terminal_answered takes`] : []),
 				...Object.keys(sent)
@@ -588,9 +607,11 @@ describe("a turn that ends", () => {
 		// SAFETY: the stop hook blocks a question with its reason.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
 		const reason = (stop("Shall I deploy?") as { reason: string }).reason;
+
 		for (const tool of ["ask_question", "request_review", "request_action"]) {
 			expect(reason).toContain(`${tool} tool`);
 		}
+
 		expect(toolsIn(reason)).toEqual(["ask_question", "request_review", "request_action"]);
 	});
 

@@ -55,11 +55,14 @@ const TOKENS = {
 };
 
 let server: PreviewServer | undefined;
+
 /** Where the preview keeps its Durable Objects and buckets: a folder of its own, not `pnpm dev`'s. */
 let state = "";
 let origin = "";
+
 /** Every file the build wrote for the assets, as the path it is served at. */
 let files: ReadonlyArray<string> = [];
+
 /** The part of the Worker's config the build writes that these tests read. */
 interface Built {
 	readonly assets?: { readonly runWorkerFirst?: ReadonlyArray<string> };
@@ -83,13 +86,16 @@ beforeAll(async () => {
 			delete process.env[name];
 		}
 	}
+
 	Object.assign(process.env, { LOOPBACK_PLAN: "free", LOOPBACK_TOKENS: JSON.stringify(TOKENS) });
 	const builder = await createBuilder({ root, logLevel: "error" });
 	await builder.buildApp();
 	const assets = builder.environments["client"]?.config.build.outDir;
+
 	if (assets === undefined) {
 		throw new Error("The build has no client environment.");
 	}
+
 	files = walk(assets).filter((file) => !["_headers", "_redirects"].includes(file));
 	built = JSON.parse(readFileSync(join(assets, "..", "worker.config.json"), "utf8"));
 	// The build's own Worker and assets, served as `vite preview` serves them, with only the
@@ -106,22 +112,27 @@ beforeAll(async () => {
 	// SAFETY: a server listening on a TCP port has an AddressInfo address.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a listening HTTP server's address, an AddressInfo; checking it would add a refusal.
 	const address = server.httpServer.address() as AddressInfo | null;
+
 	if (address === null) {
 		throw new Error("The preview server isn't listening.");
 	}
+
 	origin = `http://127.0.0.1:${address.port}`;
 }, 180_000);
 
 afterAll(async () => {
 	await server?.close();
+
 	if (state !== "") {
 		rmSync(state, { recursive: true, force: true });
 	}
+
 	for (const name of Object.keys(process.env)) {
 		if (!(name in saved)) {
 			delete process.env[name];
 		}
 	}
+
 	Object.assign(process.env, saved);
 });
 
@@ -130,7 +141,9 @@ const navigate = async (path: string) => {
 	const response = await fetch(`${origin}${path}`, {
 		headers: { Accept: "text/html", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
 	});
+
 	await response.arrayBuffer();
+
 	return response;
 };
 
@@ -187,6 +200,7 @@ describe("the inbox's page in a browser", () => {
 			"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 			"base64",
 		);
+
 		outside = createServer((request, response) => {
 			reached.push(`${request.method} ${request.url}`);
 			response.writeHead(200, { "Content-Type": "image/png" }).end(picture);
@@ -208,6 +222,7 @@ describe("the inbox's page in a browser", () => {
 		if (chrome === undefined || outside === undefined) {
 			throw new Error("No browser.");
 		}
+
 		// SAFETY: a server listening on a TCP port has an AddressInfo address.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a listening HTTP server's address, an AddressInfo; checking it would add a refusal.
 		const elsewhere = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
@@ -221,6 +236,7 @@ describe("the inbox's page in a browser", () => {
 			}),
 		);
 		const title = "The policy, in a browser";
+
 		const sent = await agent.callTool({
 			name: "send_update",
 			arguments: {
@@ -232,8 +248,10 @@ describe("the inbox's page in a browser", () => {
 				],
 			},
 		});
+
 		await agent.close();
 		expect(sent.isError).toBeFalsy();
+
 		// SAFETY: the API answers /snapshot with its open asks.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the snapshot, read as this shape; checking it would add a refusal.
 		const snapshot = (await (
@@ -247,7 +265,9 @@ describe("the inbox's page in a browser", () => {
 				readonly prompt: { readonly title?: string };
 			}>;
 		};
+
 		const update = snapshot.open.find((ask) => ask.prompt.title === title);
+
 		if (update === undefined) {
 			throw new Error(`The update isn't open: ${JSON.stringify(snapshot)}`);
 		}
@@ -273,6 +293,7 @@ describe("the inbox's page in a browser", () => {
 			readonly settled: boolean;
 			readonly violations: ReadonlyArray<{ readonly directive: string; readonly blocked: string }>;
 		};
+
 		const look = `(() => {
 			const drawn = [...document.querySelectorAll("*")]
 				.flatMap((element) => element.shadowRoot ? [...element.shadowRoot.querySelectorAll("svg text")] : [])
@@ -285,7 +306,9 @@ describe("the inbox's page in a browser", () => {
 				violations: window.violations,
 			};
 		})()`;
+
 		let shown = await tab.evaluate<Shown>(look);
+
 		for (let tries = 0; tries < 120 && (shown.drawn.length === 0 || !shown.settled); tries += 1) {
 			await new Promise((resolve) => {
 				setTimeout(resolve, 250);

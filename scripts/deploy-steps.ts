@@ -71,6 +71,7 @@ interface SecretsFile {
 /** The secrets file's text, from its path with a leading `~/` read as the home folder. */
 const readSecrets = (given: string): SecretsFile => {
 	const file = resolve(given.startsWith("~/") ? join(homedir(), given.slice(2)) : given);
+
 	try {
 		return { file, text: readFileSync(file, "utf8") };
 	} catch (error) {
@@ -100,14 +101,18 @@ export const deploy = (
 	const cf = (args: ReadonlyArray<string>, about: "account" | "worker" = "account"): unknown => {
 		const ran = run(CF, args, { env: environment });
 		const said = `${ran.stdout}${ran.stderr}`;
+
 		if (ran.status !== 0) {
 			if (about === "worker" && /\b10007\b|does not exist|not found/i.test(said)) {
 				return undefined;
 			}
+
 			throw new FailedError(`\`cf ${args.join(" ")}\` failed:\n${said}`);
 		}
+
 		try {
 			const parsed: unknown = JSON.parse(ran.stdout);
+
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 			return typeof parsed === "object" && parsed !== null && "result" in parsed
 				? // SAFETY: the check before it has just held `result` to be in `parsed`.
@@ -126,16 +131,20 @@ export const deploy = (
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, or the secrets file holds, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	const currentVersion = (worker: string): Record<string, unknown> | undefined => {
 		const deployments = cf(["workers", "deployments", "list", "--worker", worker], "worker");
+
 		if (deployments === undefined) {
 			return undefined;
 		}
+
 		const versionId = latestVersionId(deployments);
+
 		return versionOf(cf(["workers", "versions", "get", "--worker-id", worker, versionId]));
 	};
 
 	/** What the account holds of the deployment named `name`. */
 	const observe = (name: string): Observed => {
 		const secrets = cf(["workers", "secrets", "list", "--worker", name], "worker");
+
 		return observedFrom(name, {
 			namespaces: allPages((page) =>
 				namespacesPage(
@@ -163,54 +172,70 @@ export const deploy = (
 		secrets: SecretsFile | undefined,
 	): { readonly tokens: string; readonly from: "file" | "environment" } | undefined => {
 		const fromEnvironment = environment["LOOPBACK_TOKENS"];
+
 		if (secrets === undefined) {
 			return undefined;
 		}
+
 		if (fromEnvironment !== undefined) {
 			return { tokens: fromEnvironment, from: "environment" };
 		}
+
 		const { text } = secrets;
+
 		if (text.trimStart().startsWith("{")) {
 			// SAFETY: a secrets file that starts with { is a JSON object for cf deploy.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the secrets file's JSON, read as an object; checking it would add a refusal. And it is what cf prints, or the secrets file holds, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 			const value = (JSON.parse(text) as Record<string, unknown>)["LOOPBACK_TOKENS"];
+
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of the secrets file's LOOPBACK_TOKENS; a schema in its place would refuse in other words.
 			return typeof value === "string" ? { tokens: value, from: "file" } : undefined;
 		}
+
 		for (const line of text.split(/\r?\n/)) {
 			const match = /^\s*(?:export\s+)?LOOPBACK_TOKENS\s*=\s*(.*?)\s*$/.exec(line);
+
 			if (match?.[1] === undefined) {
 				continue;
 			}
+
 			const value = match[1];
 			const quoted = /^(["'])(.*)\1$/.exec(value);
+
 			const tokens =
 				quoted?.[2] === undefined
 					? value
 					: quoted[1] === '"'
 						? quoted[2].replaceAll(String.raw`\"`, '"')
 						: quoted[2];
+
 			return { tokens, from: "file" };
 		}
+
 		return undefined;
 	};
 
 	const parsed = parseArguments(argv);
+
 	if ("refused" in parsed) {
 		throw new FailedError(parsed.refused);
 	}
+
 	const { dryRun } = parsed;
 	const name = environment["LOOPBACK_NAME"] || "loopback";
 	const account = environment["CLOUDFLARE_ACCOUNT_ID"];
+
 	if (account === undefined || account === "") {
 		throw new FailedError(
 			"CLOUDFLARE_ACCOUNT_ID is not set. Set it to the account to deploy to, so the deploy reads and changes that account and no other.",
 		);
 	}
+
 	const secrets = parsed.secretsFile === undefined ? undefined : readSecrets(parsed.secretsFile);
 	const given = tokensIn(secrets);
 	const tokens = given?.tokens;
 	let inbox: string | undefined;
+
 	try {
 		const named = environment["LOOPBACK_INBOX_URL"]?.trim() ?? "";
 		inbox = named === "" ? undefined : inboxOrigin(named);
@@ -221,15 +246,18 @@ export const deploy = (
 	}
 
 	const release = run(VITEST, RELEASE_CHECK, { env: environment });
+
 	if (release.status !== 0) {
 		throw new FailedError(
 			`The install isn't the release vendor/SOURCE pins, so the deploy stops before it reads the account. Run \`pnpm install --frozen-lockfile\`, then deploy again. The release check said:\n${release.stdout}${release.stderr}`,
 		);
 	}
+
 	say("The install is the release vendor/SOURCE pins.");
 
 	const observed = observe(name);
 	say(`What the account holds of ${name}:`, observed);
+
 	const jwt = Object.fromEntries(
 		[
 			"LOOPBACK_JWKS_URL",
@@ -240,11 +268,14 @@ export const deploy = (
 			"LOOPBACK_KIND_CLAIM",
 		].map((setting) => [setting, environment[setting]]),
 	);
+
 	const behindLogin = (environment["LOOPBACK_JWKS_URL"] ?? "") !== "";
 	const plan = planDeploy(observed, tokens === undefined ? { name, jwt } : { name, jwt, tokens });
+
 	if (plan.kind === "refuse") {
 		throw new FailedError(plan.reason);
 	}
+
 	const source: TokenSource = behindLogin
 		? { from: "login" }
 		: secrets === undefined
@@ -252,33 +283,41 @@ export const deploy = (
 			: given === undefined
 				? { from: "worker", file: secrets.file }
 				: { from: given.from, file: secrets.file };
+
 	say(planLine(name, account, plan.filesBucket, source));
 
 	// What `cf deploy` runs with: the plan's bucket, or none, so it provisions one.
 	const { LOOPBACK_FILES_BUCKET: _, ...rest } = environment;
 	const named = { ...rest, LOOPBACK_NAME: name };
+
 	const env =
 		plan.filesBucket === undefined ? named : { ...named, LOOPBACK_FILES_BUCKET: plan.filesBucket };
+
 	// Upgrading, `cf` refuses rather than provisions a new bucket if the name never reaches the config.
 	const args = plan.filesBucket === undefined ? ["deploy"] : ["deploy", "--no-provision"];
+
 	if (secrets !== undefined) {
 		args.push("--secrets-file", secrets.file);
 	}
 
 	if (dryRun) {
 		const built = run(CF, [...args, "--dry-run"], { env, shown: true });
+
 		if (built.status !== 0) {
 			throw new FailedError(
 				"Stopped: `cf deploy --dry-run` failed, so the build or its config is wrong.",
 			);
 		}
 	}
+
 	const deploying = { plan: planOf(environment["LOOPBACK_PLAN"]) };
 	const linked = inbox === undefined ? deploying : { ...deploying, inbox };
+
 	const changed = changes(
 		observed,
 		plan.filesBucket === undefined ? linked : { ...linked, filesBucket: plan.filesBucket },
 	);
+
 	if (!observed.exists) {
 		say(`${name} doesn't exist yet: there is no current version to compare.`);
 	} else if (changed.length === 0) {
@@ -288,24 +327,30 @@ export const deploy = (
 			`What changes from ${name}'s current version:\n${changed.map((line) => `- ${line}`).join("\n")}`,
 		);
 	}
+
 	if (dryRun) {
 		say("Dry run: nothing was deployed.");
+
 		return;
 	}
 
 	const done = run(CF, args, { env, shown: true });
+
 	if (done.status !== 0) {
 		throw new FailedError("Stopped: `cf deploy` failed. Run the deploy again.");
 	}
+
 	const after = observe(name);
 	const wrong = checkDeployed(after, plan.filesBucket, behindLogin ? "jwt" : "tokens");
 	say(
 		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space, ${after.holdsPerson ? "holds" : "does not hold"} Person, and binds ${after.filesBucket ?? "no FILES bucket"}.`,
 	);
+
 	if (wrong !== undefined) {
 		throw new FailedError(
 			`The deploy ran, but ${wrong}: ${JSON.stringify(after)}. Stop, and report it.`,
 		);
 	}
+
 	say(`Deployed ${name}.`);
 };

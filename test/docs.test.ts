@@ -14,8 +14,10 @@ import { describe, expect, it } from "vitest";
  */
 
 const root = resolve(import.meta.dirname, "..");
+
 /** The doc as written, its code blocks as they are. */
 const written = readFileSync(join(root, "docs/hosting.md"), "utf8");
+
 /** The doc's text, its line breaks and indents read as single spaces, as a reader reads them. */
 const hosting = written.replaceAll(/\s+/g, " ");
 
@@ -26,9 +28,11 @@ const server = (file: string) =>
 /** The names an `export { … } from "@loopbacktools/server/core"` line gives, in the order written. */
 const exportLine = (text: string) => {
 	const names = /export \{ ([^}]+) \} from "@loopbacktools\/server\/core"/.exec(text)?.[1];
+
 	if (names === undefined) {
 		throw new Error("No core Worker export line.");
 	}
+
 	return names.split(",").map((name) => name.trim());
 };
 
@@ -36,6 +40,7 @@ describe("docs/hosting.md, against the vendored server", () => {
 	it("gives the core Worker's exports as the server's own declarations do, each one exported", () => {
 		const declarations = server("core/index.d.ts");
 		expect(exportLine(hosting)).toEqual(exportLine(declarations));
+
 		const exported = [...declarations.matchAll(/^export \{ ([^}]+) \}/gm)].flatMap((match) =>
 			(match[1] ?? "").split(",").map(
 				(part) =>
@@ -45,6 +50,7 @@ describe("docs/hosting.md, against the vendored server", () => {
 						.pop() ?? "",
 			),
 		);
+
 		expect(exported).toEqual(expect.arrayContaining(exportLine(hosting)));
 	});
 
@@ -61,11 +67,13 @@ describe("docs/hosting.md, against the vendored server", () => {
 		const fields = [...(access ?? "").matchAll(/readonly (\w+):/g)].map((match) => match[1]);
 		expect(fields.length).toBeGreaterThan(0);
 		const caller = /as the caller, `\{ ([^`]+) \}`/.exec(hosting)?.[1] ?? "";
+
 		const named = caller
 			.replaceAll(/\{[^}]*\}/g, "")
 			.split(",")
 			.map((part) => part.replace(/:.*$/, "").trim())
 			.filter((part) => part !== "");
+
 		expect(named).toEqual(fields);
 	});
 });
@@ -77,9 +85,11 @@ describe("docs/hosting.md, against the vendored server", () => {
  */
 const observabilityBlock = () => {
 	const block = /^```ts\n(observability: \{[\s\S]*?\n\}),?\n```$/m.exec(written)?.[1];
+
 	if (block === undefined) {
 		throw new Error("docs/hosting.md gives no observability block.");
 	}
+
 	return InputWorkerSchema.shape.observability.parse(
 		JSON.parse(
 			block
@@ -96,19 +106,23 @@ const observabilityBlock = () => {
  */
 const shipped = async () => {
 	const saved = { ...process.env };
+
 	for (const name of Object.keys(process.env)) {
 		if (name.startsWith("LOOPBACK_")) {
 			delete process.env[name];
 		}
 	}
+
 	try {
 		const { result } = await loadAndParseConfig(join(root, "cloudflare.config.ts"), {
 			isPreview: false,
 			mode: "development",
 		});
+
 		if (!result.success) {
 			throw new Error(`cloudflare.config.ts doesn't parse: ${String(result.error)}`);
 		}
+
 		return result.data.worker?.observability;
 	} finally {
 		Object.assign(process.env, saved);
@@ -121,14 +135,17 @@ const quoted = (text: string) =>
 describe("docs/hosting.md's logs, Issues and traces", () => {
 	it("names every field of the server's log line", () => {
 		const declarations = server("log/line.d.ts");
+
 		const body = (name: string) =>
 			new RegExp(
 				`export (?:interface ${name} extends Fields \\{|type ${name} = \\{)([\\s\\S]*?)\\n\\}`,
 			).exec(declarations)?.[1] ?? "";
+
 		// Each field a line has, and those any line may carry: a kind of failure, and Loopback's ids.
 		const prefixes = [...body("Fields").matchAll(/\[key: `([\w.]+)\.\$\{string\}`\]/g)].map(
 			(match) => `${match[1] ?? ""}.*`,
 		);
+
 		const fields = [...quoted(body("Line")), ...quoted(body("Fields")), ...prefixes];
 		expect(fields).toEqual(
 			expect.arrayContaining(["message", "event", "error.type", "loopback.*"]),
@@ -143,9 +160,11 @@ describe("docs/hosting.md's logs, Issues and traces", () => {
 			// SAFETY: the server's event names are strings: this only widens them.
 			named.filter((event) => !(Object.values(EVENTS) as Array<string>).includes(event ?? "")),
 		).toEqual([]);
+
 		const services = [...server("log/server.js").matchAll(/name: "([^"]+)"/g)].map(
 			(match) => match[1] ?? "",
 		);
+
 		expect(services.length).toBeGreaterThan(0);
 		expect(services.filter((service) => !hosting.includes(`\`${service}\``))).toEqual([]);
 	});

@@ -19,17 +19,21 @@ import {
 /** The first message an accepted event socket receives, after which the socket is closed. */
 const firstFrame = async (response: Response): Promise<{ readonly type?: string }> => {
 	const socket = response.webSocket;
+
 	if (socket === null) {
 		throw new Error(`No socket: HTTP ${response.status}`);
 	}
+
 	const arrived = new Promise<{ readonly type?: string }>((resolve) => {
 		socket.addEventListener("message", (event) => resolve(JSON.parse(String(event.data))), {
 			once: true,
 		});
 	});
+
 	socket.accept();
 	const frame = await arrived;
 	socket.close();
+
 	return frame;
 };
 
@@ -57,6 +61,7 @@ describe("the Worker", () => {
 			},
 			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
 		});
+
 		expect(response.status).toBe(401);
 		expect(response.headers.get("WWW-Authenticate")).toBe('Bearer realm="loopback"');
 		expect(await response.json()).toMatchObject({ code: "auth.unauthorized" });
@@ -65,6 +70,7 @@ describe("the Worker", () => {
 	it("hands an agent the reply the person gave through the API, from the core in the Worker", async () => {
 		const client = await connect();
 		const question = "Ship it as one Worker?";
+
 		const call = client.callTool({
 			name: "ask_question",
 			arguments: {
@@ -72,12 +78,15 @@ describe("the Worker", () => {
 				project: "self-host",
 			},
 		});
+
 		const ask = await opened(asking(question));
+
 		const replied = await reply(ask, {
 			outcome: "answered",
 			version: 1,
 			answers: [{ question: "1", selected: ["Yes"], text: "One deploy." }],
 		});
+
 		expect(replied.status).toBe(200);
 		const result = await call;
 		expect(result.isError).toBeFalsy();
@@ -91,10 +100,12 @@ describe("the Worker", () => {
 
 	it("stores an image an agent uploads, and serves it back to the person whose store holds it", async () => {
 		const client = await connect();
+
 		const issued = await client.callTool({
 			name: "create_upload",
 			arguments: { contentType: "image/png" },
 		});
+
 		expect(issued.isError).toBeFalsy();
 		// The ticket is the tool's text: the upload's id, then the command that uploads to its address.
 		const text = textOf(issued);
@@ -103,11 +114,13 @@ describe("the Worker", () => {
 		expect(uploadId).not.toBe("");
 		expect(uploadUrl.startsWith(`${BASE}/uploads/default/`)).toBe(true);
 		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 		const stored = await fetchWorker(uploadUrl, {
 			method: "PUT",
 			body: png,
 			headers: { "Content-Type": "image/png" },
 		});
+
 		expect(stored.status).toBe(201);
 		// In the owner's store, as their agent uploaded it there: read back by naming them.
 		const file = await api(`/files/${uploadId}${ownerQuery({ id: uploadId, owner: "owner" })}`);
@@ -134,6 +147,7 @@ describe("the Worker", () => {
 				Authorization: `Bearer ${TOKENS.owner.inbox}`,
 			},
 		});
+
 		expect(opened.status).toBe(101);
 		expect((await firstFrame(opened)).type).toBe("snapshot");
 
@@ -141,12 +155,14 @@ describe("the Worker", () => {
 		const issued = await api("/events/tickets?feed=workspace", { method: "POST" });
 		expect(issued.status).toBe(201);
 		const { ticket } = await issued.json<{ ticket: string }>();
+
 		const ticketed = await fetchWorker(`${BASE}/events`, {
 			headers: {
 				Upgrade: "websocket",
 				"Sec-WebSocket-Protocol": `loopback.v1, loopback.ticket.${ticket}`,
 			},
 		});
+
 		expect(ticketed.status).toBe(101);
 		expect((await firstFrame(ticketed)).type).toBe("snapshot");
 	});
@@ -171,10 +187,12 @@ describe("the Worker's people", () => {
 	it("keeps each person's asks in their own store", async () => {
 		const client = await connect({ token: TOKENS.owner.agents });
 		const question = "Kept in the owner's store?";
+
 		const call = client.callTool({
 			name: "ask_question",
 			arguments: { questions: [{ question }], project: "self-host" },
 		});
+
 		const ask = await opened(asking(question));
 		expect(ask.owner).toBe("owner");
 		const adas = await snapshotOf(TOKENS.ada.inbox);
@@ -199,10 +217,12 @@ describe("the Worker's people", () => {
 		const made = await api("/groups", { ...json({ name: "Backend" }), token: TOKENS.ada.inbox });
 		expect(made.status).toBe(201);
 		expect(await made.json()).toMatchObject({ name: "Backend", members: [] });
+
 		const refused = await api("/groups", {
 			...json({ name: "Backend" }),
 			token: TOKENS.ada.agents,
 		});
+
 		expect(refused.status).toBe(403);
 		expect(await refused.json()).toEqual({
 			code: "reply.not_a_person",
@@ -213,6 +233,7 @@ describe("the Worker's people", () => {
 	it("shares an ask with a group, and its people find it and answer it", async () => {
 		const client = await connect({ token: TOKENS.owner.agents });
 		const question = "Shared with the reviewers?";
+
 		const call = client.callTool({
 			name: "ask_question",
 			arguments: {
@@ -220,25 +241,30 @@ describe("the Worker's people", () => {
 				project: "self-host",
 			},
 		});
+
 		const ask = await opened(asking(question));
 		const made = await api("/groups", json({ name: "Reviewers" }));
 		expect(made.status).toBe(201);
 		const group = await made.json<{ readonly id: string }>();
 		const filled = await api(`/groups/${group.id}/members`, json({ members: ["ada"] }, "PUT"));
 		expect(filled.status).toBe(200);
+
 		const shared = await api(
 			`/asks/${ask.id}/audience${ownerQuery(ask)}`,
 			json({ workspace: false, groups: [group.id], canDecide: true }, "PUT"),
 		);
+
 		expect(shared.status).toBe(200);
 		await drain("owner");
 		const found = await opened(asking(question), TOKENS.ada.inbox);
 		expect(found).toMatchObject({ id: ask.id, owner: "owner" });
+
 		const answered = await reply(
 			found,
 			{ outcome: "answered", version: 1, answers: [{ question: "1", selected: ["Yes"] }] },
 			TOKENS.ada.inbox,
 		);
+
 		expect(answered.status).toBe(200);
 		const result = await call;
 		expect(result.isError).toBeFalsy();

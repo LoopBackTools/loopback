@@ -38,6 +38,7 @@ const spawned: Run = (command, args, { env = process.env, shown = false } = {}) 
 		env,
 		stdio: shown ? "inherit" : "pipe",
 	});
+
 	return { status: ran.status, stdout: ran.stdout ?? "", stderr: ran.stderr ?? "" };
 };
 

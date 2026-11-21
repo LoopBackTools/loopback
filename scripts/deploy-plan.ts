@@ -55,21 +55,26 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 	const name = given.name ?? "loopback";
 	const jwt = given.jwt ?? {};
 	const set = (setting: string) => (jwt[setting] ?? "") !== "";
+
 	if (set("LOOPBACK_JWKS_URL")) {
 		if (given.tokens !== undefined) {
 			return refuse(BOTH_GATES);
 		}
+
 		if (observed.secrets.includes("LOOPBACK_TOKENS")) {
 			return refuse(
 				`${BOTH_GATES} ${name} still has LOOPBACK_TOKENS: delete it with \`cf workers secrets delete LOOPBACK_TOKENS --worker ${name}\` to move it behind your login.`,
 			);
 		}
+
 		const missing = JWT_REQUIRED.find((setting) => !set(setting));
+
 		if (missing !== undefined) {
 			return refuse(missingJwtSetting(missing));
 		}
 	} else if (given.tokens !== undefined) {
 		const tokens = readTokens(given.tokens);
+
 		if ("problem" in tokens) {
 			return refuse(tokens.problem);
 		}
@@ -82,11 +87,13 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 			`${name} exists but holds no Space namespace, which no deploy leaves, and deploying would give it new spaces beside whatever it held. Stop, and report it with the output of \`cf durable-objects namespaces list\`.`,
 		);
 	}
+
 	if (observed.holdsSpace && observed.filesBucket === undefined) {
 		return refuse(
 			`${name} holds the spaces but binds no FILES bucket, so a deploy would leave their images behind. Stop, and report it.`,
 		);
 	}
+
 	return observed.filesBucket === undefined
 		? { kind: "deploy" }
 		: { kind: "deploy", filesBucket: observed.filesBucket };
@@ -96,9 +103,11 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 const bindingsOf = (version: Record<string, unknown> | undefined) => {
 	const bindings = version?.["bindings"];
+
 	if (!Array.isArray(bindings)) {
 		return [];
 	}
+
 	// SAFETY: cf lists a version's bindings as records.
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	return bindings as ReadonlyArray<Record<string, unknown>>;
@@ -111,9 +120,11 @@ const bindingsOf = (version: Record<string, unknown> | undefined) => {
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 export const filesBucketOf = (version: Record<string, unknown> | undefined): string | undefined => {
 	const bindings = bindingsOf(version);
+
 	const files = bindings.find(
 		(binding) => binding["name"] === "FILES" && binding["type"] === "r2_bucket",
 	);
+
 	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	return typeof files?.["bucket_name"] === "string" ? files["bucket_name"] : undefined;
 };
@@ -127,6 +138,7 @@ export const settingsOf = (
 	version: Record<string, unknown> | undefined,
 ): Readonly<Record<string, string | undefined>> => {
 	const bindings = bindingsOf(version);
+
 	return Object.fromEntries(
 		bindings.flatMap((binding) =>
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
@@ -169,11 +181,13 @@ export interface Read {
 /** What the account holds of the deployment named `name`, from what `cf` printed. */
 export const observedFrom = (name: string, read: Read): Observed => {
 	const filesBucket = filesBucketOf(read.version);
+
 	const held = {
 		exists: read.version !== undefined,
 		holdsSpace: holdersOf(read.namespaces, "Space").has(name),
 		holdsPerson: holdersOf(read.namespaces, "Person").has(name),
 	};
+
 	const kept = {
 		secrets: read.secrets.flatMap((secret) =>
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
@@ -181,6 +195,7 @@ export const observedFrom = (name: string, read: Read): Observed => {
 		),
 		settings: settingsOf(read.version),
 	};
+
 	return filesBucket === undefined ? { ...held, ...kept } : { ...held, filesBucket, ...kept };
 };
 
@@ -205,6 +220,7 @@ const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unk
 			`${what} was not a list of records: ${JSON.stringify(value)?.slice(0, 200)}`,
 		);
 	}
+
 	return value;
 };
 
@@ -226,24 +242,31 @@ export const secretsOf = (value: unknown): ReadonlyArray<Record<string, unknown>
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- what cf printed, unknown until this reads it; a schema in its place would refuse in other words.
 export const latestVersionId = (value: unknown): string => {
 	const what = "`cf workers deployments list`";
+
 	if (!isRecord(value)) {
 		throw new UnreadableError(`${what} was not an object with deployments`);
 	}
+
 	const deployments = arrayOf(value["deployments"], `${what}'s deployments`);
+
 	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	if (deployments.some((each) => typeof each["created_on"] !== "string")) {
 		throw new UnreadableError(
 			`${what} gave a deployment with no created_on, so the latest can't be told`,
 		);
 	}
+
 	const latest = deployments.toSorted((a, b) =>
 		String(b["created_on"]).localeCompare(String(a["created_on"])),
 	)[0];
+
 	if (latest === undefined) {
 		throw new UnreadableError(`${what} gave no deployment`);
 	}
+
 	const versions = arrayOf(latest["versions"], `${what}'s latest deployment's versions`);
 	const [only, ...others] = versions;
+
 	if (
 		others.length > 0 ||
 		(only !== undefined && only["percentage"] !== undefined && only["percentage"] !== 100)
@@ -252,11 +275,14 @@ export const latestVersionId = (value: unknown): string => {
 			`The latest deployment is split between versions, so no one version is current: ${JSON.stringify(versions)}`,
 		);
 	}
+
 	const id = only?.["version_id"];
+
 	// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 	if (typeof id !== "string") {
 		throw new UnreadableError(`${what}'s latest deployment gave no version_id`);
 	}
+
 	return id;
 };
 
@@ -268,6 +294,7 @@ export const versionOf = (value: unknown): Record<string, unknown> => {
 			`\`cf workers versions get\` printed no bindings at its top level: ${JSON.stringify(value)?.slice(0, 200)}`,
 		);
 	}
+
 	return value;
 };
 
@@ -283,20 +310,26 @@ export const allPages = (
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	const all: Array<Record<string, unknown>> = [];
 	const seen = new Set<unknown>();
+
 	for (let page = 1; ; page++) {
 		const records = read(page);
+
 		if (records.length === 0) {
 			return all;
 		}
+
 		for (const record of records) {
 			const id = record["id"];
+
 			if (id !== undefined) {
 				if (seen.has(id)) {
 					throw new UnreadableError(`Page ${page} repeats the record ${JSON.stringify(id)}.`);
 				}
+
 				seen.add(id);
 			}
 		}
+
 		all.push(...records);
 	}
 };
@@ -315,29 +348,37 @@ export const checkDeployed = (
 	if (!after.holdsSpace) {
 		return "the Worker doesn't hold the spaces";
 	}
+
 	if (!after.holdsPerson) {
 		return "the Worker doesn't hold each person's store (Person)";
 	}
+
 	if (after.filesBucket === undefined) {
 		return kept === undefined
 			? "it binds no FILES bucket"
 			: `it binds no FILES bucket, not ${kept}`;
 	}
+
 	if (kept !== undefined && after.filesBucket !== kept) {
 		return `it binds ${after.filesBucket} as FILES, not ${kept}`;
 	}
+
 	if (gate === "tokens") {
 		return after.secrets.includes("LOOPBACK_TOKENS")
 			? undefined
 			: "it has no LOOPBACK_TOKENS, so no token signs in";
 	}
+
 	const missing = JWT_REQUIRED.find((setting) => !(setting in after.settings));
+
 	if (missing !== undefined) {
 		return `it binds no ${missing}, which its JWT gate needs`;
 	}
+
 	if (after.secrets.includes("LOOPBACK_TOKENS")) {
 		return "it still has LOOPBACK_TOKENS beside the JWT gate's settings";
 	}
+
 	return undefined;
 };
 
@@ -364,30 +405,38 @@ export const parseArguments = (
 ): Arguments | { readonly refused: string } => {
 	let dryRun = false;
 	let secretsFile: string | undefined;
+
 	for (let at = 0; at < argv.length; at++) {
 		const argument = argv[at] ?? "";
+
 		if (argument === "--dry-run") {
 			dryRun = true;
 			continue;
 		}
+
 		if (argument === "--secrets-file" || argument.startsWith("--secrets-file=")) {
 			const file =
 				argument === "--secrets-file" ? argv[++at] : argument.slice("--secrets-file=".length);
+
 			if (file === undefined || file === "" || file.startsWith("--")) {
 				return refused("--secrets-file needs a file.");
 			}
+
 			if (secretsFile !== undefined) {
 				return refused("--secrets-file is given twice.");
 			}
+
 			secretsFile = file;
 			continue;
 		}
+
 		return refused(
 			argument === "--mode" || argument.startsWith("--mode=")
 				? `Unknown argument "${argument}". The CPU check's copy is deployed with \`pnpm exec cf deploy --mode cpu-check\` (README, "Free or Paid").`
 				: `Unknown argument "${argument}".`,
 		);
 	}
+
 	return secretsFile === undefined ? { dryRun } : { dryRun, secretsFile };
 };
 
@@ -410,6 +459,7 @@ export const planLine = (
 ): string => {
 	const bucket =
 		filesBucket === undefined ? "provisioning its bucket" : `keeping the bucket ${filesBucket}`;
+
 	const from =
 		tokens.from === "file"
 			? `uploading tokens from ${tokens.file}`
@@ -420,6 +470,7 @@ export const planLine = (
 					: tokens.file === undefined
 						? "keeping the Worker's tokens"
 						: `keeping the Worker's tokens, as ${tokens.file} holds no LOOPBACK_TOKENS`;
+
 	return `The plan: deploy ${name} to account ${account}, ${bucket}, ${from}.`;
 };
 
@@ -446,8 +497,10 @@ export const changes = (before: Observed, planned: Planned): ReadonlyArray<strin
 	if (!before.exists) {
 		return [];
 	}
+
 	const lines: Array<string> = [];
 	const plan = before.settings["LOOPBACK_PLAN"];
+
 	if (!("LOOPBACK_PLAN" in before.settings)) {
 		lines.push(`LOOPBACK_PLAN: unset → "${planned.plan}"`);
 	} else if (plan === undefined) {
@@ -458,6 +511,7 @@ export const changes = (before: Observed, planned: Planned): ReadonlyArray<strin
 
 	const apiAlone = "LOOPBACK_INBOX_URL" in before.settings;
 	const inbox = before.settings["LOOPBACK_INBOX_URL"];
+
 	if (!apiAlone && planned.inbox !== undefined) {
 		lines.push(
 			`Assets: our inbox stops being served here; the Worker serves the API alone, linking to ${planned.inbox}`,
@@ -479,5 +533,6 @@ export const changes = (before: Observed, planned: Planned): ReadonlyArray<strin
 	} else if (before.filesBucket !== planned.filesBucket) {
 		lines.push(`FILES: ${before.filesBucket ?? "none"} → ${planned.filesBucket}`);
 	}
+
 	return lines;
 };

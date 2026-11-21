@@ -22,17 +22,23 @@ const pinOf = (repo: string): Pin => {
 	const lines = readFileSync(resolve(root, "vendor/SOURCE"), "utf8")
 		.split("\n")
 		.filter((line) => line.startsWith(`${repo} `));
+
 	const [line, ...others] = lines;
+
 	if (line === undefined || others.length > 0) {
 		throw new Error(`vendor/SOURCE must have one line for ${repo}, not ${lines.length}`);
 	}
+
 	const fields = LINE.exec(line)?.groups;
+
 	if (fields?.["version"] === undefined || fields["commit"] === undefined) {
 		throw new Error(`vendor/SOURCE's line for ${repo} is not "<repo> <commit> <pin>": ${line}`);
 	}
+
 	if (fields["packed"] !== fields["commit"]) {
 		throw new Error(`vendor/SOURCE's line for ${repo} names two commits: ${line}`);
 	}
+
 	return {
 		version: fields["version"],
 		commit: fields["commit"],

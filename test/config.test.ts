@@ -21,22 +21,29 @@ const load = async (
 	mode = "production",
 ) => {
 	const saved = { ...process.env };
+
 	for (const name of Object.keys(process.env)) {
 		if (name.startsWith("LOOPBACK_")) {
 			delete process.env[name];
 		}
 	}
+
 	// The plan is set, so a load doesn't print the notice a deploy for Free prints.
 	Object.assign(process.env, { LOOPBACK_PLAN: "free", ...settings });
+
 	try {
 		const { result } = await loadAndParseConfig(resolve(root, path), { isPreview: false, mode });
+
 		if (!result.success) {
 			throw new Error(`${path} doesn't parse: ${String(result.error)}`);
 		}
+
 		const { worker } = result.data;
+
 		if (worker === undefined) {
 			throw new Error(`${path} declares no Worker`);
 		}
+
 		return worker;
 	} finally {
 		for (const name of Object.keys(process.env)) {
@@ -44,6 +51,7 @@ const load = async (
 				delete process.env[name];
 			}
 		}
+
 		Object.assign(process.env, saved);
 	}
 };
@@ -106,6 +114,7 @@ describe("cloudflare.config.ts", () => {
 		const worker = await load("cloudflare.config.ts", {
 			LOOPBACK_INBOX_URL: "https://inbox.example/w/",
 		});
+
 		expectKept(worker);
 		expect(worker.assets).toBeUndefined();
 		// Its origin, as the app's paths go after it.
@@ -128,6 +137,7 @@ describe("cloudflare.config.ts", () => {
 			LOOPBACK_NAME: "rehearsal",
 			LOOPBACK_FILES_BUCKET: "loopback-files",
 		});
+
 		expectKept(worker);
 		expect(worker.name).toBe("rehearsal");
 		expect(worker.env?.["FILES"]).toEqual({ type: "r2", name: "loopback-files" });
@@ -148,6 +158,7 @@ describe("cloudflare.config.ts", () => {
 			LOOPBACK_JWT_AUDIENCE: "https://loopback.example/mcp",
 			LOOPBACK_SPACE_CLAIM: "workspace",
 		});
+
 		expectKept(worker);
 		expect(worker.env).not.toHaveProperty("LOOPBACK_TOKENS");
 		expect(worker.env?.["LOOPBACK_JWT_ISSUER"]).toEqual({
@@ -166,6 +177,7 @@ describe("cloudflare.config.ts", () => {
 			LOOPBACK_SPACE_CLAIM: "workspace",
 			LOOPBACK_KIND_CLAIM: "loopback_kind",
 		});
+
 		expect(worker.env?.["LOOPBACK_KIND_CLAIM"]).toEqual({ type: "text", value: "loopback_kind" });
 	});
 
@@ -181,9 +193,11 @@ describe("pnpm-workspace.yaml", () => {
 	it("lists the root, the Worker, as one of the workspace's projects", () => {
 		const yaml = readFileSync(resolve(root, "pnpm-workspace.yaml"), "utf8");
 		const block = /^packages:\n((?:[ \t]+.*\n|[ \t]*#.*\n)*)/m.exec(yaml)?.[1] ?? "";
+
 		const packages = [...block.matchAll(/^[ \t]+-[ \t]+["']?([^"'\s#]+)["']?/gm)].map(
 			([, entry]) => entry,
 		);
+
 		expect(packages).toContain(".");
 	});
 });

@@ -83,15 +83,18 @@ const tokensRefused = (message: string): Gate => ({
  */
 const noGate = (message: string): Gate => {
 	const dies = Effect.die(new NotConfigured(message));
+
 	return { authenticate: () => dies, authorizationServers: dies };
 };
 
 /** The JWT gate, from its settings, or no gate for the first required one missing. */
 const jwtGateFrom = (settings: Settings): Gate => {
 	const missing = JWT_REQUIRED.find((name) => valueOf(settings[name]) === undefined);
+
 	if (missing !== undefined) {
 		return noGate(missingJwtSetting(missing));
 	}
+
 	// Each is set: the defaults are never taken.
 	const {
 		LOOPBACK_JWKS_URL: jwksUrl = "",
@@ -99,8 +102,10 @@ const jwtGateFrom = (settings: Settings): Gate => {
 		LOOPBACK_JWT_AUDIENCE: audience = "",
 		LOOPBACK_SPACE_CLAIM: spaceClaim = "",
 	} = settings;
+
 	const nameClaim = valueOf(settings.LOOPBACK_NAME_CLAIM);
 	const kindClaim = kindClaimOf(settings.LOOPBACK_KIND_CLAIM);
+
 	const login = {
 		jwksUrl,
 		issuer,
@@ -110,6 +115,7 @@ const jwtGateFrom = (settings: Settings): Gate => {
 			.filter((each) => each.length > 0),
 		spaceClaim,
 	};
+
 	return jwtGate({
 		...(nameClaim === undefined ? login : { ...login, nameClaim }),
 		// Only the person's own token answers an ask: a token is theirs only when the login says so,
@@ -132,6 +138,7 @@ interface InboxSetting {
 const inboxSetting = (settings: Settings): InboxSetting => {
 	try {
 		const given = settings.LOOPBACK_INBOX_URL?.trim() ?? "";
+
 		return given === "" ? {} : { origin: inboxOrigin(given) };
 	} catch (error) {
 		return {
@@ -148,20 +155,26 @@ const inboxSetting = (settings: Settings): InboxSetting => {
  */
 export const gateFrom = (settings: Settings): Gate => {
 	const { problem } = inboxSetting(settings);
+
 	if (problem !== undefined) {
 		return noGate(problem);
 	}
+
 	const tokens = settings.LOOPBACK_TOKENS;
 	const jwks = valueOf(settings.LOOPBACK_JWKS_URL);
+
 	if (valueOf(tokens) !== undefined && jwks !== undefined) {
 		return noGate(BOTH_GATES);
 	}
+
 	if (jwks !== undefined) {
 		return jwtGateFrom(settings);
 	}
+
 	if (tokens !== undefined) {
 		return tokensGate(tokens);
 	}
+
 	return tokensRefused(NO_TOKENS);
 };
 
@@ -172,9 +185,11 @@ export const gateFrom = (settings: Settings): Gate => {
  */
 export const peopleFrom = (settings: Settings): People => {
 	const tokens = settings.LOOPBACK_TOKENS;
+
 	if (valueOf(settings.LOOPBACK_JWKS_URL) !== undefined || tokens === undefined) {
 		return NO_PEOPLE;
 	}
+
 	return tokensPeople(tokens);
 };
 
@@ -185,8 +200,10 @@ export const peopleFrom = (settings: Settings): People => {
 export const inboxFrom = (settings: Settings): Inbox => {
 	// A value that can't be read is already every call's 500 (gateFrom): it has no origin here.
 	const elsewhere = inboxSetting(settings).origin;
+
 	if (elsewhere === undefined) {
 		return APP_INBOX;
 	}
+
 	return inboxAt(elsewhere);
 };

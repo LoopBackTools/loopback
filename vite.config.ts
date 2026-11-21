@@ -11,11 +11,14 @@ import type { Plugin } from "vite";
  */
 const apiAlone = ((value: string | undefined): boolean => {
 	const given = value?.trim() ?? "";
+
 	if (given === "") {
 		return false;
 	}
+
 	try {
 		inboxOrigin(given);
+
 		return true;
 	} catch (error) {
 		throw new Error(
@@ -45,6 +48,7 @@ const preambleFromItsModule: Plugin = {
 					"vite.config.ts: index.html has no inline React refresh preamble to load from its module, and the page's policy runs no inline script; see what @vitejs/plugin-react writes now.",
 				);
 			}
+
 			return html.replace(
 				INLINE_PREAMBLE,
 				`<script type="module" src="/@id/@vitejs/plugin-react/preamble"></script>`,
@@ -72,6 +76,7 @@ export default defineConfig(
 						const workers = Object.values(builder.environments).filter(
 							(environment) => environment.name !== "client",
 						);
+
 						await Promise.all(workers.map((environment) => builder.build(environment)));
 					},
 				},

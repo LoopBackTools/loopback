@@ -12,6 +12,7 @@ import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 const [origin, inboxToken, agentsToken, ...more] = process.argv.slice(2);
+
 if (
 	origin === undefined ||
 	inboxToken === undefined ||
@@ -22,15 +23,19 @@ if (
 	console.error("Usage: node scripts/smoke.ts <edge-origin> <inbox-token> <agents-token>");
 	process.exit(2);
 }
+
 const api = `${origin}/api/v1`;
+
 /** The person's inbox, which reads and answers. */
 const auth = { Authorization: `Bearer ${inboxToken}` };
+
 /** Their agent, which asks. */
 const agent = { Authorization: `Bearer ${agentsToken}` };
 const project = "loopback-smoke";
 
 const check = async (what: string, test: () => Promise<string | void>) => {
 	const started = Date.now();
+
 	try {
 		const said = await test();
 		// oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
@@ -52,6 +57,7 @@ const expect = (condition: boolean, message: string) => {
 
 const json = async (response: Response) => {
 	const text = await response.text();
+
 	try {
 		// SAFETY: the API answers with a JSON object.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the API's JSON, read as an object; checking it would add a refusal. And it is the API's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
@@ -84,6 +90,7 @@ const openAsk = async (
 	tries = 50,
 ): Promise<AskRef & { readonly version: number }> => {
 	const snapshot = await json(await fetch(`${api}/snapshot`, { headers: auth }));
+
 	// SAFETY: the snapshot's open is its list of open asks.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the snapshot's open asks, read as this shape; checking it would add a refusal.
 	const open = snapshot["open"] as Array<{
@@ -92,16 +99,21 @@ const openAsk = async (
 		version: number;
 		prompt: { questions?: Array<{ question: string }> };
 	}>;
+
 	const found = open.find((ask) => ask.prompt.questions?.[0]?.question === text);
+
 	if (found !== undefined) {
 		return found;
 	}
+
 	if (tries === 0) {
 		throw new Error(`The ask "${text}" never opened.`);
 	}
+
 	await new Promise((resolve) => {
 		setTimeout(resolve, 200);
 	});
+
 	return openAsk(text, tries - 1);
 };
 
@@ -112,12 +124,15 @@ const reply = async <Body>(ask: AskRef, body: Body) => {
 		headers: { ...auth, "Content-Type": "application/json" },
 		body: JSON.stringify(body),
 	});
+
 	expect(response.status === 200, `the reply was answered ${response.status}`);
 };
 
 /** A 1 KB PNG: the signature, then filler. */
 const png = new Uint8Array(1024);
+
 png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 for (let index = 8; index < png.length; index += 1) {
 	png[index] = index % 251;
 }
@@ -144,17 +159,21 @@ await check("the two tokens are one person's", async () => {
 	const [inbox, agents] = await Promise.all(
 		[auth, agent].map(async (headers) => {
 			const whoami = await json(await fetch(`${api}/whoami`, { headers }));
+
 			// SAFETY: whoami names its actor by id, when it has one.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- whoami's actor, read as this shape; checking it would add a refusal.
 			return (whoami["actor"] as { id?: string } | undefined)?.id;
 		}),
 	);
+
 	expect(inbox !== undefined && inbox === agents, `the inbox's is ${inbox}, the agents' ${agents}`);
 	person = inbox ?? "";
+
 	return person;
 });
 
 const client = new Client({ name: "loopback-smoke", version: "1.0.0" });
+
 await client.connect(
 	new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), { requestInit: { headers: agent } }),
 );
@@ -173,6 +192,7 @@ await check("the inbox's reply is refused to the agent's token", async () => {
 		headers: { ...agent, "Content-Type": "application/json" },
 		body: JSON.stringify({ outcome: "dismissed" }),
 	});
+
 	const body = await json(response);
 	expect(
 		response.status === 403 && body["code"] === "reply.not_a_person",
@@ -182,10 +202,12 @@ await check("the inbox's reply is refused to the agent's token", async () => {
 
 await check("a blocking ask_question wakes within 5 s of the reply", async () => {
 	const question = `Smoke test ${new Date().toISOString()}?`;
+
 	const call = client.callTool(
 		{ name: "ask_question", arguments: { questions: [{ question }], project } },
 		{ timeout: 60_000, resetTimeoutOnProgress: true, onprogress: () => {} },
 	);
+
 	const ask = await openAsk(question);
 	const replied = Date.now();
 	await reply(ask, {
@@ -203,6 +225,7 @@ await check("a blocking ask_question wakes within 5 s of the reply", async () =>
 		`the tool answered: ${told.slice(0, 200)}`,
 	);
 	expect(woke < 5000, `woke ${woke} ms after the reply`);
+
 	return `${ask.id}, woke ${woke} ms after the reply`;
 });
 
@@ -211,6 +234,7 @@ await check("an image uploads with create_upload and reads back the same", async
 		name: "create_upload",
 		arguments: { contentType: "image/png" },
 	});
+
 	// The ticket is the tool's text: the upload's id, then the command that uploads to its address.
 	const ticket = textOf(issued);
 	const uploadId = /^Upload ready \(([^)]+)\)/.exec(ticket)?.[1];
@@ -219,23 +243,28 @@ await check("an image uploads with create_upload and reads back the same", async
 		uploadId !== undefined && uploadUrl !== undefined,
 		`the ticket isn't one: ${ticket.slice(0, 200)}`,
 	);
+
 	const stored = await fetch(uploadUrl ?? "", {
 		method: "PUT",
 		headers: { "Content-Type": "image/png" },
 		body: png,
 	});
+
 	expect(stored.status === 201, `PUT answered ${stored.status}: ${await stored.text()}`);
+
 	// The agent's upload is in its person's store: read back by naming them.
 	const file = await fetch(
 		`${api}/files/${uploadId ?? ""}${ownerQuery({ id: uploadId ?? "", owner: person })}`,
 		{ headers: auth },
 	);
+
 	expect(file.status === 200, `GET answered ${file.status}`);
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	expect(
 		bytes.length === png.length && bytes.every((byte, index) => byte === png[index]),
 		`read back ${bytes.length} bytes, not the same ${png.length}`,
 	);
+
 	return uploadId;
 });
 
@@ -243,12 +272,15 @@ await check("the event socket sends the person's store, then a new ask", async (
 	const issued = await json(
 		await fetch(`${api}/events/tickets?feed=own`, { method: "POST", headers: auth }),
 	);
+
 	const socket = new WebSocket(`${origin.replace(/^http/, "ws")}/api/v1/events`, [
 		"loopback.v1",
 		`loopback.ticket.${String(issued["ticket"])}`,
 	]);
+
 	const frames: Array<{ type: string; ask?: AskRef }> = [];
 	const question = `Socket smoke test ${new Date().toISOString()}?`;
+
 	const done = new Promise<AskRef>((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`frames: ${JSON.stringify(frames)}`)), 15_000);
 		socket.addEventListener("error", () => reject(new Error("the socket failed to open")));
@@ -257,6 +289,7 @@ await check("the event socket sends the person's store, then a new ask", async (
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an events frame, read as this shape; checking it would add a refusal.
 			const frame = JSON.parse(String(event.data)) as { type: string; ask?: AskRef };
 			frames.push(frame);
+
 			if (frames.length === 1) {
 				expect(frame.type === "snapshot", `first frame ${frame.type}`);
 				void client
@@ -271,12 +304,15 @@ await check("the event socket sends the person's store, then a new ask", async (
 			}
 		});
 	});
+
 	const ask = await done;
 	socket.close();
 	await reply(ask, { outcome: "dismissed" });
+
 	return ask.id;
 });
 
 await client.close();
+
 // oxlint-disable-next-line no-console -- the script's output, which console drops quietly on a closed pipe, where process.stdout.write throws.
 console.log("Every check passed.");

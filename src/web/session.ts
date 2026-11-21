@@ -54,6 +54,7 @@ const clientFor = (token: string | null): LoopbackApi & AudienceApi =>
 export const sessionAtom = Atom.make((get) => {
 	const token = get(tokenAtom);
 	const client = clientFor(token);
+
 	return client.whoami.pipe(
 		Effect.map((whoami) => ({ token, client, space: whoami.space })),
 		Effect.catch(() => Effect.succeed(null)),
@@ -83,6 +84,7 @@ export const signInAtom = Atom.fn((token: string) =>
 /** The page's session: `undefined` until it is known, `null` when nothing signs the page in. */
 const useCurrent = () => {
 	const current = useAtomValue(sessionAtom);
+
 	return AsyncResult.isSuccess(current) ? current.value : undefined;
 };
 
@@ -91,9 +93,11 @@ export const session: Session = {
 	useSignedIn: () => {
 		const current = useCurrent();
 		const setToken = useAtomSet(tokenAtom);
+
 		if (current === null || current === undefined) {
 			return current;
 		}
+
 		// A page its host signs in has nothing here to sign out of.
 		return current.token === null ? {} : { signOut: () => setToken(null) };
 	},
@@ -104,15 +108,18 @@ export const session: Session = {
 export const workspaces: Workspaces = {
 	useList: () => {
 		const current = useCurrent();
+
 		return current === null || current === undefined
 			? undefined
 			: [{ id: current.space, name: "Inbox" }];
 	},
 	useClient: () => {
 		const current = useCurrent();
+
 		if (current === null || current === undefined) {
 			throw new Error("The inbox opened before the page was signed in.");
 		}
+
 		return current.client;
 	},
 };

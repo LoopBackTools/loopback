@@ -31,12 +31,15 @@ const serving = ({ vouched }: { vouched: boolean }) => {
 		const authorization = new Headers(init?.headers).get("Authorization");
 		seen.push({ url, authorization });
 		const token = authorization?.replace(/^Bearer /, "");
+
 		const whoami =
 			token === undefined ? (vouched ? WHOAMI.get(INBOX) : undefined) : WHOAMI.get(token);
+
 		return url.endsWith("/api/v1/whoami") && whoami !== undefined
 			? Response.json(whoami)
 			: Response.json({ code: "auth.unauthorized", message: "No." }, { status: 401 });
 	});
+
 	return seen;
 };
 

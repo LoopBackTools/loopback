@@ -5,6 +5,7 @@ import { App } from "./app.ts";
 import "./styles.css";
 
 const root = document.getElementById("root");
+
 if (root === null) {
 	throw new Error("index.html has no #root element.");
 }

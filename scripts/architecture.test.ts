@@ -85,9 +85,11 @@ const allows = (allowed: ReadonlyArray<string>, specifier: string) =>
 const importsOf = async (file: string): Promise<Array<string>> => {
 	await init();
 	const source = await readFile(join(root, file), "utf8");
+
 	const typesAsValues = source
 		.replaceAll(/\bimport\s+type\s+(?=[{*]|[\w$]+\s+from\b)/g, "import ")
 		.replaceAll(/\bexport\s+type\s+(?=[{*])/g, "export ");
+
 	const imports = file.endsWith(".tsx")
 		? (
 				typesAsValues.match(
@@ -95,14 +97,17 @@ const importsOf = async (file: string): Promise<Array<string>> => {
 				) ?? []
 			).join("\n")
 		: typesAsValues;
+
 	const read = parse(stripTypeScriptTypes(imports, { mode: "strip" }))[0].flatMap((entry) =>
 		entry.specifier === undefined || entry.specifier === null ? [] : [entry.specifier],
 	);
+
 	const dynamic = file.endsWith(".tsx")
 		? [...source.matchAll(/import\(\s*["']([^"']+)["']/g)].flatMap(([, specifier]) =>
 				specifier === undefined ? [] : [specifier],
 			)
 		: [];
+
 	return [...read, ...dynamic];
 };
 
@@ -113,6 +118,7 @@ const target = (file: string, specifier: string) =>
 /** Every import in a part that its rule refuses, as `"<file> imports <module>"`. */
 const offenders = async ({ files, holds, allowed }: Part) => {
 	const found: Array<string> = [];
+
 	for (const file of await files()) {
 		for (const specifier of await importsOf(file)) {
 			if (specifier.startsWith(".")) {
@@ -124,6 +130,7 @@ const offenders = async ({ files, holds, allowed }: Part) => {
 			}
 		}
 	}
+
 	return found;
 };
 
@@ -149,6 +156,7 @@ describe("the Worker's parts", () => {
 	it.each(Object.entries(PARTS))("include %s, with code in it", async (_part, { files }) => {
 		const found = await files();
 		expect(found.length).toBeGreaterThan(0);
+
 		for (const file of found) {
 			expect((await readFile(join(root, file), "utf8")).trim()).not.toBe("");
 		}
@@ -158,6 +166,7 @@ describe("the Worker's parts", () => {
 		const parted = new Set(
 			(await Promise.all(Object.values(PARTS).map(({ files }) => files()))).flat(),
 		);
+
 		expect((await filesIn("src")).filter((file) => !parted.has(file))).toEqual([]);
 	});
 
@@ -172,6 +181,7 @@ describe("the Worker's parts", () => {
 		const files = await untested();
 		expect(files.length).toBeGreaterThan(0);
 		const found: Array<string> = [];
+
 		for (const file of files) {
 			for (const specifier of await importsOf(file)) {
 				if (allows([RELEASE], specifier)) {
@@ -179,6 +189,7 @@ describe("the Worker's parts", () => {
 				}
 			}
 		}
+
 		expect(found).toEqual([]);
 	});
 
@@ -186,11 +197,13 @@ describe("the Worker's parts", () => {
 		const files = await filesIn("src");
 		expect(files.length).toBeGreaterThan(0);
 		const found: Array<string> = [];
+
 		for (const file of files) {
 			if (/\bconsole\b/.test(codeOf(await readFile(join(root, file), "utf8")))) {
 				found.push(file);
 			}
 		}
+
 		expect(found).toEqual([]);
 	});
 });

@@ -27,6 +27,7 @@ describe("a Worker serving the API alone", () => {
 		const text = await (
 			await fetchWorker(`${ORIGIN}/llms.txt`, {}, { LOOPBACK_INBOX_URL: `${INBOX}/` })
 		).text();
+
 		expect(text).toContain(`their inbox at ${INBOX},`);
 	});
 
@@ -34,6 +35,7 @@ describe("a Worker serving the API alone", () => {
 		const text = await (
 			await fetchWorker(`${ORIGIN}/llms.txt`, {}, { LOOPBACK_INBOX_URL: `${INBOX}/w/` })
 		).text();
+
 		expect(text).toContain(`their inbox at ${INBOX},`);
 	});
 
@@ -56,9 +58,11 @@ describe("a Worker serving the API alone", () => {
 				"Access-Control-Request-Headers": "authorization,content-type,loopback-revision",
 			},
 		});
+
 		expect(response.status).toBe(204);
 		expect(response.headers.get("Access-Control-Allow-Origin")).toBe(INBOX);
 		const allowed = (response.headers.get("Access-Control-Allow-Headers") ?? "").toLowerCase();
+
 		for (const header of ["authorization", "content-type", "loopback-revision"]) {
 			expect(allowed).toContain(header);
 		}

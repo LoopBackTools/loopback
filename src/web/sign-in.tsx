@@ -19,10 +19,13 @@ export function SignIn() {
 		setError(undefined);
 		const exit = await signIn(token.trim());
 		setBusy(false);
+
 		if (Exit.isSuccess(exit)) {
 			setToken(exit.value.token);
+
 			return;
 		}
+
 		const failure = Cause.squash(exit.cause);
 		setError(failure instanceof Error ? failure.message : "That token was not accepted.");
 	};

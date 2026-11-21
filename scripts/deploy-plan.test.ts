@@ -97,12 +97,14 @@ describe("a deploy's tokens", () => {
 
 	it("refuses tokens the gate would refuse, naming the person and never the token", () => {
 		const shared = "5a4b3c2d1e0f5a4b3c2d1e0f5a4b3c2d1e0f";
+
 		const refused = planDeploy(nothing, {
 			tokens: JSON.stringify({
 				ada: { inbox: shared, agents: "0e1f2a3b4c5d6e7f8091a2b3c4d5e6f70819" },
 				owner: { inbox: "7f6e5d4c3b2a19087f6e5d4c3b2a19087f6e", agents: shared },
 			}),
 		});
+
 		expect(refused).toMatchObject({ kind: "refuse" });
 		const reason = "reason" in refused ? refused.reason : "";
 		expect(reason).toMatch(
@@ -178,12 +180,14 @@ describe("the account, as `cf` prints it", () => {
 			{ name: "LOOPBACK_TOKENS", type: "secret_text" },
 		],
 	};
+
 	const page1 = [
 		{ id: "a1", name: "other-Space", class: "Space", script: "someone-else" },
 		{ id: "a2", name: "loopback-Space", class: "Space", script: "loopback" },
 		{ id: "a3", name: "loopback-Room", class: "Room", script: "loopback" },
 		{ id: "a4", name: "loopback-Person", class: "Person", script: "loopback" },
 	];
+
 	const page2 = [{ id: "b1", name: "trial-Space", class: "Space", script: "trial" }];
 
 	it("names the bucket a version binds as FILES, and none for a version without it", () => {
@@ -235,10 +239,13 @@ describe("the account, as `cf` prints it", () => {
 	it("reads every page of a list until one is empty, and no further", () => {
 		const asked: Array<number> = [];
 		const pages = [page1, page2, []];
+
 		const all = allPages((page) => {
 			asked.push(page);
+
 			return pages[page - 1] ?? [{ never: true }];
 		});
+
 		expect(all).toEqual([...page1, ...page2]);
 		expect(asked).toEqual([1, 2, 3]);
 	});
@@ -291,6 +298,7 @@ describe("an account read that can't be trusted stops the deploy", () => {
 			created_on: "",
 			versions: [{ version_id: "v1", percentage: 100 }],
 		};
+
 		expect(() => latestVersionId({ deployments: [undated] })).toThrow(UnreadableError);
 		expect(() =>
 			latestVersionId({
@@ -376,6 +384,7 @@ describe("the account after a deploy", () => {
 				LOOPBACK_SPACE_CLAIM: "org_id",
 			},
 		};
+
 		expect(checkDeployed(behindLogin, "loopback-files", "jwt")).toBeUndefined();
 		const { LOOPBACK_SPACE_CLAIM: _, ...noClaim } = behindLogin.settings;
 		expect(checkDeployed({ ...behindLogin, settings: noClaim }, "loopback-files", "jwt")).toMatch(
@@ -389,6 +398,7 @@ describe("the account after a deploy", () => {
 
 const refused = (argv: ReadonlyArray<string>) => {
 	const parsed = parseArguments(argv);
+
 	return "refused" in parsed ? parsed.refused : undefined;
 };
 
@@ -425,6 +435,7 @@ describe("a deploy's arguments", () => {
 		for (const argv of [["--secrets-file"], ["--secrets-file", "--dry-run"], ["--secrets-file="]]) {
 			expect(refused(argv)).toBe(`--secrets-file needs a file.\n${USAGE}`);
 		}
+
 		expect(refused(["--secrets-file", "a", "--secrets-file=b"])).toBe(
 			`--secrets-file is given twice.\n${USAGE}`,
 		);
@@ -490,10 +501,12 @@ describe("what a deploy changes from the current version", () => {
 		expect(changes(installed, { ...kept, inbox: "https://inbox.example" })).toEqual([
 			"Assets: our inbox stops being served here; the Worker serves the API alone, linking to https://inbox.example",
 		]);
+
 		const apiAlone: Observed = {
 			...installed,
 			settings: { LOOPBACK_PLAN: "free", LOOPBACK_INBOX_URL: "https://inbox.example" },
 		};
+
 		expect(changes(apiAlone, kept)).toEqual([
 			"Assets: our inbox is served here again, where the Worker served the API alone, linking to https://inbox.example",
 		]);
