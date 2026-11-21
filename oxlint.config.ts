@@ -55,7 +55,6 @@ export default defineConfig({
 		"anti-slop-effect/prefer-effect-match": "error",
 
 		"@nkzw/no-instanceof": "off", // migrating
-		"import-x/no-namespace": "off", // migrating
 		"no-console": "off", // migrating
 		"no-promise-executor-return": "off", // migrating
 		"quality/no-conditional-empty-object-spread": "off", // migrating
@@ -72,4 +71,13 @@ export default defineConfig({
 		"unicorn/prefer-string-raw": "off", // migrating
 		"unicorn/prefer-string-replace-all": "off", // migrating
 	},
+	overrides: [
+		...cloudflare.overrides,
+		{
+			// cf takes the Worker's entry module as a namespace import with the cf-worker attribute, the
+			// form its config documents: the loader stands the import in for the module's path.
+			files: ["cloudflare.config.ts", "test/worker/cloudflare.config.ts"],
+			rules: { "import-x/no-namespace": "off" },
+		},
+	],
 });
