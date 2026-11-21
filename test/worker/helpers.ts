@@ -54,8 +54,7 @@ export const json = (body: unknown, method = "POST") => ({
 });
 
 /** `?owner=<owner>` for an ask named by its owner, as every call on one ask names it. */
-export const ownerQuery = (ask: AskRef) =>
-	ask.owner === undefined ? "" : `?owner=${encodeURIComponent(ask.owner)}`;
+export const ownerQuery = (ask: AskRef) => `?owner=${encodeURIComponent(ask.owner)}`;
 
 /** A person replies to an ask through the API, as the inbox does, with the owner's inbox token unless another. */
 export const reply = (ask: AskRef, body: Reply, token: string = TOKENS.owner.inbox) =>

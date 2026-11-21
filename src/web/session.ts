@@ -64,16 +64,15 @@ export const AGENTS_TOKEN =
 	"That's an agent's token, which can ask but never answer. Sign in with your inbox's own token, the one that answers.";
 
 /**
- * Checks a token before keeping it: the space it opens, or why it was refused. An agents token is
- * refused here, before it is stored, as whoami's `credential` names it. The contract leaves
- * `credential` optional, so a whoami that doesn't name it says nothing against the token, which is
- * taken.
+ * Checks a token before keeping it: the space it opens, or why it was refused. Only the person's own
+ * token is kept, as whoami's `credential` names it: an agents token is refused here, before it is
+ * stored, and so is one whose whoami doesn't say, which the client can't read.
  */
 export const signInAtom = Atom.fn((token: string) =>
 	Effect.flatMap(clientFor(token).whoami, (whoami) =>
-		whoami.credential === "agent"
-			? Effect.fail(new Error(AGENTS_TOKEN))
-			: Effect.succeed({ token, space: whoami.space }),
+		whoami.credential === "person"
+			? Effect.succeed({ token, space: whoami.space })
+			: Effect.fail(new Error(AGENTS_TOKEN)),
 	),
 );
 

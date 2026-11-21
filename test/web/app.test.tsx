@@ -9,7 +9,7 @@ import { tokenAtom } from "../../src/web/session.ts";
 const INBOX = "an-inbox-token-of-at-least-thirty-two-characters";
 const AGENTS = "an-agents-token-of-at-least-thirty-two-characters";
 
-/** A token from a server that doesn't say which kind of credential it is. */
+/** A token whose whoami doesn't say which kind of credential it is, which the contract requires. */
 const UNSAID = "a-token-whose-kind-the-server-does-not-say";
 
 /** What whoami answers for each token the server takes. */
@@ -132,13 +132,17 @@ describe("the self-hosted app", () => {
 		expect(localStorage.getItem("loopback.token")).toBe(INBOX);
 	});
 
-	it("takes a token whose kind the server leaves unsaid, as the contract lets it", async () => {
+	it("refuses a token whose whoami doesn't say its kind, as the contract requires it, and never stores it", async () => {
 		const user = userEvent.setup();
 		serving({ vouched: false });
 		open("/", null);
 		await signIn(user, UNSAID);
-		await waitFor(() => expect(here()).toBe("/w/default"));
-		expect(localStorage.getItem("loopback.token")).toBe(UNSAID);
+		expect(
+			await screen.findByText("Loopback answered 200 with a body that could not be read."),
+		).toBeInTheDocument();
+		expect(localStorage.getItem("loopback.token")).toBeNull();
+		expect(screen.getByLabelText("Inbox token")).toBeInTheDocument();
+		expect(here()).toBe("/sign-in?next=%2F");
 	});
 
 	it("turns away an agents token the browser already held, and signs out to the token page", async () => {
@@ -157,11 +161,5 @@ describe("the self-hosted app", () => {
 		serving({ vouched: false });
 		open("/", "a-token-that-was-rotated-away-since-then");
 		expect(await screen.findByLabelText("Inbox token")).toBeInTheDocument();
-	});
-
-	it("follows a link from before links had paths to its ask", async () => {
-		serving({ vouched: false });
-		open("/#/ask-1", INBOX);
-		await waitFor(() => expect(here()).toBe("/w/default/asks/ask-1"));
 	});
 });

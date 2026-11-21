@@ -213,7 +213,7 @@ describe("the inbox's page in a browser", () => {
 		).json()) as {
 			readonly open: readonly {
 				readonly id: string;
-				readonly owner?: string;
+				readonly owner: string;
 				readonly prompt: { readonly title?: string };
 			}[];
 		};
@@ -229,7 +229,9 @@ describe("the inbox's page in a browser", () => {
 		await tab.evaluate(
 			`localStorage.setItem("loopback.token", ${JSON.stringify(TOKENS.owner.inbox)})`,
 		);
-		await tab.goto(`${origin}/w/default/asks/${update.id}?owner=${update.owner ?? ""}`);
+		await tab.goto(
+			`${origin}/w/default/asks/${update.id}?owner=${encodeURIComponent(update.owner)}`,
+		);
 
 		// What the page shows: the words of each drawing in a shadow root, which is where the inbox puts
 		// a diagram it drew, and the outside image, once the browser has settled whether it loads.

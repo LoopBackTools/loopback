@@ -63,12 +63,11 @@ const textOf = (result: { readonly content?: unknown }): string =>
 /** An ask as the inbox names it: its id, and the person whose store holds it. */
 interface AskRef {
 	readonly id: string;
-	readonly owner?: string;
+	readonly owner: string;
 }
 
 /** `?owner=<owner>` for an ask named by its owner, as every call on one ask names it. */
-const ownerQuery = (ask: AskRef) =>
-	ask.owner === undefined ? "" : `?owner=${encodeURIComponent(ask.owner)}`;
+const ownerQuery = (ask: AskRef) => `?owner=${encodeURIComponent(ask.owner)}`;
 
 /** The open ask whose first question is `text`, once it appears: looked for every 200 ms, fifty times. */
 const openAsk = async (
@@ -78,7 +77,7 @@ const openAsk = async (
 	const snapshot = await json(await fetch(`${api}/snapshot`, { headers: auth }));
 	const open = snapshot["open"] as {
 		id: string;
-		owner?: string;
+		owner: string;
 		version: number;
 		prompt: { questions?: { question: string }[] };
 	}[];

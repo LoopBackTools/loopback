@@ -137,23 +137,20 @@ const api = (path: string, init: RequestInit = {}) => {
 /** An open ask as the inbox reads it: its id, its owner, whose store holds it, and its version. */
 interface OpenAsk {
 	readonly id: string;
-	readonly owner?: string;
+	readonly owner: string;
 	readonly version: number;
 }
 
 const reply = (ask: OpenAsk, text: string) =>
-	api(
-		`/asks/${ask.id}/reply${ask.owner === undefined ? "" : `?owner=${encodeURIComponent(ask.owner)}`}`,
-		{
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				outcome: "answered",
-				version: ask.version,
-				answers: [{ question: "1", selected: [], text }],
-			}),
-		},
-	);
+	api(`/asks/${ask.id}/reply?owner=${encodeURIComponent(ask.owner)}`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			outcome: "answered",
+			version: ask.version,
+			answers: [{ question: "1", selected: [], text }],
+		}),
+	});
 
 /** The open ask whose first question is `question`, once it appears. */
 const openAsk = async (question: string): Promise<OpenAsk> => {

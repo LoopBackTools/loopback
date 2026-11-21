@@ -76,8 +76,8 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  ce6683f and loopback-ui's at 98893e1, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.gce6683f`, `0.8.0-dev.0.r4.g98893e1`).
+  51774bc and loopback-ui's at 9141bb1, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.g51774bc`, `0.8.0-dev.0.r4.g9141bb1`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search.
 - **Packages.** `@loopbacktools/server` is the core, its RPC and the edge every deployment
