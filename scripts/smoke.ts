@@ -189,7 +189,7 @@ await check("a blocking ask_question wakes within 5 s of the reply", async () =>
 		told.includes(`(${ask.id})`) && told.includes('They wrote: "Smoke."'),
 		`the tool answered: ${told.slice(0, 200)}`,
 	);
-	expect(woke < 5_000, `woke ${woke} ms after the reply`);
+	expect(woke < 5000, `woke ${woke} ms after the reply`);
 	return `${ask.id}, woke ${woke} ms after the reply`;
 });
 
