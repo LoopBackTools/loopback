@@ -140,7 +140,7 @@ describe("the Worker", () => {
 		// An inbox follows two feeds, its person's store and the workspace's: a ticket names one.
 		const issued = await api("/events/tickets?feed=workspace", { method: "POST" });
 		expect(issued.status).toBe(201);
-		const { ticket } = (await issued.json()) as { ticket: string };
+		const { ticket } = await issued.json<{ ticket: string }>();
 		const ticketed = await fetchWorker(`${BASE}/events`, {
 			headers: {
 				Upgrade: "websocket",
@@ -223,7 +223,7 @@ describe("the Worker's people", () => {
 		const ask = await opened(asking(question));
 		const made = await api("/groups", json({ name: "Reviewers" }));
 		expect(made.status).toBe(201);
-		const group = (await made.json()) as { readonly id: string };
+		const group = await made.json<{ readonly id: string }>();
 		const filled = await api(`/groups/${group.id}/members`, json({ members: ["ada"] }, "PUT"));
 		expect(filled.status).toBe(200);
 		const shared = await api(

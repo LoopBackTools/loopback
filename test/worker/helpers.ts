@@ -33,7 +33,7 @@ export const fetchWorker = async (
 		return exports.default.fetch(url, init);
 	}
 	const ctx = createExecutionContext();
-	const response = await worker.fetch(new Request(url, init), { ...env, ...settings } as Env, ctx);
+	const response = await worker.fetch(new Request(url, init), { ...env, ...settings }, ctx);
 	await waitOnExecutionContext(ctx);
 	return response;
 };
@@ -127,7 +127,7 @@ export const asking = (question: string) => (ask: Ask) =>
  * in the space the owner's whoami names. Ten alarms at most, failing past that.
  */
 export const drain = async (person: string): Promise<void> => {
-	const { space } = (await (await api("/whoami")).json()) as { readonly space: string };
+	const { space } = await (await api("/whoami")).json<{ readonly space: string }>();
 	const store = exports.Person.getByName(JSON.stringify([space, person]));
 	const waiting = () =>
 		runInDurableObject(
