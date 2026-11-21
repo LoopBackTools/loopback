@@ -85,8 +85,8 @@ const importsOf = async (file: string): Promise<Array<string>> => {
 	await init();
 	const source = await readFile(join(root, file), "utf8");
 	const typesAsValues = source
-		.replace(/\bimport\s+type\s+(?=[{*]|[\w$]+\s+from\b)/g, "import ")
-		.replace(/\bexport\s+type\s+(?=[{*])/g, "export ");
+		.replaceAll(/\bimport\s+type\s+(?=[{*]|[\w$]+\s+from\b)/g, "import ")
+		.replaceAll(/\bexport\s+type\s+(?=[{*])/g, "export ");
 	const imports = file.endsWith(".tsx")
 		? (
 				typesAsValues.match(
@@ -140,7 +140,7 @@ const LOG = "@loopbacktools/server/log";
 
 /** A file's code without its comments: block comments, and line comments alone or after a space. */
 const codeOf = (source: string) =>
-	source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+	source.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/(^|\s)\/\/.*$/gm, "$1");
 
 describe("the Worker's parts", () => {
 	// A rule over files that do not exist passes by matching nothing: a renamed folder would disarm it

@@ -352,7 +352,7 @@ describe("when Claude Code's own prompt answers first", () => {
 		 */
 		const fill = (value: unknown, from: Record<string, unknown>): unknown => {
 			if (typeof value === "string") {
-				return value.replace(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
+				return value.replaceAll(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
 					let at: unknown = from;
 					for (const key of path.split(".")) {
 						at =

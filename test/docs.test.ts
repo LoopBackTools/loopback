@@ -17,7 +17,7 @@ const root = resolve(import.meta.dirname, "..");
 /** The doc as written, its code blocks as they are. */
 const written = readFileSync(join(root, "docs/hosting.md"), "utf8");
 /** The doc's text, its line breaks and indents read as single spaces, as a reader reads them. */
-const hosting = written.replace(/\s+/g, " ");
+const hosting = written.replaceAll(/\s+/g, " ");
 
 /** A file of the vendored server's declarations, as installed: a dependency of the root's. */
 const server = (file: string) =>
@@ -62,7 +62,7 @@ describe("docs/hosting.md, against the vendored server", () => {
 		expect(fields.length).toBeGreaterThan(0);
 		const caller = /as the caller, `\{ ([^`]+) \}`/.exec(hosting)?.[1] ?? "";
 		const named = caller
-			.replace(/\{[^}]*\}/g, "")
+			.replaceAll(/\{[^}]*\}/g, "")
 			.split(",")
 			.map((part) => part.replace(/:.*$/, "").trim())
 			.filter((part) => part !== "");
@@ -82,8 +82,8 @@ const observabilityBlock = (): unknown => {
 	return JSON.parse(
 		block
 			.replace(/^observability:\s*/, "")
-			.replace(/([{,]\s*)(\w+):/g, '$1"$2":')
-			.replace(/,(\s*[}\]])/g, "$1"),
+			.replaceAll(/([{,]\s*)(\w+):/g, '$1"$2":')
+			.replaceAll(/,(\s*[}\]])/g, "$1"),
 	);
 };
 
