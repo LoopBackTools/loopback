@@ -47,11 +47,13 @@
 	},
 	"devDependencies": {
 		"@cloudflare/config": "catalog:",
+		"@cloudflare/oxlint-config": "catalog:",
 		"@cloudflare/vite-plugin": "catalog:",
 		"@cloudflare/vitest-plugin": "catalog:",
 		"@cloudflare/workers-types": "catalog:",
 		"@loopbacktools/contract": "0.8.0-dev.0",
 		"@modelcontextprotocol/client": "catalog:",
+		"@oxlint/plugins": "catalog:",
 		"@tailwindcss/vite": "catalog:",
 		"@testing-library/dom": "catalog:",
 		"@testing-library/jest-dom": "catalog:",

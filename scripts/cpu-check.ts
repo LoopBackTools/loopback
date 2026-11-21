@@ -13,8 +13,6 @@
  * two minutes: one blocking question waits 90 seconds for its answer, or `CPU_CHECK_WAIT_MS`.
  */
 
-// oxlint-disable no-await-in-loop -- the check sends one request after another, paced as an agent's.
-
 const url = process.env["LOOPBACK_URL"]?.replace(/\/$/, "");
 const agentsToken = process.env["LOOPBACK_AGENTS_TOKEN"];
 const inboxToken = process.env["LOOPBACK_INBOX_TOKEN"];
