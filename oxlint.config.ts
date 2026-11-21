@@ -57,7 +57,6 @@ export default defineConfig({
 		"@nkzw/no-instanceof": "off", // migrating
 		"@typescript-eslint/array-type": "off", // migrating
 		curly: "off", // migrating
-		eqeqeq: "off", // migrating
 		"import/consistent-type-specifier-style": "off", // migrating
 		"import-x/no-namespace": "off", // migrating
 		"no-console": "off", // migrating

@@ -87,7 +87,7 @@ export const session: Session = {
 	useSignedIn: () => {
 		const current = useCurrent();
 		const setToken = useAtomSet(tokenAtom);
-		if (current == null) return current;
+		if (current === null || current === undefined) return current;
 		// A page its host signs in has nothing here to sign out of.
 		return current.token === null ? {} : { signOut: () => setToken(null) };
 	},
@@ -98,11 +98,14 @@ export const session: Session = {
 export const workspaces: Workspaces = {
 	useList: () => {
 		const current = useCurrent();
-		return current == null ? undefined : [{ id: current.space, name: "Inbox" }];
+		return current === null || current === undefined
+			? undefined
+			: [{ id: current.space, name: "Inbox" }];
 	},
 	useClient: () => {
 		const current = useCurrent();
-		if (current == null) throw new Error("The inbox opened before the page was signed in.");
+		if (current === null || current === undefined)
+			throw new Error("The inbox opened before the page was signed in.");
 		return current.client;
 	},
 };
