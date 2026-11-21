@@ -58,7 +58,7 @@ const rpc = async (
 	} = {},
 ): Promise<{
 	readonly answer: Message | undefined;
-	readonly messages: Message[];
+	readonly messages: Array<Message>;
 	readonly ms: number;
 	readonly cut: boolean;
 }> => {

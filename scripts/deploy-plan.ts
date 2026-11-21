@@ -21,7 +21,7 @@ export interface Observed {
 	/** The bucket `<name>`'s current version binds as `FILES`, if any. */
 	readonly filesBucket?: string;
 	/** The names of the secrets `<name>` has. */
-	readonly secrets: readonly string[];
+	readonly secrets: ReadonlyArray<string>;
 	/**
 	 * The settings `<name>`'s current version binds as plain text, each with its value, or `undefined`
 	 * where `cf` printed none: `LOOPBACK_PLAN`, `LOOPBACK_INBOX_URL`, the JWT gate's.
@@ -98,7 +98,7 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
  */
 export const filesBucketOf = (version: Record<string, unknown> | undefined): string | undefined => {
 	const bindings = Array.isArray(version?.["bindings"])
-		? (version["bindings"] as readonly Record<string, unknown>[])
+		? (version["bindings"] as ReadonlyArray<Record<string, unknown>>)
 		: [];
 	const files = bindings.find(
 		(binding) => binding["name"] === "FILES" && binding["type"] === "r2_bucket",
@@ -114,7 +114,7 @@ export const settingsOf = (
 	version: Record<string, unknown> | undefined,
 ): Readonly<Record<string, string | undefined>> => {
 	const bindings = Array.isArray(version?.["bindings"])
-		? (version["bindings"] as readonly Record<string, unknown>[])
+		? (version["bindings"] as ReadonlyArray<Record<string, unknown>>)
 		: [];
 	return Object.fromEntries(
 		bindings.flatMap((binding) =>
@@ -127,7 +127,7 @@ export const settingsOf = (
 
 /** The Workers that hold a namespace of `className`, from the account's Durable Object namespaces. */
 export const holdersOf = (
-	namespaces: readonly Record<string, unknown>[],
+	namespaces: ReadonlyArray<Record<string, unknown>>,
 	className: "Space" | "Person",
 ): ReadonlySet<string> =>
 	new Set(
@@ -141,11 +141,11 @@ export const holdersOf = (
 /** What `cf` printed, which `observedFrom` reads. */
 export interface Read {
 	/** Every Durable Object namespace in the account. */
-	readonly namespaces: readonly Record<string, unknown>[];
+	readonly namespaces: ReadonlyArray<Record<string, unknown>>;
 	/** `<name>`'s current version, or `undefined` when the Worker doesn't exist. */
 	readonly version: Record<string, unknown> | undefined;
 	/** `<name>`'s secrets, as `cf workers secrets list` prints them. */
-	readonly secrets: readonly Record<string, unknown>[];
+	readonly secrets: ReadonlyArray<Record<string, unknown>>;
 }
 
 /** What the account holds of the deployment named `name`, from what `cf` printed. */
@@ -175,7 +175,7 @@ export class Unreadable extends Error {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-const arrayOf = (value: unknown, what: string): readonly Record<string, unknown>[] => {
+const arrayOf = (value: unknown, what: string): ReadonlyArray<Record<string, unknown>> => {
 	if (!Array.isArray(value) || !value.every(isRecord)) {
 		throw new Unreadable(
 			`${what} was not a list of records: ${JSON.stringify(value)?.slice(0, 200)}`,
@@ -185,11 +185,11 @@ const arrayOf = (value: unknown, what: string): readonly Record<string, unknown>
 };
 
 /** One page of the account's Durable Object namespaces, which must be a list. */
-export const namespacesPage = (value: unknown): readonly Record<string, unknown>[] =>
+export const namespacesPage = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
 	arrayOf(value, "`cf durable-objects namespaces list`");
 
 /** The Worker's secrets, which must be a list. */
-export const secretsOf = (value: unknown): readonly Record<string, unknown>[] =>
+export const secretsOf = (value: unknown): ReadonlyArray<Record<string, unknown>> =>
 	arrayOf(value, "`cf workers secrets list`");
 
 /**
@@ -246,9 +246,9 @@ export const versionOf = (value: unknown): Record<string, unknown> => {
  * a record already read (by its `id`) is a list that would not end, and stops the read.
  */
 export const allPages = (
-	read: (page: number) => readonly Record<string, unknown>[],
-): readonly Record<string, unknown>[] => {
-	const all: Record<string, unknown>[] = [];
+	read: (page: number) => ReadonlyArray<Record<string, unknown>>,
+): ReadonlyArray<Record<string, unknown>> => {
+	const all: Array<Record<string, unknown>> = [];
 	const seen = new Set<unknown>();
 	for (let page = 1; ; page++) {
 		const records = read(page);
@@ -324,7 +324,7 @@ export const USAGE = "Usage: pnpm run deploy [--dry-run] [--secrets-file <file>]
  * `cf`'s and would deploy this Worker under its own name.
  */
 export const parseArguments = (
-	argv: readonly string[],
+	argv: ReadonlyArray<string>,
 ): Arguments | { readonly refused: string } => {
 	const refused = (problem: string) => ({ refused: `${problem}\n${USAGE}` });
 	let dryRun = false;
@@ -407,11 +407,11 @@ export interface Planned {
  * Whether the current version serves the inbox as assets is read from its `LOOPBACK_INBOX_URL`: the
  * config binds it exactly when the Worker has no assets, so the version's own assets aren't read.
  */
-export const changes = (before: Observed, planned: Planned): readonly string[] => {
+export const changes = (before: Observed, planned: Planned): ReadonlyArray<string> => {
 	if (!before.exists) {
 		return [];
 	}
-	const lines: string[] = [];
+	const lines: Array<string> = [];
 	const plan = before.settings["LOOPBACK_PLAN"];
 	if (!("LOOPBACK_PLAN" in before.settings)) {
 		lines.push(`LOOPBACK_PLAN: unset → "${planned.plan}"`);

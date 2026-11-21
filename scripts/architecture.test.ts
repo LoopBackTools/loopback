@@ -24,7 +24,7 @@ const root = resolve(import.meta.dirname, "..");
 const SOURCE = /\.(ts|tsx|js|mjs)$/;
 
 /** Every source file under a folder, relative to the repo, leaving out installed packages. */
-const filesIn = async (folder: string): Promise<string[]> =>
+const filesIn = async (folder: string): Promise<Array<string>> =>
 	(await readdir(join(root, folder), { recursive: true }))
 		.filter(
 			(name) =>
@@ -37,9 +37,9 @@ const filesIn = async (folder: string): Promise<string[]> =>
  * may lead, and the modules of ours it may import.
  */
 interface Part {
-	readonly files: () => Promise<readonly string[]>;
+	readonly files: () => Promise<ReadonlyArray<string>>;
 	readonly holds: (path: string) => boolean;
-	readonly allowed: readonly string[];
+	readonly allowed: ReadonlyArray<string>;
 }
 
 const COMPOSITION = ["src/worker.ts", "src/settings.ts"] as const;
@@ -47,7 +47,7 @@ const COMPOSITION = ["src/worker.ts", "src/settings.ts"] as const;
 const PARTS: Readonly<Record<string, Part>> = {
 	"the composition (src/worker.ts, src/settings.ts)": {
 		files: async () => COMPOSITION,
-		holds: (path) => (COMPOSITION as readonly string[]).includes(path),
+		holds: (path) => (COMPOSITION as ReadonlyArray<string>).includes(path),
 		allowed: [
 			"@loopbacktools/server/edge",
 			"@loopbacktools/server/core",
@@ -72,7 +72,7 @@ const PARTS: Readonly<Record<string, Part>> = {
  * `@loopbacktools/client/<anything>`; `@loopbacktools/server/edge` does not allow
  * `@loopbacktools/server` or `@loopbacktools/server/release`.
  */
-const allows = (allowed: readonly string[], specifier: string) =>
+const allows = (allowed: ReadonlyArray<string>, specifier: string) =>
 	allowed.some((module) => specifier === module || specifier.startsWith(`${module}/`));
 
 /**
@@ -81,7 +81,7 @@ const allows = (allowed: readonly string[], specifier: string) =>
  * the lexer reads only the imports at the top of a `.tsx` file, and every `import("…")` of a named
  * module, wherever it is.
  */
-const importsOf = async (file: string): Promise<string[]> => {
+const importsOf = async (file: string): Promise<Array<string>> => {
 	await init();
 	const source = await readFile(join(root, file), "utf8");
 	const typesAsValues = source
@@ -111,7 +111,7 @@ const target = (file: string, specifier: string) =>
 
 /** Every import in a part that its rule refuses, as `"<file> imports <module>"`. */
 const offenders = async ({ files, holds, allowed }: Part) => {
-	const found: string[] = [];
+	const found: Array<string> = [];
 	for (const file of await files()) {
 		for (const specifier of await importsOf(file)) {
 			if (specifier.startsWith(".")) {
@@ -170,7 +170,7 @@ describe("the Worker's parts", () => {
 	it(`leave ${RELEASE} to the tests`, async () => {
 		const files = await untested();
 		expect(files.length).toBeGreaterThan(0);
-		const found: string[] = [];
+		const found: Array<string> = [];
 		for (const file of files) {
 			for (const specifier of await importsOf(file)) {
 				if (allows([RELEASE], specifier)) {
@@ -184,7 +184,7 @@ describe("the Worker's parts", () => {
 	it(`write nothing to the console in src, leaving every line to ${LOG}`, async () => {
 		const files = await filesIn("src");
 		expect(files.length).toBeGreaterThan(0);
-		const found: string[] = [];
+		const found: Array<string> = [];
 		for (const file of files) {
 			if (/\bconsole\b/.test(codeOf(await readFile(join(root, file), "utf8")))) {
 				found.push(file);

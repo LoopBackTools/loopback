@@ -21,14 +21,14 @@ const ACCOUNT = { CLOUDFLARE_ACCOUNT_ID: "abc123" };
 /** A command the deploy ran: the program's file name and its arguments, with what it was given. */
 interface Called {
 	readonly command: string;
-	readonly args: readonly string[];
+	readonly args: ReadonlyArray<string>;
 	readonly options: RunOptions;
 }
 
 /** What the account holds, as `cf` prints it: an install of 0.8 with its tokens, or nothing. */
 interface Account {
 	readonly exists: boolean;
-	readonly secrets: readonly string[];
+	readonly secrets: ReadonlyArray<string>;
 	readonly plan?: string;
 	/** Whether the Worker holds each person's store, `Person`: it does unless said. */
 	readonly holdsPerson?: boolean;
@@ -49,9 +49,9 @@ const runner = (options: {
 	readonly before?: Account;
 	readonly after?: Account;
 }) => {
-	const calls: Called[] = [];
+	const calls: Array<Called> = [];
 	let deployed = false;
-	const run = (command: string, args: readonly string[], given: RunOptions = {}): Ran => {
+	const run = (command: string, args: ReadonlyArray<string>, given: RunOptions = {}): Ran => {
 		calls.push({ command: basename(command), args, options: given });
 		if (basename(command) === "vitest") {
 			return { status: options.release ?? 0, stdout: "release check output", stderr: "" };
@@ -111,11 +111,11 @@ const runner = (options: {
 
 /** Runs the deploy with these arguments and settings, keeping what it said. */
 const deployWith = (
-	argv: readonly string[],
+	argv: ReadonlyArray<string>,
 	settings: Readonly<Record<string, string>>,
 	run: ReturnType<typeof runner>["run"],
 ) => {
-	const said: string[] = [];
+	const said: Array<string> = [];
 	const result = (() => {
 		try {
 			deploy(argv, { ...ACCOUNT, ...settings }, run, (...parts) => said.push(parts.join(" ")));

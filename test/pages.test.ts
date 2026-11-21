@@ -56,13 +56,13 @@ let server: PreviewServer | undefined;
 let state = "";
 let origin = "";
 /** Every file the build wrote for the assets, as the path it is served at. */
-let files: readonly string[] = [];
+let files: ReadonlyArray<string> = [];
 /** The Worker's own config, as the build wrote it. */
-let built: { readonly assets?: { readonly runWorkerFirst?: readonly string[] } } = {};
+let built: { readonly assets?: { readonly runWorkerFirst?: ReadonlyArray<string> } } = {};
 const saved = { ...process.env };
 
 /** Every file under `folder`, its path from there. */
-const walk = (folder: string, under = folder): readonly string[] =>
+const walk = (folder: string, under = folder): ReadonlyArray<string> =>
 	readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
 		entry.isDirectory()
 			? walk(join(folder, entry.name), under)
@@ -169,7 +169,7 @@ describe("the inbox's page in a browser", () => {
 	let chrome: Chrome | undefined;
 	let outside: Server | undefined;
 	/** Every request the outside origin got. */
-	const reached: string[] = [];
+	const reached: Array<string> = [];
 
 	beforeAll(async () => {
 		// An origin of somewhere else's, which logs what reaches it and answers with a picture.
@@ -223,11 +223,11 @@ describe("the inbox's page in a browser", () => {
 				headers: { Authorization: `Bearer ${TOKENS.owner.inbox}` },
 			})
 		).json()) as {
-			readonly open: readonly {
+			readonly open: ReadonlyArray<{
 				readonly id: string;
 				readonly owner: string;
 				readonly prompt: { readonly title?: string };
-			}[];
+			}>;
 		};
 		const update = snapshot.open.find((ask) => ask.prompt.title === title);
 		if (update === undefined) {
@@ -250,10 +250,10 @@ describe("the inbox's page in a browser", () => {
 		// What the page shows: the words of each drawing in a shadow root, which is where the inbox puts
 		// a diagram it drew, and the outside image, once the browser has settled whether it loads.
 		type Shown = {
-			readonly drawn: readonly string[];
-			readonly images: readonly { readonly loaded: boolean }[];
+			readonly drawn: ReadonlyArray<string>;
+			readonly images: ReadonlyArray<{ readonly loaded: boolean }>;
 			readonly settled: boolean;
-			readonly violations: readonly { readonly directive: string; readonly blocked: string }[];
+			readonly violations: ReadonlyArray<{ readonly directive: string; readonly blocked: string }>;
 		};
 		const look = `(() => {
 			const drawn = [...document.querySelectorAll("*")]

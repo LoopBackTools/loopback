@@ -136,7 +136,7 @@ describe("docs/hosting.md's logs, Issues and traces", () => {
 		const named = [...hosting.matchAll(/`((?:core|edge)\.[a-z_]+)`/g)].map((match) => match[1]);
 		expect(named.length).toBeGreaterThan(0);
 		expect(
-			named.filter((event) => !(Object.values(EVENTS) as string[]).includes(event ?? "")),
+			named.filter((event) => !(Object.values(EVENTS) as Array<string>).includes(event ?? "")),
 		).toEqual([]);
 		const services = [...server("log/server.js").matchAll(/name: "([^"]+)"/g)].map(
 			(match) => match[1] ?? "",

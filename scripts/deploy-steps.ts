@@ -58,13 +58,13 @@ export interface RunOptions {
 }
 
 /** Runs a command at the repository's root. */
-export type Run = (command: string, args: readonly string[], options?: RunOptions) => Ran;
+export type Run = (command: string, args: ReadonlyArray<string>, options?: RunOptions) => Ran;
 
 /** Prints a line of what the deploy found or does. */
-export type Say = (...parts: unknown[]) => void;
+export type Say = (...parts: Array<unknown>) => void;
 
 export const deploy = (
-	argv: readonly string[],
+	argv: ReadonlyArray<string>,
 	environment: Readonly<Record<string, string | undefined>>,
 	run: Run,
 	say: Say = console.log,
@@ -74,7 +74,7 @@ export const deploy = (
 	 * `undefined` when it doesn't exist; any other failure stops the deploy, since reading nothing where
 	 * something is would plan the spaces away.
 	 */
-	const cf = (args: readonly string[], about: "account" | "worker" = "account"): unknown => {
+	const cf = (args: ReadonlyArray<string>, about: "account" | "worker" = "account"): unknown => {
 		const ran = run(CF, args, { env: environment });
 		const said = `${ran.stdout}${ran.stderr}`;
 		if (ran.status !== 0) {

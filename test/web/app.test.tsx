@@ -24,7 +24,7 @@ const WHOAMI: Readonly<Record<string, object>> = {
  * `vouched`, as a Worker in front that signs its callers in does. It refuses everything else.
  */
 const serving = ({ vouched }: { vouched: boolean }) => {
-	const seen: { url: string; authorization: string | null }[] = [];
+	const seen: Array<{ url: string; authorization: string | null }> = [];
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 		const authorization = new Headers(init?.headers).get("Authorization");

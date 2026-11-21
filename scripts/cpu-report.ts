@@ -77,7 +77,10 @@ const kindOf = (invocation: Invocation): string => {
 	return `${request?.method ?? "?"} ${path}`;
 };
 
-const groups = new Map<string, { cpu: number[]; wall: number[]; over: number; killed: number }>();
+const groups = new Map<
+	string,
+	{ cpu: Array<number>; wall: Array<number>; over: number; killed: number }
+>();
 for (const { $workers: invocation } of events) {
 	if (invocation?.cpuTimeMs === undefined) {
 		continue;
@@ -95,7 +98,7 @@ for (const { $workers: invocation } of events) {
 	groups.set(kind, group);
 }
 
-const percentile = (values: readonly number[], p: number): number => {
+const percentile = (values: ReadonlyArray<number>, p: number): number => {
 	const sorted = values.toSorted((a, b) => a - b);
 	return sorted[Math.min(sorted.length - 1, Math.round((p / 100) * (sorted.length - 1)))] ?? 0;
 };

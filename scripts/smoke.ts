@@ -58,7 +58,7 @@ const json = async (response: Response) => {
 
 /** A tool's text, its blocks joined. */
 const textOf = (result: { readonly content?: unknown }): string =>
-	((result.content as { type: string; text?: string }[] | undefined) ?? [])
+	((result.content as Array<{ type: string; text?: string }> | undefined) ?? [])
 		.map((block) => block.text ?? "")
 		.join("\n");
 
@@ -77,12 +77,12 @@ const openAsk = async (
 	tries = 50,
 ): Promise<AskRef & { readonly version: number }> => {
 	const snapshot = await json(await fetch(`${api}/snapshot`, { headers: auth }));
-	const open = snapshot["open"] as {
+	const open = snapshot["open"] as Array<{
 		id: string;
 		owner: string;
 		version: number;
-		prompt: { questions?: { question: string }[] };
-	}[];
+		prompt: { questions?: Array<{ question: string }> };
+	}>;
 	const found = open.find((ask) => ask.prompt.questions?.[0]?.question === text);
 	if (found !== undefined) {
 		return found;
@@ -234,7 +234,7 @@ await check("the event socket sends the person's store, then a new ask", async (
 		"loopback.v1",
 		`loopback.ticket.${String(issued["ticket"])}`,
 	]);
-	const frames: { type: string; ask?: AskRef }[] = [];
+	const frames: Array<{ type: string; ask?: AskRef }> = [];
 	const question = `Socket smoke test ${new Date().toISOString()}?`;
 	const done = new Promise<AskRef>((resolve, reject) => {
 		const timer = setTimeout(() => reject(new Error(`frames: ${JSON.stringify(frames)}`)), 15_000);

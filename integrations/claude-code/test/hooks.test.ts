@@ -31,7 +31,7 @@ const run = (hook: string, input: object): Record<string, unknown> | undefined =
 	return result.stdout === "" ? undefined : (JSON.parse(result.stdout) as Record<string, unknown>);
 };
 
-const git = (cwd: string, ...args: string[]) =>
+const git = (cwd: string, ...args: Array<string>) =>
 	execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
 		cwd,
 		stdio: "pipe",
@@ -126,7 +126,7 @@ describe("Claude Code's built-in question prompt", () => {
 
 describe("every hook that calls Loopback", () => {
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
-		hooks: Record<string, { hooks: Record<string, unknown>[] }[]>;
+		hooks: Record<string, Array<{ hooks: Array<Record<string, unknown>> }>>;
 	};
 	/** The tool each `mcp_tool` hook calls, on every event. */
 	const called = Object.values(config.hooks).flatMap((matchers) =>
@@ -143,9 +143,9 @@ describe("every hook that calls Loopback", () => {
 });
 
 describe("plan mode and permission prompts", () => {
-	type Matcher = { matcher: string; hooks: Record<string, unknown>[] };
+	type Matcher = { matcher: string; hooks: Array<Record<string, unknown>> };
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
-		hooks: Record<string, Matcher[]>;
+		hooks: Record<string, Array<Matcher>>;
 	};
 	const requests = config.hooks["PermissionRequest"] ?? [];
 
@@ -249,9 +249,9 @@ describe("plan mode and permission prompts", () => {
 });
 
 describe("when Claude Code's own prompt answers first", () => {
-	type Matcher = { matcher?: string; hooks: Record<string, unknown>[] };
+	type Matcher = { matcher?: string; hooks: Array<Record<string, unknown>> };
 	const config = JSON.parse(readFileSync(join(hooks, "hooks.json"), "utf8")) as {
-		hooks: Record<string, Matcher[]>;
+		hooks: Record<string, Array<Matcher>>;
 	};
 
 	/** Whether Claude Code runs a matcher's hooks for a tool, read as its hooks reference says. */
@@ -439,7 +439,7 @@ describe("when Claude Code's own prompt answers first", () => {
 		 * for a no-op: a hook that never named it would close nothing. A plan names its agent too, as
 		 * its review was opened for that agent.
 		 */
-		const RULES: Record<string, { names: string[]; namesNo: string[] }> = {
+		const RULES: Record<string, { names: Array<string>; namesNo: Array<string> }> = {
 			plan: { names: ["plan", "agent"], namesNo: [] },
 			turn: { names: [], namesNo: ["agent", "plan"] },
 			subagent_turn: { names: ["agent"], namesNo: ["plan"] },

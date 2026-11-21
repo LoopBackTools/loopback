@@ -233,7 +233,7 @@ describe("the account, as `cf` prints it", () => {
 	});
 
 	it("reads every page of a list until one is empty, and no further", () => {
-		const asked: number[] = [];
+		const asked: Array<number> = [];
 		const pages = [page1, page2, []];
 		const all = allPages((page) => {
 			asked.push(page);
@@ -401,7 +401,7 @@ describe("a deploy's arguments", () => {
 		});
 	});
 
-	const refused = (argv: readonly string[]) => {
+	const refused = (argv: ReadonlyArray<string>) => {
 		const parsed = parseArguments(argv);
 		return "refused" in parsed ? parsed.refused : undefined;
 	};
