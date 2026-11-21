@@ -241,6 +241,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.4
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
