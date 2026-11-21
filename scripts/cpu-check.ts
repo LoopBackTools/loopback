@@ -104,7 +104,9 @@ const rpc = async (
 	});
 
 	// Read the body as it streams, cutting it off once it has been held `holdMs`.
-	const reader = (response.body ?? new Response("").body)?.getReader();
+	const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = (
+		response.body ?? new Response("").body
+	)?.getReader();
 
 	if (reader === undefined) {
 		throw new Error(`${method} answered with no body.`);
@@ -133,7 +135,6 @@ const rpc = async (
 			break;
 		}
 
-		// oxlint-disable-next-line typescript/no-unsafe-argument -- Node's fetch types a body's chunks as any; they are the bytes TextDecoder takes.
 		body += decoder.decode(next.value, { stream: true });
 	}
 
