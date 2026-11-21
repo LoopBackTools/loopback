@@ -2,16 +2,8 @@ import type { Snapshot } from "@loopbacktools/contract";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	api,
-	asking,
-	fetchWorker,
-	json,
-	ORIGIN,
-	type Settings,
-	textOf,
-	TOKENS,
-} from "./helpers.ts";
+import { api, asking, fetchWorker, json, ORIGIN, textOf, TOKENS } from "./helpers.ts";
+import type { Settings } from "./helpers.ts";
 
 /**
  * Which gate a deployment's settings choose, each case a deployment of its own: the Worker's own

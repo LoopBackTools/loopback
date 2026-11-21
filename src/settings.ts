@@ -2,15 +2,13 @@ import {
 	APP_INBOX,
 	inboxAt,
 	inboxOrigin,
-	type Gate,
-	type Inbox,
 	jwtGate,
 	NO_PEOPLE,
 	NotConfigured,
-	type People,
 	tokensGate,
 	tokensPeople,
 } from "@loopbacktools/server/edge";
+import type { Gate, Inbox, People } from "@loopbacktools/server/edge";
 import { Effect } from "effect";
 
 /**

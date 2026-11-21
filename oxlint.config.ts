@@ -55,7 +55,6 @@ export default defineConfig({
 		"anti-slop-effect/prefer-effect-match": "error",
 
 		"@nkzw/no-instanceof": "off", // migrating
-		"import/consistent-type-specifier-style": "off", // migrating
 		"import-x/no-namespace": "off", // migrating
 		"no-console": "off", // migrating
 		"no-promise-executor-return": "off", // migrating

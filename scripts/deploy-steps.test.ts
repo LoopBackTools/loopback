@@ -2,7 +2,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deploy, Failed, type Ran, type RunOptions } from "./deploy-steps.ts";
+import { deploy, Failed } from "./deploy-steps.ts";
+import type { Ran, RunOptions } from "./deploy-steps.ts";
 
 /**
  * The deploy's steps, in the order it takes them, run against a stand-in for every command it would

@@ -1,7 +1,8 @@
 import { Action, CardPage, Field } from "@loopbacktools/app";
 import { useAtomSet } from "@effect/atom-react";
 import { Cause, Exit } from "effect";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
+import type { FormEvent } from "react";
 import { signInAtom, tokenAtom } from "./session.ts";
 
 /** Signing in with the token the deployment was set up with. */

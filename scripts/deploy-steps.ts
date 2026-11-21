@@ -21,15 +21,14 @@ import {
 	checkDeployed,
 	latestVersionId,
 	namespacesPage,
-	type Observed,
 	observedFrom,
 	parseArguments,
 	planDeploy,
 	planLine,
 	secretsOf,
-	type TokenSource,
 	versionOf,
 } from "./deploy-plan.ts";
+import type { Observed, TokenSource } from "./deploy-plan.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const CF = join(root, "node_modules/.bin/cf");

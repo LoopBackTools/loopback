@@ -1,13 +1,16 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { createBuilder, preview, type PreviewServer } from "vite";
+import { createBuilder, preview } from "vite";
+import type { PreviewServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Chrome, launch } from "./chrome.ts";
+import { launch } from "./chrome.ts";
+import type { Chrome } from "./chrome.ts";
 import { directives, POLICY } from "./policy.ts";
 
 /**

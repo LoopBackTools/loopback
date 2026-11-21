@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { checkReleases, type Pin, readRelease, releaseOf } from "@loopbacktools/server/release";
+import { checkReleases, readRelease, releaseOf } from "@loopbacktools/server/release";
+import type { Pin } from "@loopbacktools/server/release";
 import { describe, expect, it } from "vitest";
 
 /**

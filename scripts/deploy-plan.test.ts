@@ -6,7 +6,6 @@ import {
 	filesBucketOf,
 	latestVersionId,
 	namespacesPage,
-	type Observed,
 	observedFrom,
 	parseArguments,
 	planDeploy,
@@ -17,6 +16,7 @@ import {
 	USAGE,
 	versionOf,
 } from "./deploy-plan.ts";
+import type { Observed } from "./deploy-plan.ts";
 
 /**
  * One deploy is one `cf deploy` of the one Worker. The planner decides from what the account holds

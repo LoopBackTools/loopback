@@ -25,7 +25,8 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { Unreadable } from "./deploy-plan.ts";
-import { deploy, Failed, type Run } from "./deploy-steps.ts";
+import { deploy, Failed } from "./deploy-steps.ts";
+import type { Run } from "./deploy-steps.ts";
 
 const root = resolve(import.meta.dirname, "..");
 

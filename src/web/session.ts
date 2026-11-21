@@ -1,6 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { Session, Workspaces } from "@loopbacktools/app";
-import { type AudienceApi, make, type LoopbackApi } from "@loopbacktools/client";
+import { make } from "@loopbacktools/client";
+import type { AudienceApi, LoopbackApi } from "@loopbacktools/client";
 import { Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { SignIn } from "./sign-in.tsx";
