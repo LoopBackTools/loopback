@@ -53,6 +53,7 @@ const expect = (condition: boolean, message: string) => {
 const json = async (response: Response) => {
 	const text = await response.text();
 	try {
+		// SAFETY: the API answers with a JSON object.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the API's JSON, read as an object; checking it would add a refusal. And it is the API's JSON, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 		return JSON.parse(text) as Record<string, unknown>;
 	} catch {
@@ -62,6 +63,7 @@ const json = async (response: Response) => {
 
 /** A tool's text, its blocks joined. */
 const textOf = (result: { readonly content?: unknown }): string =>
+	// SAFETY: a tool's result content is a list of content blocks.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the tool's result, read as this shape; checking it would add a refusal.
 	((result.content as Array<{ type: string; text?: string }> | undefined) ?? [])
 		.map((block) => block.text ?? "")
@@ -82,6 +84,7 @@ const openAsk = async (
 	tries = 50,
 ): Promise<AskRef & { readonly version: number }> => {
 	const snapshot = await json(await fetch(`${api}/snapshot`, { headers: auth }));
+	// SAFETY: the snapshot's open is its list of open asks.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the snapshot's open asks, read as this shape; checking it would add a refusal.
 	const open = snapshot["open"] as Array<{
 		id: string;
@@ -141,6 +144,7 @@ await check("the two tokens are one person's", async () => {
 	const [inbox, agents] = await Promise.all(
 		[auth, agent].map(async (headers) => {
 			const whoami = await json(await fetch(`${api}/whoami`, { headers }));
+			// SAFETY: whoami names its actor by id, when it has one.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- whoami's actor, read as this shape; checking it would add a refusal.
 			return (whoami["actor"] as { id?: string } | undefined)?.id;
 		}),
@@ -249,6 +253,7 @@ await check("the event socket sends the person's store, then a new ask", async (
 		const timer = setTimeout(() => reject(new Error(`frames: ${JSON.stringify(frames)}`)), 15_000);
 		socket.addEventListener("error", () => reject(new Error("the socket failed to open")));
 		socket.addEventListener("message", (event) => {
+			// SAFETY: each events frame is a JSON object with its type.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an events frame, read as this shape; checking it would add a refusal.
 			const frame = JSON.parse(String(event.data)) as { type: string; ask?: AskRef };
 			frames.push(frame);

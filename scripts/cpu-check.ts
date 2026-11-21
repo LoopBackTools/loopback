@@ -128,9 +128,11 @@ const rpc = async (
 					.split("\n")
 					.filter((line) => line.startsWith("data:"))
 					.map((line) => line.slice(5).trim())
-	)
+	).map((frame) => {
+		// SAFETY: each frame the deployment streams is one JSON-RPC message.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an MCP message from the deployment, read as this shape; checking it would add a refusal.
-		.map((frame) => JSON.parse(frame) as Message);
+		return JSON.parse(frame) as Message;
+	});
 	return {
 		answer: messages.find((message) => message.id === id),
 		messages,
@@ -166,6 +168,7 @@ const reply = (ask: OpenAsk, text: string) =>
 /** The open ask whose first question is `question`, once it appears. */
 const openAsk = async (question: string): Promise<OpenAsk> => {
 	for (let attempt = 0; attempt < 50; attempt += 1) {
+		// SAFETY: the API answers /snapshot with its open asks.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the deployment's snapshot, read as this shape; checking it would add a refusal.
 		const snapshot = (await (await api("/snapshot")).json()) as {
 			readonly open: ReadonlyArray<
@@ -227,6 +230,7 @@ const ticketCall = await rpc(
 	{ name: "create_upload", arguments: { contentType: "image/png" } },
 	{ name: "create_upload" },
 );
+// SAFETY: a tool's result content is a list of content blocks.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the tool's result, read as this shape; checking it would add a refusal.
 const ticketContent = ticketCall.answer?.result?.["content"] as
 	| ReadonlyArray<{ readonly text?: string }>

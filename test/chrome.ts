@@ -123,6 +123,7 @@ export const launch = async (): Promise<Chrome> => {
 	>();
 	const events = new Set<(message: Message) => void>();
 	socket.addEventListener("message", (event) => {
+		// SAFETY: DevTools sends JSON messages in this shape.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a DevTools message, read as this shape; checking it would add a refusal.
 		const message = JSON.parse(String(event.data)) as Message;
 		if (message.id === undefined) {
@@ -151,6 +152,7 @@ export const launch = async (): Promise<Chrome> => {
 
 	const tab = async (): Promise<Tab> => {
 		const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+		// SAFETY: DevTools answers Target.attachToTarget with the session's id.
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- DevTools' reply, read as this shape; checking it would add a refusal.
 		const { sessionId } = (await send("Target.attachToTarget", { targetId, flatten: true })) as {
 			sessionId: string;
@@ -183,6 +185,7 @@ export const launch = async (): Promise<Chrome> => {
 					awaitPromise: true,
 					returnByValue: true,
 				});
+				// SAFETY: DevTools gives exceptionDetails in this shape, when a script throws.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- DevTools' exceptionDetails, read as this shape; checking it would add a refusal.
 				const thrown = evaluated["exceptionDetails"] as
 					| { readonly exception?: { readonly description?: string }; readonly text?: string }
@@ -190,6 +193,7 @@ export const launch = async (): Promise<Chrome> => {
 				if (thrown !== undefined) {
 					throw new Error(thrown.exception?.description ?? thrown.text ?? "It threw.");
 				}
+				// SAFETY: the caller asks for the type the script's value has.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the evaluated value, read as the caller's type; checking it would add a refusal.
 				return (evaluated["result"] as { readonly value?: T }).value as T;
 			},

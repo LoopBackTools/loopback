@@ -55,6 +55,7 @@ const out = execFileSync(
 	],
 	{ encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
 );
+// SAFETY: the observability query prints its events in this envelope.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the observability query's JSON, read as this shape; checking it would add a refusal.
 const queried = JSON.parse(out) as {
 	readonly events: { readonly events: ReadonlyArray<{ readonly $workers?: Invocation }> };

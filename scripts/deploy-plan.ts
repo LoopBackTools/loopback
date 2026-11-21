@@ -92,16 +92,25 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 		: { kind: "deploy", filesBucket: observed.filesBucket };
 };
 
+/** The bindings of a version as `cf workers versions get` prints it, or none. */
+// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
+const bindingsOf = (version: Record<string, unknown> | undefined) => {
+	const bindings = version?.["bindings"];
+	if (!Array.isArray(bindings)) {
+		return [];
+	}
+	// SAFETY: cf lists a version's bindings as records.
+	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
+	return bindings as ReadonlyArray<Record<string, unknown>>;
+};
+
 /**
  * The bucket a version binds as `FILES`, if it binds one, from the version as
  * `cf workers versions get` prints it: its bindings at the top level.
  */
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 export const filesBucketOf = (version: Record<string, unknown> | undefined): string | undefined => {
-	const bindings = Array.isArray(version?.["bindings"])
-		? // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-			(version["bindings"] as ReadonlyArray<Record<string, unknown>>)
-		: [];
+	const bindings = bindingsOf(version);
 	const files = bindings.find(
 		(binding) => binding["name"] === "FILES" && binding["type"] === "r2_bucket",
 	);
@@ -117,10 +126,7 @@ export const settingsOf = (
 	// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 	version: Record<string, unknown> | undefined,
 ): Readonly<Record<string, string | undefined>> => {
-	const bindings = Array.isArray(version?.["bindings"])
-		? // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- what cf prints, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
-			(version["bindings"] as ReadonlyArray<Record<string, unknown>>)
-		: [];
+	const bindings = bindingsOf(version);
 	return Object.fromEntries(
 		bindings.flatMap((binding) =>
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.

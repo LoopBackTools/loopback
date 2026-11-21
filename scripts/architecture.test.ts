@@ -47,6 +47,7 @@ const COMPOSITION = ["src/worker.ts", "src/settings.ts"] as const;
 const PARTS = {
 	"the composition (src/worker.ts, src/settings.ts)": {
 		files: async () => COMPOSITION,
+		// SAFETY: a list of literal paths is a list of strings: this only widens it.
 		holds: (path) => (COMPOSITION as ReadonlyArray<string>).includes(path),
 		allowed: [
 			"@loopbacktools/server/edge",

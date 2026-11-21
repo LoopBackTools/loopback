@@ -75,6 +75,7 @@ const readSecrets = (given: string): SecretsFile => {
 		return { file, text: readFileSync(file, "utf8") };
 	} catch (error) {
 		throw new FailedError(
+			// SAFETY: readFileSync throws Node's errors, which carry their code.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- readFileSync's error, read for its code; a check would change what a thrown non-object gives.
 			(error as { code?: unknown }).code === "ENOENT"
 				? `There is no secrets file at ${file}.`
@@ -109,7 +110,8 @@ export const deploy = (
 			const parsed: unknown = JSON.parse(ran.stdout);
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of what cf prints; a schema in its place would refuse in other words.
 			return typeof parsed === "object" && parsed !== null && "result" in parsed
-				? (parsed as { readonly result: unknown }).result
+				? // SAFETY: the check before it has just held `result` to be in `parsed`.
+					(parsed as { readonly result: unknown }).result
 				: parsed;
 		} catch {
 			throw new FailedError(`\`cf ${args.join(" ")}\` printed something other than JSON:\n${said}`);
@@ -169,6 +171,7 @@ export const deploy = (
 		}
 		const { text } = secrets;
 		if (text.trimStart().startsWith("{")) {
+			// SAFETY: a secrets file that starts with { is a JSON object for cf deploy.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-unsafe-dictionary-type, quality/no-unsafe-dictionary-type -- the secrets file's JSON, read as an object; checking it would add a refusal. And it is what cf prints, or the secrets file holds, unread: its fields checked where they are used; a named type for it is a schema, which refuses in other words, or a cast nothing checks.
 			const value = (JSON.parse(text) as Record<string, unknown>)["LOOPBACK_TOKENS"];
 			// oxlint-disable-next-line anti-slop/no-runtime-typeof -- this check is the read of the secrets file's LOOPBACK_TOKENS; a schema in its place would refuse in other words.
