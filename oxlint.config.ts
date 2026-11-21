@@ -59,7 +59,6 @@ export default defineConfig({
 		"quality/no-object-parameters": "off", // migrating
 		"quality/no-unknown-returns": "off", // migrating
 		"quality/no-unsafe-dictionary-type": "off", // migrating
-		"typescript/no-unsafe-type-assertion": "off", // migrating
 	},
 	overrides: [
 		...cloudflare.overrides,
@@ -84,6 +83,24 @@ export default defineConfig({
 				"scripts/smoke.ts",
 			],
 			rules: { "no-console": "off" },
+		},
+		{
+			// The deploy's scripts and the tests assert the shape of what they read rather than check it:
+			// cf's, a Worker's, DevTools' and the hooks' replies, a server's address, a caught error, and
+			// the test Worker's env. A check would refuse what they take today, so their assertions stay.
+			files: [
+				"integrations/claude-code/test/hooks.test.ts",
+				"scripts/cpu-check.ts",
+				"scripts/cpu-report.ts",
+				"scripts/deploy-steps.test.ts",
+				"scripts/deploy-steps.ts",
+				"scripts/smoke.ts",
+				"test/chrome.ts",
+				"test/dev.test.ts",
+				"test/pages.test.ts",
+				"test/worker/api-alone/api-alone.test.ts",
+			],
+			rules: { "typescript/no-unsafe-type-assertion": "off" },
 		},
 	],
 });
