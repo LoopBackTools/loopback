@@ -93,12 +93,21 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  2be7d04 and loopback-ui's at 9c57ee6, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.g2be7d04`, `0.8.0-dev.0.r4.g9c57ee6`).
+  24f84a5 and loopback-ui's at ffdde90, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.g24f84a5`, `0.8.0-dev.0.r4.gffdde90`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
   when another ask is answered or dismissed meanwhile. The plugin's plan reviews and permission
   prompts name their session's folder again, and the server names the project from it.
+- **A login's tokens must carry an `exp`, and can be bounded.** The JWT gate refuses a token
+  without one, so a login that issued none stops working until it does. Set
+  `LOOPBACK_TOKEN_MAX_SECONDS` and a token must also carry `iat`, and is refused when `exp - iat`
+  is more than the setting or its `iat` is that far ahead of the clock; a value that isn't a
+  positive number is refused before the deploy reads the account. Unset, a removed person's token
+  reads until it runs out, so run remove-person once the longest token has expired
+  (`docs/hosting.md`, "How long a token lives"). A permission prompt or a plan shared with someone is
+  view-only for them, the sockets' tickets stop at the edge so only `loopback.v1` reaches the core,
+  and `Loopback-Revision` is read as written by `String(n)` alone.
 - **Packages.** `@loopbacktools/server` is the core, its RPC and the edge every deployment
   composes (`docs/hosting.md`), on `@loopbacktools/contract`. `@loopbacktools/client` reads and
   answers what agents ask, and follows the inbox live, from any frontend. Each of our packages takes

@@ -35,6 +35,13 @@ export interface Settings {
 	 */
 	readonly LOOPBACK_KIND_CLAIM?: string;
 	/**
+	 * The most seconds a token may live, from its `iat` to its `exp`, when the login issues no longer
+	 * one: set, a token without an `iat`, one issued to live longer, and one issued further ahead of
+	 * the clock than this, are refused. Unset, the login's own lifetimes, through `exp`, are the only
+	 * bound.
+	 */
+	readonly LOOPBACK_TOKEN_MAX_SECONDS?: string;
+	/**
 	 * The origin the inbox is served from, when it isn't this Worker: set, the Worker serves the API
 	 * alone, and links to the inbox's `/w/<space>` paths there.
 	 */
@@ -76,6 +83,7 @@ export const JWT_SETTINGS = [
 	...JWT_REQUIRED,
 	"LOOPBACK_NAME_CLAIM",
 	"LOOPBACK_KIND_CLAIM",
+	"LOOPBACK_TOKEN_MAX_SECONDS",
 ] as const satisfies ReadonlyArray<keyof Settings>;
 
 /**
@@ -87,6 +95,35 @@ export const planOf = (setting: string | undefined): WorkersPlan =>
 
 /** A setting's value, or `undefined` when it is not set or set to nothing. */
 const valueOf = (value: string | undefined) => (value === "" ? undefined : value);
+
+/** What a deployment whose `LOOPBACK_TOKEN_MAX_SECONDS` is no positive number is told. */
+export const TOKEN_MAX_SECONDS_REFUSED =
+	"LOOPBACK_TOKEN_MAX_SECONDS must be a positive number of seconds, or unset.";
+
+/** `LOOPBACK_TOKEN_MAX_SECONDS`, read: the bound it sets, or why it can't be read. */
+interface TokenMaxSeconds {
+	readonly seconds?: number;
+	readonly problem?: string;
+}
+
+/**
+ * `LOOPBACK_TOKEN_MAX_SECONDS` as the gate's `maxLifetimeSeconds`, as the gate reads it: none when it
+ * is unset or set to nothing, and a refusal for anything that is no positive finite number, which
+ * would otherwise let every token in unbounded. Never ignored.
+ */
+export const tokenMaxSecondsOf = (setting: string | undefined): TokenMaxSeconds => {
+	const given = valueOf(setting);
+
+	if (given === undefined) {
+		return {};
+	}
+
+	const seconds = Number(given);
+
+	return Number.isFinite(seconds) && seconds > 0
+		? { seconds }
+		: { problem: TOKEN_MAX_SECONDS_REFUSED };
+};
 
 /** The claim that says whose a JWT is: the one `LOOPBACK_KIND_CLAIM` names, or `kind`. */
 const kindClaimOf = (setting: string | undefined): string => valueOf(setting) ?? "kind";
@@ -127,6 +164,14 @@ const jwtGateFrom = (settings: Settings): Gate => {
 		LOOPBACK_SPACE_CLAIM: spaceClaim = "",
 	} = settings;
 
+	const { seconds: maxLifetimeSeconds, problem } = tokenMaxSecondsOf(
+		settings.LOOPBACK_TOKEN_MAX_SECONDS,
+	);
+
+	if (problem !== undefined) {
+		return noGate(problem);
+	}
+
 	const nameClaim = valueOf(settings.LOOPBACK_NAME_CLAIM);
 	const kindClaim = kindClaimOf(settings.LOOPBACK_KIND_CLAIM);
 
@@ -140,8 +185,10 @@ const jwtGateFrom = (settings: Settings): Gate => {
 		spaceClaim,
 	};
 
+	const bounded = maxLifetimeSeconds === undefined ? login : { ...login, maxLifetimeSeconds };
+
 	return jwtGate({
-		...(nameClaim === undefined ? login : { ...login, nameClaim }),
+		...(nameClaim === undefined ? bounded : { ...bounded, nameClaim }),
 		// Only the person's own token answers an ask: a token is theirs only when the login says so,
 		// and an agent's otherwise, so a login that says nothing lets no agent answer for anyone.
 		as: (claims) => (claims[kindClaim] === "person" ? "person" : "agent"),

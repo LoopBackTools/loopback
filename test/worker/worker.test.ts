@@ -304,7 +304,10 @@ describe("the Worker's people", () => {
 		expect(answered.status).toBe(200);
 		const result = await call;
 		expect(result.isError).toBeFalsy();
-		expect(textOf(result)).toBe(`Answered: question "${question}" (${ask.id}).\nQuestion 1: "Yes"`);
+		// A sharee's answer reaches the agent named and quoted, as the person it is, never as the owner's.
+		expect(textOf(result)).toBe(
+			`Answered: question "${question}" (${ask.id}), by "ada", whom owner shared this with.\nQuestion 1: "Yes"`,
+		);
 		await client.close();
 	}, 30_000);
 });

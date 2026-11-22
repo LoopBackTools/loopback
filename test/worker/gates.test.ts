@@ -40,6 +40,30 @@ const token = (claims: Readonly<JWTPayload> = {}) =>
 		.setExpirationTime("5m")
 		.sign(login.privateKey);
 
+/**
+ * A token from the login for Ada with its time claims as given: `undefined` leaves one off, and a
+ * number is that many seconds from now.
+ */
+const timed = (times: { readonly exp?: number; readonly iat?: number }) => {
+	const now = Math.floor(Date.now() / 1000);
+
+	const jwt = new SignJWT({ workspace: "acme", name: "Ada" })
+		.setProtectedHeader({ alg: "EdDSA", kid: "login-1" })
+		.setIssuer(ISSUER)
+		.setAudience(AUDIENCE)
+		.setSubject("person-1");
+
+	if (times.exp !== undefined) {
+		jwt.setExpirationTime(now + times.exp);
+	}
+
+	if (times.iat !== undefined) {
+		jwt.setIssuedAt(now + times.iat);
+	}
+
+	return jwt.sign(login.privateKey);
+};
+
 beforeEach(() => {
 	const real = globalThis.fetch;
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -118,6 +142,57 @@ describe("the gate a deployment's settings choose", () => {
 		expect(await metadata.json()).toMatchObject({ authorization_servers: [ISSUER] });
 		// The token gate's tokens open nothing here.
 		expect((await whoami(TOKENS.owner.inbox, JWT)).status).toBe(401);
+	});
+
+	it("refuses a token without an exp, which would let its holder in for as long as the login's key stands", async () => {
+		expect((await whoami(await timed({ iat: 0 }), JWT)).status).toBe(401);
+		// The same token with an exp is let in: the exp is what is missing.
+		expect((await whoami(await timed({ iat: 0, exp: 300 }), JWT)).status).toBe(200);
+	});
+
+	describe("with LOOPBACK_TOKEN_MAX_SECONDS set", () => {
+		const bounded: Settings = { ...JWT, LOOPBACK_TOKEN_MAX_SECONDS: "300" };
+
+		it.each([
+			["a token that lives as long as the bound", { iat: 0, exp: 300 }, 200],
+			["a token that lives longer than the bound", { iat: 0, exp: 301 }, 401],
+			[
+				"a token issued longer ago than the bound, however little is left",
+				{ iat: -600, exp: 10 },
+				401,
+			],
+			["a token with no iat", { exp: 300 }, 401],
+			["a token issued further ahead of the clock than the bound", { iat: 400, exp: 500 }, 401],
+		] as const)("answers %s as the bound says", async (_case, times, status) => {
+			expect((await whoami(await timed(times), bounded)).status).toBe(status);
+		});
+
+		it("bounds nothing beyond exp when it is not set", async () => {
+			expect((await whoami(await timed({ iat: 0, exp: 86_400 }), JWT)).status).toBe(200);
+			expect((await whoami(await timed({ exp: 300 }), JWT)).status).toBe(200);
+		});
+
+		it.each(["0", "-5", "abc", "NaN", "Infinity", "-Infinity", "5m", "  "])(
+			"refuses %j at start, naming the setting, and lets no one in",
+			async (value) => {
+				const response = await whoami(await token(), { ...JWT, LOOPBACK_TOKEN_MAX_SECONDS: value });
+				expect(response.status).toBe(500);
+				expect(await response.json()).toEqual(
+					notConfigured(
+						"LOOPBACK_TOKEN_MAX_SECONDS must be a positive number of seconds, or unset.",
+					),
+				);
+			},
+		);
+
+		it("takes a setting set to nothing as not set", async () => {
+			const response = await whoami(await timed({ exp: 300 }), {
+				...JWT,
+				LOOPBACK_TOKEN_MAX_SECONDS: "",
+			});
+
+			expect(response.status).toBe(200);
+		});
 	});
 
 	it("lists no one for a group to hold behind a login, which names its people only as they sign in", async () => {

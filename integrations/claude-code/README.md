@@ -84,6 +84,9 @@ Loopback sends exactly these fields, which Claude Code fills in from the event: 
   and `planFile` its file (`${tool_input.planFilePath}`). `tool` is the tool's name
   (`${tool_name}`), and `input` its whole input (`${tool_input}`). These are what the inbox shows
   you.
+- A plan review's answer names the file as the call's own `planFile`, never one stored with the
+  ask. A permission prompt or a plan someone shared with you is view-only for them: only the one
+  who asked answers it, and a sharee's reply is refused with 403 `ask.denied`.
 - `session` is the session's id (`${session_id}`), and `agent` the subagent's or teammate's id
   (`${agent_id}`), empty for the main agent. They only keep each agent's asks apart, and the inbox
   shows neither.

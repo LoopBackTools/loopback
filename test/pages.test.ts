@@ -256,7 +256,7 @@ describe("the inbox's page in a browser", () => {
 		});
 	});
 
-	it("draws an agent's dot diagram, and refuses its outside image before it leaves the browser", async () => {
+	it("draws an agent's dot diagram, never draws its outside image, and refuses one put in the page before it leaves the browser", async () => {
 		if (chrome === undefined || outside === undefined) {
 			throw new Error("No browser.");
 		}
@@ -324,7 +324,7 @@ describe("the inbox's page in a browser", () => {
 		);
 
 		// What the page shows: the words of each drawing in a shadow root, which is where the inbox puts
-		// a diagram it drew, and the outside image, once the browser has settled whether it loads.
+		// a diagram it drew, and any outside image, once the browser has settled whether it loads.
 		type Shown = {
 			readonly drawn: ReadonlyArray<string>;
 			readonly images: ReadonlyArray<{ readonly loaded: boolean }>;
@@ -345,18 +345,49 @@ describe("the inbox's page in a browser", () => {
 			};
 		})()`;
 
+		const drawnBy = async () => {
+			let now = await tab.evaluate<Shown>(look);
+
+			for (let tries = 0; tries < 120 && now.drawn.length === 0; tries += 1) {
+				// oxlint-disable-next-line no-await-in-loop -- a poll: the pause before the tab is looked at again, until the page has drawn.
+				await new Promise((resolve) => {
+					setTimeout(resolve, 250);
+				});
+				// oxlint-disable-next-line no-await-in-loop -- a poll: the tab is looked at again after each pause, until the page has drawn.
+				now = await tab.evaluate<Shown>(look);
+			}
+
+			return now;
+		};
+
+		const drawn = await drawnBy();
+
+		expect(drawn.drawn).toEqual(expect.arrayContaining(["agent", "inbox", "person"]));
+		// The inbox draws no outside image of an agent's: the markdown's is its alt text, so nothing is
+		// asked of the outside origin, and the policy has nothing to refuse yet.
+		expect(drawn.images).toEqual([]);
+		expect(await tab.evaluate<boolean>(`document.body.innerText.includes("elsewhere")`)).toBe(true);
+		expect(reached).toEqual([]);
+		expect(drawn.violations).toEqual([]);
+
+		// The policy is the second defence, for whatever the inbox might draw: an outside image put in
+		// the page is refused before it leaves the browser, and the policy reports the one thing it
+		// refused.
+		await tab.evaluate(
+			`(() => { const image = new Image(); image.src = ${JSON.stringify(image)}; document.body.append(image); })()`,
+		);
+
 		let shown = await tab.evaluate<Shown>(look);
 
-		for (let tries = 0; tries < 120 && (shown.drawn.length === 0 || !shown.settled); tries += 1) {
-			// oxlint-disable-next-line no-await-in-loop -- a poll: the pause before the tab is looked at again, until the page has drawn and settled.
+		for (let tries = 0; tries < 120 && !shown.settled; tries += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- a poll: the pause before the tab is looked at again, until the browser has settled whether the image loads.
 			await new Promise((resolve) => {
 				setTimeout(resolve, 250);
 			});
-			// oxlint-disable-next-line no-await-in-loop -- a poll: the tab is looked at again after each pause, until the page has drawn and settled.
+			// oxlint-disable-next-line no-await-in-loop -- a poll: the tab is looked at again after each pause, until the browser has settled whether the image loads.
 			shown = await tab.evaluate<Shown>(look);
 		}
 
-		expect(shown.drawn).toEqual(expect.arrayContaining(["agent", "inbox", "person"]));
 		// Nothing left the browser for the outside origin, and the image shows as one that didn't load.
 		expect(reached).toEqual([]);
 		expect(shown.images).toEqual([{ loaded: false }]);

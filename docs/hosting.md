@@ -25,14 +25,15 @@ LOOPBACK_INBOX_URL=https://inbox.example.com \
 pnpm run deploy
 ```
 
-| Setting                 | What it is                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `LOOPBACK_JWKS_URL`     | Where your login publishes the keys it signs tokens with, as a JSON Web Key Set. |
-| `LOOPBACK_JWT_ISSUER`   | The `iss` every token must carry. MCP clients are sent here to sign in.          |
-| `LOOPBACK_JWT_AUDIENCE` | The `aud` values taken, comma-separated: your agents' `/mcp`, and your inbox's.  |
-| `LOOPBACK_SPACE_CLAIM`  | The claim that names the space a token opens: an organisation or workspace id.   |
-| `LOOPBACK_NAME_CLAIM`   | Optional. The claim holding the person's display name; `name` unless you say so. |
-| `LOOPBACK_KIND_CLAIM`   | Optional. The claim that says whose a token is; `kind` unless you say so.        |
+| Setting                      | What it is                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| `LOOPBACK_JWKS_URL`          | Where your login publishes the keys it signs tokens with, as a JSON Web Key Set.        |
+| `LOOPBACK_JWT_ISSUER`        | The `iss` every token must carry. MCP clients are sent here to sign in.                 |
+| `LOOPBACK_JWT_AUDIENCE`      | The `aud` values taken, comma-separated: your agents' `/mcp`, and your inbox's.         |
+| `LOOPBACK_SPACE_CLAIM`       | The claim that names the space a token opens: an organisation or workspace id.          |
+| `LOOPBACK_NAME_CLAIM`        | Optional. The claim holding the person's display name; `name` unless you say so.        |
+| `LOOPBACK_KIND_CLAIM`        | Optional. The claim that says whose a token is; `kind` unless you say so.               |
+| `LOOPBACK_TOKEN_MAX_SECONDS` | Optional. The most seconds a token may live, `exp - iat`; see "How long a token lives". |
 
 Set either `LOOPBACK_TOKENS` or the JWT settings, never both: the deploy refuses both, a JWT setting
 missing, or the JWT settings without `LOOPBACK_INBOX_URL`, before it reads the account, with the
@@ -52,7 +53,9 @@ compare, such a space refuses the call and restarts onto the new code, and the c
 
 - A signature by one of the key set's keys, with EdDSA, ES256 or RS256. Unsigned tokens and shared
   secrets are refused.
-- `iss`, `aud` and `exp`, checked against the settings and the clock.
+- `iss`, `aud` and `exp`, checked against the settings and the clock. A token without a finite
+  `exp` is refused, so a login whose tokens carry none stops working until it issues one. With
+  `LOOPBACK_TOKEN_MAX_SECONDS` set, also `iat`.
 - `sub`, the person. It becomes the actor Loopback records on what they ask and answer.
 - The space claim, a non-empty string. A token without it is refused, never sent to a default space.
 - The kind claim, `"person"`, on the person's own token, the one your inbox signs them in with. Only
@@ -62,6 +65,29 @@ compare, such a space refuses the call and restarts onto the new code, and the c
   it something else.
 - The role claim, `role`, if your login has one: `owner` or `admin` may make and change the
   workspace's groups, and anyone else is a `member`.
+
+## How long a token lives
+
+The gate checks a token and looks nothing up, so who may call is decided when your login issues a
+token, and a person you stop issuing tokens to is let in until the last one they hold runs out.
+`LOOPBACK_TOKEN_MAX_SECONDS` bounds that, and it is optional.
+
+- **Set**, to the longest your login lets a token live, in seconds, every token must also carry
+  `iat`, and is refused when `exp - iat` is more than the setting, however little of it is left, or
+  when `iat` is more than the setting ahead of the Worker's clock. No token let in has more than
+  twice the setting left. Issue `iat` on every token, with a login whose clock doesn't run ahead of
+  the Worker's by more than the setting. The setting is only as good as your login: it holds while
+  the login issues no longer token for these audiences.
+- **Unset**, nothing bounds a token's lifetime beyond its `exp`. A removed person's token reads
+  until it runs out, whatever the login's lifetimes are.
+- **A value that is no positive number** (`0`, `-5`, `abc`, `Infinity`) is refused: the deploy stops
+  before it reads the account, and a Worker given one by hand answers every call with a 500 that
+  names the setting. It is never ignored.
+
+**Removing a person** is two steps: stop your login issuing them tokens, then run remove-person
+(`removePerson`, below) once the longest token they hold has expired, which is the setting plus the most your
+login's clock may run ahead, or the login's longest lifetime when the setting is unset. Run earlier,
+a token still in their hand lets them in again once the removal ends, and they can ask afresh.
 
 **The kind claim depends on the client, never on the person.** Your inbox's token carries
 `kind: "person"`, and an agent's never does. An agent signs in by OAuth with the same login, as the

@@ -6,6 +6,7 @@ import {
 	JWT_REQUIRED,
 	missingJwtSetting,
 	NO_TOKENS,
+	tokenMaxSecondsOf,
 } from "../src/settings.ts";
 import type { Json, JsonObject } from "./json.ts";
 
@@ -79,7 +80,10 @@ export const settingsRefusal = (given: Given): string | undefined => {
 			return missingJwtSetting(missing);
 		}
 
-		return given.inbox === undefined ? JWT_NEEDS_INBOX : undefined;
+		return (
+			tokenMaxSecondsOf(jwt["LOOPBACK_TOKEN_MAX_SECONDS"]).problem ??
+			(given.inbox === undefined ? JWT_NEEDS_INBOX : undefined)
+		);
 	}
 
 	if (given.tokens === undefined) {

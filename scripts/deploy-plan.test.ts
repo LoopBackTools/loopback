@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JWT_NEEDS_INBOX } from "../src/settings.ts";
+import { JWT_NEEDS_INBOX, TOKEN_MAX_SECONDS_REFUSED } from "../src/settings.ts";
 import {
 	allPages,
 	changes,
@@ -148,6 +148,26 @@ describe("a JWT-gated deploy", () => {
 	it("refuses settings it can't deploy before the account is read", () => {
 		expect(settingsRefusal({ jwt })).toBe(JWT_NEEDS_INBOX);
 		expect(settingsRefusal({ jwt, inbox })).toBeUndefined();
+	});
+
+	it.each(["0", "-5", "abc", "Infinity", "NaN"])(
+		"refuses LOOPBACK_TOKEN_MAX_SECONDS %j, as the gate would, before the account is read",
+		(value) => {
+			const given = { jwt: { ...jwt, LOOPBACK_TOKEN_MAX_SECONDS: value }, inbox };
+			expect(settingsRefusal(given)).toBe(TOKEN_MAX_SECONDS_REFUSED);
+			expect(planDeploy(nothing, given)).toEqual({
+				kind: "refuse",
+				reason: TOKEN_MAX_SECONDS_REFUSED,
+			});
+		},
+	);
+
+	it("takes LOOPBACK_TOKEN_MAX_SECONDS set to a positive number or to nothing", () => {
+		for (const value of ["300", "1.5", ""]) {
+			expect(
+				settingsRefusal({ jwt: { ...jwt, LOOPBACK_TOKEN_MAX_SECONDS: value }, inbox }),
+			).toBeUndefined();
+		}
 	});
 
 	it("names a setting the gate would need, as the gate would", () => {
