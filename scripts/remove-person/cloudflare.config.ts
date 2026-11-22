@@ -14,6 +14,8 @@ export default defineConfig({
 		compatibilityDate: "2026-10-19",
 		compatibilityFlags: ["nodejs_compat"],
 		env: {
+			// The run's secret (scripts/remove-person.ts), which the Worker requires of every request.
+			SECRET: bindings.text(process.env["LOOPBACK_REMOVE_SECRET"] ?? ""),
 			CORE: bindings.worker({
 				worker: process.env["LOOPBACK_NAME"] || "loopback",
 				exportName: "Core",

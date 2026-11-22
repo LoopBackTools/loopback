@@ -44,7 +44,7 @@
 				]
 			},
 			{
-				"matcher": "^(?!(ExitPlanMode|AskUserQuestion)$|mcp__loopback__)",
+				"matcher": "^(?!(ExitPlanMode|AskUserQuestion)$|mcp__loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$)",
 				"hooks": [
 					{
 						"type": "mcp_tool",
@@ -62,7 +62,7 @@
 				]
 			},
 			{
-				"matcher": "^mcp__loopback__",
+				"matcher": "^mcp__loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
 				"hooks": [
 					{
 						"type": "command",

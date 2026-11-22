@@ -4,5 +4,5 @@
 		// The tests run the hooks as Claude Code does, as processes in real repositories.
 		"types": ["node"]
 	},
-	"include": ["test"]
+	"include": ["test", "scripts"]
 }

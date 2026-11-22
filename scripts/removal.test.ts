@@ -50,6 +50,15 @@ describe("removing a person", () => {
 		},
 	);
 
+	it.each([[" bo"], ["bo "], ["\tbo"]])(
+		"refuses %j, whose surrounding space the gate would keep in the id, rather than trim it to another person",
+		async (name) => {
+			const { reached, reach } = standIn();
+			await expect(removePerson([name], ENVIRONMENT, reach)).rejects.toThrow(/surrounding space/);
+			expect(reached).toEqual([]);
+		},
+	);
+
 	it("calls removePerson once, for the deployment's one space and the name given", async () => {
 		const { reached, calls, reach } = standIn();
 		await removePerson(["bo"], ENVIRONMENT, reach);

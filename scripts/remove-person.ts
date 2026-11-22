@@ -16,11 +16,13 @@
  * is added to the edge: any Worker on the account can bind `Core` and act as any caller, the trust
  * boundary docs/architecture.md names, and this script is such a Worker.
  */
+import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { Predicate } from "effect";
 import { createServer } from "vite";
 import { removePerson, RefusedError } from "./removal.ts";
+import { SECRET_HEADER } from "./remove-person/header.ts";
 import type { Reach } from "./removal.ts";
 
 const remover = resolve(import.meta.dirname, "remove-person");
@@ -36,6 +38,10 @@ const cache = resolve(import.meta.dirname, "../node_modules/.vite/remove-person"
 const reach: Reach = async (removal, call) => {
 	process.env["LOOPBACK_REMOVE_FROM"] = removal.dev ? "dev" : "deployed";
 	process.env["LOOPBACK_NAME"] = removal.worker;
+	// A secret for this run alone, which the Worker requires of every request, so another process
+	// on localhost can't make it remove anyone (scripts/remove-person/worker.ts).
+	const secret = randomBytes(32).toString("hex");
+	process.env["LOOPBACK_REMOVE_SECRET"] = secret;
 
 	const server = await createServer({
 		root: remover,
@@ -68,7 +74,7 @@ const reach: Reach = async (removal, call) => {
 			removePerson: async (space, person) => {
 				const answered = await fetch(
 					`http://127.0.0.1:${port}/?${new URLSearchParams({ space, person }).toString()}`,
-					{ method: "POST" },
+					{ method: "POST", headers: { [SECRET_HEADER]: secret } },
 				);
 
 				if (!answered.ok) {

@@ -6,6 +6,13 @@ import { terminalProblem } from "@loopbacktools/contract";
 import { TerminalAnsweredInput } from "@loopbacktools/contract/schema";
 import { AGENT_OPERATIONS, ASKING_OPERATIONS, TASK_OPERATIONS } from "@loopbacktools/server/edge";
 import { Exit, Predicate, Schema } from "effect";
+import {
+	agentTools,
+	allowMatcher,
+	askMatcher,
+	HOOK_ONLY_TOOLS,
+	syncMatchers,
+} from "../scripts/hook-matchers.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -256,6 +263,8 @@ describe("plan mode and permission prompts", () => {
 
 	it("asks permission for tools whose names only contain those it leaves out", () => {
 		for (const tool of [
+			"mcp__loopback__x__evil",
+			"mcp__loopback___evil",
 			"ExitPlanModeLater",
 			"mcp__x__AskUserQuestion",
 			"mcp__loopback-hosted__ask_question",
@@ -263,6 +272,33 @@ describe("plan mode and permission prompts", () => {
 		]) {
 			expect(hooksFor(tool).map((hook) => hook["tool"])).toEqual(["ask_permission"]);
 		}
+	});
+
+	it("allows no tool of a server merely named like Loopback, nor the hooks' own three", () => {
+		for (const tool of [
+			"mcp__loopback__x__evil",
+			"mcp__loopback___evil",
+			"mcp__loopback__review_plan",
+			"mcp__loopback__ask_permission",
+			"mcp__loopback__terminal_answered",
+		]) {
+			expect(hooksFor(tool).map((hook) => hook["tool"])).toEqual(["ask_permission"]);
+		}
+	});
+
+	it("names exactly the agent tools in both matchers, as the generating script prints them", () => {
+		expect(requests.map(({ matcher }) => matcher)).toEqual(
+			expect.arrayContaining([askMatcher(), allowMatcher()]),
+		);
+		expect(
+			agentTools().every((tool) => TOOLS.includes(tool) && !HOOK_ONLY_TOOLS.includes(tool)),
+		).toBe(true);
+		expect(agentTools()).toContain("ask_question");
+	});
+
+	it("is what the script writes: a re-vendored server that adds or drops a tool fails here until `pnpm hooks:sync` is run", () => {
+		const onDisk = readFileSync(join(hooksFolder, "hooks.json"), "utf8");
+		expect(syncMatchers(onDisk)).toBe(onDisk);
 	});
 
 	it.each([

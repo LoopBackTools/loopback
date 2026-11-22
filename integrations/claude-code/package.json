@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"hooks:sync": "node scripts/hook-matchers.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
 	},

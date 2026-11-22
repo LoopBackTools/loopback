@@ -44,10 +44,17 @@ const removalOf = (
 	const dev = argv.includes("--dev");
 	const names = argv.filter((argument) => argument !== "--dev");
 	const [given, ...more] = names;
-	const person = given?.trim() ?? "";
+	const person = given ?? "";
 
-	if (person === "" || person.startsWith("-") || more.length > 0) {
+	if (person.trim() === "" || person.startsWith("-") || more.length > 0) {
 		throw new RefusedError(USAGE);
+	}
+
+	// The gate keeps a token's name as written, so a name with space round it is another person's.
+	if (person !== person.trim()) {
+		throw new RefusedError(
+			"The name has surrounding space. Give it exactly as LOOPBACK_TOKENS names it: the gate keeps a name as written, so trimmed it would name someone else.",
+		);
 	}
 
 	if ((environment["LOOPBACK_JWKS_URL"] ?? "") !== "") {
