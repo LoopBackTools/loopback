@@ -93,7 +93,7 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  67c07d2 and loopback-ui's at 1e2a080, each packed with `pnpm pack:unreleased` while revision 4 is
+  f2079b8 and loopback-ui's at 4c68034, each packed with `pnpm pack:unreleased` while revision 4 is
   open, so their versions name their commits (`0.8.0-dev.0.r4.gf2079b8`, `0.8.0-dev.0.r4.g4c68034`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
@@ -108,12 +108,12 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   token has expired (`docs/hosting.md`, "How long a token lives"; behind a login that is the
   core's `removePerson`, as `pnpm remove-person` refuses when `LOOPBACK_JWKS_URL` is set).
 - **A login's sign-ins can be held fresh.** Set `LOOPBACK_AUTH_MAX_AGE_SECONDS` and a token whose
-  `auth_time` is older than that, or missing, can still read and answer but is refused 403
+  `auth_time` is that old or older (fresh only while under it), or missing, can still read and answer but is refused 403
   `auth.reauthenticate` on deleting a group, changing its members, and giving or removing the right
   to decide an ask; a value that isn't a positive number is refused before the deploy reads the
   account. Unset, nothing changes (`docs/hosting.md`, "How recent a sign-in must be"). The inbox
-  fills the app's new `Session.reauthenticate`, and a token name with a space at either end is refused
-  at deploy.
+  fills the app's new `Session.reauthenticate`, and a `LOOPBACK_TOKENS` name is refused at deploy if it holds an invisible or control character, has
+  space at either end, is over 100 characters, or is only joiners or blank glyphs (`docs/hosting.md`).
 - **A permission prompt or a plan shared with someone is view-only for them**, behind tokens as
   behind a login: a sharee who answers one is refused with 403 `ask.denied`. What an agent reads of
   a sharee's reply names the sharee, quoted, and never reads as the owner's own.

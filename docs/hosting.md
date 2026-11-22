@@ -40,6 +40,9 @@ Set either `LOOPBACK_TOKENS` or the JWT settings, never both: the deploy refuses
 missing, or the JWT settings without `LOOPBACK_INBOX_URL`, before it reads the account, with the
 words the Worker would answer with. A Worker
 moving from tokens to a login has its `LOOPBACK_TOKENS` secret deleted first; the deploy says how.
+`LOOPBACK_TOKENS` names are held to the display-name rule at deploy: a name is refused if it holds an
+invisible or control character, has space at either end, is over 100 characters, or is made only of
+joiners or blank-glyph characters. The message gives the reason and never the name.
 The token gate keeps everything in one space, `default`, and the JWT gate opens the space a token's
 claim names, so after the move that space, its asks and its images, is reached only by a token whose
 space claim is `default`. Issue one for whoever should keep it, or the space is stranded.
@@ -100,9 +103,9 @@ move authority, and it is optional. It guards three:
 Reading, asking and answering are never held to it, and neither are agents: no agent tool reaches the
 three, and an agent connected for days keeps working.
 
-- **Set**, to the most seconds since the person last signed in, your login must sign `auth_time` on
+- **Set**, to the seconds a sign-in stays fresh (fresh only while `now - auth_time` is under it, so a sign-in exactly that old is stale), your login must sign `auth_time` on
   every token: the moment of the sign-in in seconds since the epoch (OpenID Connect's `auth_time`),
-  not when the token was minted, and `iat` too. A token whose `auth_time` is older than the setting,
+  not when the token was minted, and `iat` too. A token whose `auth_time` is as old as the setting or older,
   or missing, still reads and answers, and is refused those three with 403 `auth.reauthenticate`,
   changing nothing. A token whose `auth_time` is later than its own `iat` (or later than now when it
   has no `iat`) is refused outright, 401.

@@ -254,7 +254,7 @@ export const deploy = (
 
 	if (release.status !== 0) {
 		throw new FailedError(
-			`The install isn't the release vendor/SOURCE pins, so the deploy stops before it reads the account. Run \`pnpm install --frozen-lockfile\`, then deploy again. The release check said:\n${release.stdout}${release.stderr}`,
+			`The install isn't the release vendor/SOURCE pins, so the deploy stops before it reads the account. Remove \`node_modules\` and run \`pnpm install --frozen-lockfile\` (a re-vendor leaves the old release's directories in \`node_modules/.pnpm\`, which an install alone doesn't clear), then deploy again. The release check said:\n${release.stdout}${release.stderr}`,
 		);
 	}
 
