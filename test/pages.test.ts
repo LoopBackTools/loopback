@@ -20,8 +20,9 @@ import type { Chrome } from "./chrome.ts";
  * Worker served by `vite preview`, which runs it in the Workers runtime with its assets, applying
  * public/_headers as Cloudflare does. Every file the build writes is served under the content
  * security policy, and only the routes the Worker answers first are not, none of which is a page.
- * In a browser, the policy keeps an agent's markdown image from reaching outside, and still lets
- * Graphviz draw a dot diagram in its worker.
+ * In a browser, the inbox draws no outside image of an agent's, the policy is the second defence
+ * for one that is put in the page anyway, and it still lets Graphviz draw a dot diagram in its
+ * worker.
  */
 
 const root = resolvePath(import.meta.dirname, "..");
@@ -281,7 +282,10 @@ describe("the inbox's page in a browser", () => {
 				title,
 				project: "self-host",
 				content: [
-					{ type: "markdown", text: `A picture from elsewhere:\n\n![elsewhere](${image})` },
+					{
+						type: "markdown",
+						text: `A picture from the outside:\n\n![a pelican on a bicycle](${image})`,
+					},
 					{ type: "diagram", syntax: "dot", source: "digraph { agent -> inbox -> person }" },
 				],
 			},
@@ -363,10 +367,13 @@ describe("the inbox's page in a browser", () => {
 		const drawn = await drawnBy();
 
 		expect(drawn.drawn).toEqual(expect.arrayContaining(["agent", "inbox", "person"]));
-		// The inbox draws no outside image of an agent's: the markdown's is its alt text, so nothing is
-		// asked of the outside origin, and the policy has nothing to refuse yet.
+		// The inbox draws no outside image of an agent's: the markdown's is its alt text, which only the
+		// image has (the paragraph above it says nothing of it), so nothing is asked of the outside
+		// origin, and the policy has nothing to refuse yet.
 		expect(drawn.images).toEqual([]);
-		expect(await tab.evaluate<boolean>(`document.body.innerText.includes("elsewhere")`)).toBe(true);
+		expect(
+			await tab.evaluate<boolean>(`document.body.innerText.includes("a pelican on a bicycle")`),
+		).toBe(true);
 		expect(reached).toEqual([]);
 		expect(drawn.violations).toEqual([]);
 

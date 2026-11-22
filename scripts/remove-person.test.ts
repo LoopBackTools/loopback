@@ -51,4 +51,11 @@ describe("the remover Worker", () => {
 		expect(answer.status).toBe(403);
 		expect(calls).toEqual([]);
 	});
+
+	it("calls no removePerson when the Worker holds no secret, even for an empty header that matches it", async () => {
+		const { calls, env } = standIn();
+		const answer = await worker.fetch(post({ [SECRET_HEADER]: "" }), { ...env, SECRET: "" });
+		expect(answer.status).toBe(403);
+		expect(calls).toEqual([]);
+	});
 });

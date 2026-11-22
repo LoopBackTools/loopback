@@ -1,6 +1,6 @@
 /**
  * The two matchers of hooks.json that name Loopback's own tools, generated from the server the
- * plugin is tested against: its agent operations, less the three that only the plugin's own hooks
+ * plugin is tested against: its agent operations, less the tools that only the plugin's own hooks
  * call. Run after a re-vendor of the server:
  *
  *     pnpm hooks:sync
@@ -11,42 +11,63 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 
-/** The tools only the plugin's hooks call: the agent never does, so nothing allows them unasked. */
-export const HOOK_ONLY_TOOLS: ReadonlyArray<string> = [
-	"review_plan",
-	"ask_permission",
-	"terminal_answered",
-];
-
-/** The tools an agent calls, which hooks.json allows at once. */
-export const agentTools = (): ReadonlyArray<string> =>
-	Object.keys(AGENT_OPERATIONS).filter((tool) => !HOOK_ONLY_TOOLS.includes(tool));
-
-/** The tools' full names, as Claude Code names a server `loopback`'s tool, anchored at both ends. */
-const own = () => `mcp__loopback__(${agentTools().join("|")})$`;
-
-/** Matches exactly Loopback's agent tools: a server named `loopback__x` or `loopback_` is not one. */
-export const allowMatcher = () => `^${own()}`;
-
-/** Matches every tool but the two the plugin handles itself and Loopback's agent tools. */
-export const askMatcher = () => `^(?!(ExitPlanMode|AskUserQuestion)$|${own()})`;
-
 interface Entry {
 	matcher: string;
 	hooks: ReadonlyArray<{ type: string; tool?: string; command?: string }>;
 }
 
-/** hooks.json's text with both matchers as this script prints them; the file's own if they are. */
-export const syncMatchers = (text: string): string => {
+interface Config {
+	hooks: Record<string, Array<Entry>>;
+}
+
+const parse = (text: string): Config => {
 	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
-	const config = JSON.parse(text) as { hooks: { PermissionRequest: Array<Entry> } };
+	return JSON.parse(text) as Config;
+};
 
-	for (const entry of config.hooks.PermissionRequest) {
+/**
+ * The tools only the plugin's hooks call: every tool an `mcp_tool` hook of hooks.json names. The
+ * agent never calls them, so nothing allows them unasked. Read from the file, so a tool the
+ * server renames is renamed in one place.
+ */
+export const hookOnlyTools = (text: string): ReadonlyArray<string> =>
+	Array.from(
+		new Set(
+			Object.values(parse(text).hooks)
+				.flat()
+				.flatMap((entry) => entry.hooks)
+				.flatMap((hook) =>
+					hook.type === "mcp_tool" && hook.tool !== undefined ? [hook.tool] : [],
+				),
+		),
+	);
+
+/** The tools an agent calls, which hooks.json allows at once. */
+export const agentTools = (text: string): ReadonlyArray<string> => {
+	const hookOnly = hookOnlyTools(text);
+
+	return Object.keys(AGENT_OPERATIONS).filter((tool) => !hookOnly.includes(tool));
+};
+
+/** The tools' full names, as Claude Code names a server `loopback`'s tool, anchored at both ends. */
+const own = (text: string) => `mcp__loopback__(${agentTools(text).join("|")})$`;
+
+/** Matches exactly Loopback's agent tools: a server named `loopback__x` or `loopback_` is not one. */
+export const allowMatcher = (text: string) => `^${own(text)}`;
+
+/** Matches every tool but the two the plugin handles itself and Loopback's agent tools. */
+export const askMatcher = (text: string) => `^(?!(ExitPlanMode|AskUserQuestion)$|${own(text)})`;
+
+/** hooks.json's text with both matchers as this script prints them; the file's own if they are. */
+export const syncMatchers = (text: string): string => {
+	const config = parse(text);
+
+	for (const entry of config.hooks["PermissionRequest"] ?? []) {
 		if (entry.hooks.some((hook) => hook.tool === "ask_permission")) {
-			entry.matcher = askMatcher();
+			entry.matcher = askMatcher(text);
 		} else if (entry.hooks.some((hook) => hook.command?.endsWith('/allow-loopback.sh"') === true)) {
-			entry.matcher = allowMatcher();
+			entry.matcher = allowMatcher(text);
 		}
 	}
 

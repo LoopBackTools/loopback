@@ -53,7 +53,7 @@ const removalOf = (
 	// The gate keeps a token's name as written, so a name with space round it is another person's.
 	if (person !== person.trim()) {
 		throw new RefusedError(
-			"The name has surrounding space. Give it exactly as LOOPBACK_TOKENS names it: the gate keeps a name as written, so trimmed it would name someone else.",
+			"The name has surrounding space, and the gate keeps a name as written, so trimmed it would name someone else. This script does not remove a name written that way: take its key out of LOOPBACK_TOKENS and deploy again, which ends that person's tokens.",
 		);
 	}
 

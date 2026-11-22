@@ -10,7 +10,7 @@ import {
 	agentTools,
 	allowMatcher,
 	askMatcher,
-	HOOK_ONLY_TOOLS,
+	hookOnlyTools,
 	syncMatchers,
 } from "../scripts/hook-matchers.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -287,13 +287,22 @@ describe("plan mode and permission prompts", () => {
 	});
 
 	it("names exactly the agent tools in both matchers, as the generating script prints them", () => {
+		const onDisk = readFileSync(join(hooksFolder, "hooks.json"), "utf8");
+
 		expect(requests.map(({ matcher }) => matcher)).toEqual(
-			expect.arrayContaining([askMatcher(), allowMatcher()]),
+			expect.arrayContaining([askMatcher(onDisk), allowMatcher(onDisk)]),
 		);
-		expect(
-			agentTools().every((tool) => TOOLS.includes(tool) && !HOOK_ONLY_TOOLS.includes(tool)),
-		).toBe(true);
-		expect(agentTools()).toContain("ask_question");
+		// The hook-only tools are the ones hooks.json's own hooks call, each a tool the server has.
+		expect([...hookOnlyTools(onDisk)].toSorted()).toEqual([
+			"ask_permission",
+			"review_plan",
+			"terminal_answered",
+		]);
+		expect(hookOnlyTools(onDisk).every((tool) => TOOLS.includes(tool))).toBe(true);
+		expect([...agentTools(onDisk)].toSorted()).toEqual(
+			TOOLS.filter((tool) => !hookOnlyTools(onDisk).includes(tool)).toSorted(),
+		);
+		expect(agentTools(onDisk)).toContain("ask_question");
 	});
 
 	it("is what the script writes: a re-vendored server that adds or drops a tool fails here until `pnpm hooks:sync` is run", () => {

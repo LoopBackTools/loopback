@@ -54,7 +54,9 @@ describe("removing a person", () => {
 		"refuses %j, whose surrounding space the gate would keep in the id, rather than trim it to another person",
 		async (name) => {
 			const { reached, reach } = standIn();
-			await expect(removePerson([name], ENVIRONMENT, reach)).rejects.toThrow(/surrounding space/);
+			await expect(removePerson([name], ENVIRONMENT, reach)).rejects.toThrow(
+				/surrounding space.*does not remove a name written that way: take its key out of LOOPBACK_TOKENS/,
+			);
 			expect(reached).toEqual([]);
 		},
 	);

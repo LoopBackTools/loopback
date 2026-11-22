@@ -200,6 +200,9 @@ describe("the Worker", () => {
 		});
 
 		expect(ticketed.status).toBe(101);
+		// The core accepts the events protocol alone: the ticket offered beside it never reaches it, so
+		// the protocol the socket opened with, which the client reads, is that one.
+		expect(ticketed.headers.get("Sec-WebSocket-Protocol")).toBe(EVENTS_PROTOCOL);
 		expect((await firstFrame(ticketed)).type).toBe("snapshot");
 	});
 
