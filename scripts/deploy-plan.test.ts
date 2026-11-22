@@ -170,7 +170,7 @@ describe("a JWT-gated deploy", () => {
 		expect(settingsRefusal({ jwt, inbox })).toBeUndefined();
 	});
 
-	it.each(["0", "-5", "abc", "Infinity", "NaN"])(
+	it.each(["0", "-5", "abc", "Infinity", "NaN", "  "])(
 		"refuses LOOPBACK_TOKEN_MAX_SECONDS %j, as the gate would, before the account is read",
 		(value) => {
 			const given = { jwt: { ...jwt, LOOPBACK_TOKEN_MAX_SECONDS: value }, inbox };
@@ -190,7 +190,7 @@ describe("a JWT-gated deploy", () => {
 		}
 	});
 
-	it.each(["0", "-1", "abc", "Infinity", "NaN"])(
+	it.each(["0", "-1", "abc", "Infinity", "NaN", "  "])(
 		"refuses LOOPBACK_AUTH_MAX_AGE_SECONDS %j, as the gate would, before the account is read",
 		(value) => {
 			const given = { jwt: { ...jwt, LOOPBACK_AUTH_MAX_AGE_SECONDS: value }, inbox };
