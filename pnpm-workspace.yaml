@@ -36,7 +36,6 @@ catalog:
   cf: 1.0.0-beta.24
   # The version cf pins, which test/config.test.ts loads cloudflare.config.ts with.
   "@cloudflare/config": 0.28.1
-  es-module-lexer: 3.0.4
   "@types/node": 24.19.2
 
   # runtime: the peers of our packages, each at the version their releases were tested with

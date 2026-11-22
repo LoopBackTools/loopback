@@ -44,13 +44,13 @@ export default defineConfig({
 					setupFiles: ["./test/web/setup.ts"],
 				},
 			},
-			// The deploy's scripts, the architecture's rules and the release check read files and run
-			// commands, on Node.
+			// The deploy's scripts, the architecture's rules, the import reader they read through and the
+			// release check read files and run commands, on Node.
 			{
 				test: {
 					name: "node",
 					environment: "node",
-					include: ["scripts/**/*.test.ts", "test/*.test.ts"],
+					include: ["scripts/**/*.test.ts", "test/*.test.ts", "tools/architecture/**/*.test.ts"],
 				},
 			},
 		],

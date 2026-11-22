@@ -1,8 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
-import { stripTypeScriptTypes } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
-import { init, parse } from "es-module-lexer";
-import { describe, expect, it } from "vitest";
+import { join, resolve } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { ImportReader, MODULE, within } from "../tools/architecture/imports.ts";
+import type { Import } from "../tools/architecture/imports.ts";
 
 /**
  * This repository is one Worker, made of two parts, each built on our packages and on nothing of the
@@ -14,23 +14,19 @@ import { describe, expect, it } from "vitest";
  * The composition is the Worker's own settings in front of the server's edge and core; the web inbox
  * is our app, signed in with this deployment's token. Nothing in src writes to the console: a line
  * the Worker writes goes through the server's log helper, so it has the one shape the core's and
- * the edge's have. The release check is for tests only. These rules read the source; tests may
- * import what they test.
+ * the edge's have. The release check is for tests only. Imports are read through the reader every
+ * repository shares (tools/architecture), so a path is judged by where it leads, and every module a
+ * file names is seen, a type's included. These rules read the source; tests may import what they
+ * test.
  */
 
 const root = resolve(import.meta.dirname, "..");
 
-/** Code a part can hold: TypeScript, JSX, and JavaScript a file may be written in instead. */
-const SOURCE = /\.(ts|tsx|js|mjs)$/;
+const reader = new ImportReader(root);
 
-/** Every source file under a folder, relative to the repo, leaving out installed packages. */
-const filesIn = async (folder: string): Promise<Array<string>> =>
-	(await readdir(join(root, folder), { recursive: true }))
-		.filter(
-			(name) =>
-				SOURCE.test(name) && !name.endsWith(".d.ts") && !name.split("/").includes("node_modules"),
-		)
-		.map((name) => join(folder, name));
+afterAll(() => {
+	reader.close();
+});
 
 /**
  * A part of the Worker: its files, whether a path is inside it, which is where its relative imports
@@ -56,8 +52,8 @@ const PARTS = {
 		],
 	},
 	"the web inbox (src/web)": {
-		files: () => filesIn("src/web"),
-		holds: (path) => path.startsWith("src/web/"),
+		files: () => reader.modulesIn("src/web"),
+		holds: (path) => within(path, "src/web"),
 		allowed: [
 			"@loopbacktools/app",
 			"@loopbacktools/inbox",
@@ -76,44 +72,8 @@ const PARTS = {
 const allows = (allowed: ReadonlyArray<string>, specifier: string) =>
 	allowed.some((module) => specifier === module || specifier.startsWith(`${module}/`));
 
-/**
- * The modules a file names, read by a JavaScript lexer from the file with TypeScript's own syntax
- * erased, type-only imports kept as imports: a type is a dependency too. JSX is erased with it, so
- * the lexer reads only the imports at the top of a `.tsx` file, and every `import("…")` of a named
- * module, wherever it is.
- */
-const importsOf = async (file: string): Promise<Array<string>> => {
-	await init();
-	const source = await readFile(join(root, file), "utf8");
-
-	const typesAsValues = source
-		.replaceAll(/\bimport\s+type\s+(?=[{*]|[\w$]+\s+from\b)/g, "import ")
-		.replaceAll(/\bexport\s+type\s+(?=[{*])/g, "export ");
-
-	const imports = file.endsWith(".tsx")
-		? (
-				typesAsValues.match(
-					/^(?:import|export)\b[^;]*?\bfrom\s+["'][^"']+["'];?|^import\s+["'][^"']+["'];?/gm,
-				) ?? []
-			).join("\n")
-		: typesAsValues;
-
-	const read = parse(stripTypeScriptTypes(imports, { mode: "strip" }))[0].flatMap((entry) =>
-		entry.specifier === undefined || entry.specifier === null ? [] : [entry.specifier],
-	);
-
-	const dynamic = file.endsWith(".tsx")
-		? [...source.matchAll(/import\(\s*["']([^"']+)["']/g)].flatMap(([, specifier]) =>
-				specifier === undefined ? [] : [specifier],
-			)
-		: [];
-
-	return [...read, ...dynamic];
-};
-
-/** Where a relative import in `file` leads, relative to the repo. */
-const target = (file: string, specifier: string) =>
-	relative(root, resolve(root, dirname(file), specifier));
+/** How a file names a module, for a rule's finding: the module, or that only the running code names it. */
+const named = ({ specifier }: Import) => specifier ?? "a module named at run time";
 
 /**
  * What a read settled with, taken in file order from reads run at once: its value, or its failure,
@@ -127,24 +87,32 @@ const settledValue = <Value>(read: PromiseSettledResult<Value>): Value => {
 	return read.value;
 };
 
-/** Every import in a part that its rule refuses, as `"<file> imports <module>"`. */
+/**
+ * Every import in a part that its rule refuses, as `"<file>:<line> imports <module>"`: a path that
+ * leads outside the part, a module of ours it isn't built on, or one only the running code names.
+ */
 const offenders = async ({ files, holds, allowed }: Part) => {
 	const found: Array<string> = [];
 
 	const read = await Promise.allSettled(
-		(await files()).map(async (file) => ({ file, specifiers: await importsOf(file) })),
+		(await files()).map(async (file) => ({ file, imports: await reader.importsOf(file) })),
 	);
 
 	for (const each of read) {
-		const { file, specifiers } = settledValue(each);
+		const { file, imports } = settledValue(each);
 
-		for (const specifier of specifiers) {
-			if (specifier.startsWith(".")) {
-				if (!holds(target(file, specifier))) {
-					found.push(`${file} imports ${specifier}, outside its part`);
+		for (const one of imports) {
+			const { specifier, target } = one;
+
+			if (target !== undefined) {
+				if (!holds(target)) {
+					found.push(`${file}:${one.line} imports ${named(one)}, outside its part`);
 				}
-			} else if (specifier.startsWith("@loopbacktools/") && !allows(allowed, specifier)) {
-				found.push(`${file} imports ${specifier}`);
+			} else if (
+				specifier === undefined ||
+				(specifier.startsWith("@loopbacktools/") && !allows(allowed, specifier))
+			) {
+				found.push(`${file}:${one.line} imports ${named(one)}`);
 			}
 		}
 	}
@@ -152,12 +120,15 @@ const offenders = async ({ files, holds, allowed }: Part) => {
 	return found;
 };
 
+/** A test, by its name: `*.test.<extension>`, for any extension a module can have. */
+const TEST = /\.test\.[^./]+$/;
+
 /** Where code that isn't a test lives: the Worker, its scripts, the integrations, and the root's configs. */
 const untested = async () => [
-	...(await filesIn("src")),
-	...(await filesIn("scripts")).filter((file) => !/\.test\.(ts|tsx|js|mjs)$/.test(file)),
-	...(await filesIn("integrations")).filter((file) => !file.split("/").includes("test")),
-	...(await readdir(root)).filter((name) => SOURCE.test(name)),
+	...(await reader.modulesIn("src")),
+	...(await reader.modulesIn("scripts")).filter((file) => !TEST.test(file)),
+	...(await reader.modulesIn("integrations")).filter((file) => !file.split("/").includes("test")),
+	...(await readdir(root)).filter((name) => MODULE.test(name)),
 ];
 
 const RELEASE = "@loopbacktools/server/release";
@@ -189,7 +160,7 @@ describe("the Worker's parts", () => {
 			(await Promise.all(Object.values(PARTS).map(({ files }) => files()))).flat(),
 		);
 
-		expect((await filesIn("src")).filter((file) => !parted.has(file))).toEqual([]);
+		expect((await reader.modulesIn("src")).filter((file) => !parted.has(file))).toEqual([]);
 	});
 
 	it.each(Object.entries(PARTS))(
@@ -205,15 +176,15 @@ describe("the Worker's parts", () => {
 		const found: Array<string> = [];
 
 		const read = await Promise.allSettled(
-			files.map(async (file) => ({ file, specifiers: await importsOf(file) })),
+			files.map(async (file) => ({ file, imports: await reader.importsOf(file) })),
 		);
 
 		for (const each of read) {
-			const { file, specifiers } = settledValue(each);
+			const { file, imports } = settledValue(each);
 
-			for (const specifier of specifiers) {
-				if (allows([RELEASE], specifier)) {
-					found.push(`${file} imports ${specifier}`);
+			for (const one of imports) {
+				if (one.specifier === undefined || allows([RELEASE], one.specifier)) {
+					found.push(`${file}:${one.line} imports ${named(one)}`);
 				}
 			}
 		}
@@ -222,7 +193,7 @@ describe("the Worker's parts", () => {
 	});
 
 	it(`write nothing to the console in src, leaving every line to ${LOG}`, async () => {
-		const files = await filesIn("src");
+		const files = await reader.modulesIn("src");
 		expect(files.length).toBeGreaterThan(0);
 		const found: Array<string> = [];
 

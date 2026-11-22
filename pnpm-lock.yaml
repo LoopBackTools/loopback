@@ -66,9 +66,6 @@ catalogs:
     effect:
       specifier: 4.1.4
       version: 4.1.4
-    es-module-lexer:
-      specifier: 3.0.4
-      version: 3.0.4
     jose:
       specifier: 6.2.13
       version: 6.2.13
@@ -202,9 +199,6 @@ importers:
       cf:
         specifier: 'catalog:'
         version: 1.0.0-beta.24(@types/node@24.19.2)
-      es-module-lexer:
-        specifier: 'catalog:'
-        version: 3.0.4
       jose:
         specifier: 'catalog:'
         version: 6.2.13
@@ -2307,9 +2301,6 @@ packages:
 
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
-
-  es-module-lexer@3.0.4:
-    resolution: {integrity: sha512-BldNY5mwkVu+cQ5Ymn3e6hB9Sx8XHx4ZevWbiUyZbfKxJxYO27Hf0wfzkxIaD5CAJMaGl3YspKELj0ff/7nCMA==}
 
   es-toolkit@1.53.2:
     resolution: {integrity: sha512-iUqZ+NlwH4jUgRmXZUxFBsV/9762TQEa1O4IXLFBmDEjVHScBytKuseX23I0+v9ShZ5MYxEx6WKNzm6IPnex8g==}
@@ -5219,8 +5210,6 @@ snapshots:
   error-stack-parser-es@1.0.5: {}
 
   es-module-lexer@2.3.2: {}
-
-  es-module-lexer@3.0.4: {}
 
   es-toolkit@1.53.2: {}
 
