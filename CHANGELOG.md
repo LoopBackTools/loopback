@@ -99,15 +99,30 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
   when another ask is answered or dismissed meanwhile. The plugin's plan reviews and permission
   prompts name their session's folder again, and the server names the project from it.
-- **A login's tokens must carry an `exp`, and can be bounded.** The JWT gate refuses a token
-  without one, so a login that issued none stops working until it does. Set
-  `LOOPBACK_TOKEN_MAX_SECONDS` and a token must also carry `iat`, and is refused when `exp - iat`
-  is more than the setting or its `iat` is that far ahead of the clock; a value that isn't a
-  positive number is refused before the deploy reads the account. Unset, a removed person's token
-  reads until it runs out, so run remove-person once the longest token has expired
-  (`docs/hosting.md`, "How long a token lives"). A permission prompt or a plan shared with someone is
-  view-only for them, the sockets' tickets stop at the edge so only `loopback.v1` reaches the core,
-  and `Loopback-Revision` is read as written by `String(n)` alone.
+- **A login's tokens must carry an `exp`.** The JWT gate refuses a token without one, so a login
+  that issued none stops working until it does.
+- **A login's tokens can be bounded.** Set `LOOPBACK_TOKEN_MAX_SECONDS` and a token must also carry
+  `iat`, and is refused when `exp - iat` is more than the setting or its `iat` is that far ahead of
+  the clock; a value that isn't a positive number is refused before the deploy reads the account.
+  Unset, a removed person's token reads until it runs out, so remove the person once the longest
+  token has expired (`docs/hosting.md`, "How long a token lives"; behind a login that is the
+  core's `removePerson`, as `pnpm remove-person` refuses when `LOOPBACK_JWKS_URL` is set).
+- **A permission prompt or a plan shared with someone is view-only for them**, behind tokens as
+  behind a login: a sharee who answers one is refused with 403 `ask.denied`. What an agent reads of
+  a sharee's reply names the sharee, quoted, and never reads as the owner's own.
+- **The sockets' tickets stop at the edge.** Only `loopback.v1` reaches the core, and
+  `Loopback-Revision` is read as written by `String(n)` alone.
+- **The inbox draws no outside image of an agent's.** A markdown image shows as its alt text; the
+  content security policy is the second defence.
+- **The three hook tools ask.** `review_plan`, `ask_permission` and `terminal_answered` are the
+  plugin's hooks' alone, so the plugin allows only Loopback's agent tools unasked and a call of one
+  of the three asks like any other.
+- **The local remover is locked.** The Worker `pnpm remove-person` runs on this machine answers only
+  a request carrying the run's secret and no `Origin`, so no other process, and no page in a
+  browser, can make it remove a person.
+- **A name with surrounding space is refused by `pnpm remove-person`.** The gate keeps a name as
+  written, so trimmed it would name someone else; take its key out of `LOOPBACK_TOKENS` and deploy
+  again.
 - **Packages.** `@loopbacktools/server` is the core, its RPC and the edge every deployment
   composes (`docs/hosting.md`), on `@loopbacktools/contract`. `@loopbacktools/client` reads and
   answers what agents ask, and follows the inbox live, from any frontend. Each of our packages takes
@@ -129,8 +144,10 @@ The Claude Code plugin is 0.6.0. Plan mode and permission prompts come to the in
   it back to revise.
 - **Permission prompts.** Every tool call Claude Code would ask permission for is a question with
   Allow and Deny through `ask_permission`, except `ExitPlanMode`, `AskUserQuestion` and Loopback's
-  own tools.
-- **Loopback's own tools are allowed** without asking, since they only reach the person. In plan
+  own agent tools.
+- **Loopback's own agent tools are allowed** without asking, since they only reach the person. The
+  three tools only the plugin's hooks call (`review_plan`, `ask_permission`, `terminal_answered`)
+  are not. In plan
   mode, where Claude Code asks permission for every call that isn't read-only, an agent's question
   reaches them as a question, not first as a permission ask.
 - **How they wait.** Both wait up to an hour alongside the terminal's own prompt, and the first

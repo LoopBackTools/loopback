@@ -29,10 +29,12 @@ once, named `loopback`.
 - **Permission prompts.** When Claude Code would ask your permission for a tool call, the call comes
   to you as a question with Allow and Deny, through `ask_permission`. It might be a command, an edit,
   a fetch or another MCP server's tool. Only Allow allows: words without it deny, and the agent reads
-  them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above, and Loopback's own tools to
+  them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above, and Loopback's own agent tools to
   the next.
-- **Loopback's own tools are allowed** without asking you. They only reach you, so asking your
-  permission for one would only ask you twice. In plan mode, Claude Code asks permission for every
+- **Loopback's own agent tools are allowed** without asking you. They only reach you, so asking your
+  permission for one would only ask you twice. The three tools only the hooks call (`review_plan`,
+  `ask_permission` and `terminal_answered`) are not: the agent never calls them, and a call of one
+  asks like any other. In plan mode, Claude Code asks permission for every
   call that isn't read-only, even one you've allowed, so without this an agent's question would reach
   you first as a permission ask. A command a Loopback tool hands back, such as the upload
   `create_upload` gives, is a call of its own, and asks like any other.
@@ -85,8 +87,8 @@ Loopback sends exactly these fields, which Claude Code fills in from the event: 
   (`${tool_name}`), and `input` its whole input (`${tool_input}`). These are what the inbox shows
   you.
 - A plan review's answer names the file as the call's own `planFile`, never one stored with the
-  ask. A permission prompt or a plan someone shared with you is view-only for them: only the one
-  who asked answers it, and a sharee's reply is refused with 403 `ask.denied`.
+  ask. A sharee is view-only on a hook's ask: someone a permission prompt or a plan is shared with
+  who answers it is refused with 403 `ask.denied`. The owner keeps answering.
 - `session` is the session's id (`${session_id}`), and `agent` the subagent's or teammate's id
   (`${agent_id}`), empty for the main agent. They only keep each agent's asks apart, and the inbox
   shows neither.

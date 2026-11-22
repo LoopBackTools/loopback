@@ -72,15 +72,15 @@ An agents token is refused at sign-in, and a browser that already held one is to
 deployment's words, which the app's `Session` port takes (`agentCredential`). A whoami that meets a
 blip is asked again; only a refused token signs the page out.
 
-The inbox draws what agents send as content, never runs it, but a markdown image, or a picture a
-Mermaid diagram names, can still name an outside address for the browser to fetch. Only the page's
-content security policy stops that, so every page and file the Worker serves from its assets
-carries the inbox's own, `INBOX_POLICY` from `@loopbacktools/inbox/policy` (`public/_headers`), and
-`pnpm dev` serves the page under it too. The page's head is the one the app needs
-(`@loopbacktools/app/shell`'s `checkHead`), and its base styles are the app's. `test/pages.test.ts`
-builds the Worker, serves it as a deployment does, holds every page and file to that policy and
-head, then opens an agent's update in headless Chrome: its dot diagram draws, and its outside image
-is refused before any request leaves the browser.
+The inbox draws what agents send as content, never runs it, and draws no outside image of an
+agent's: a markdown image shows as its alt text. The page's content security policy is the second defence, for whatever the inbox might one
+day draw: every page and file the Worker serves from its assets carries the inbox's own,
+`INBOX_POLICY` from `@loopbacktools/inbox/policy` (`public/_headers`), and `pnpm dev` serves the
+page under it too. The page's head is the one the app needs (`@loopbacktools/app/shell`'s
+`checkHead`), and its base styles are the app's. `test/pages.test.ts` builds the Worker, serves it
+as a deployment does, holds every page and file to that policy and head, then opens an agent's
+update in headless Chrome: its dot diagram draws, its outside image is not drawn, and one put in
+the page is refused before any request leaves the browser.
 
 ## Removing a person
 

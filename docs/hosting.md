@@ -84,10 +84,13 @@ token, and a person you stop issuing tokens to is let in until the last one they
   before it reads the account, and a Worker given one by hand answers every call with a 500 that
   names the setting. It is never ignored.
 
-**Removing a person** is two steps: stop your login issuing them tokens, then run remove-person
-(`removePerson`, below) once the longest token they hold has expired, which is the setting plus the most your
-login's clock may run ahead, or the login's longest lifetime when the setting is unset. Run earlier,
-a token still in their hand lets them in again once the removal ends, and they can ask afresh.
+**Removing a person** is two steps: stop your login issuing them tokens, then call the core's
+`removePerson(space, person)` for their space (step 6 below; `pnpm remove-person` refuses behind a
+login) once the last token they hold has expired. The gate allows no clock tolerance, so that is
+the setting plus the most your login's clock may run ahead of the Worker's, when the setting is
+set, and the longest lifetime your login gives a token plus the same lead when it is unset. Run
+earlier, a token still in their hand lets them in again once the removal ends, and they can ask
+afresh.
 
 **The kind claim depends on the client, never on the person.** Your inbox's token carries
 `kind: "person"`, and an agent's never does. An agent signs in by OAuth with the same login, as the
