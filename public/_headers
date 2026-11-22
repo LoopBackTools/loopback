@@ -1,12 +1,13 @@
 # The inbox's own files: every page and file the Worker serves from its assets, the inbox's page for
-# any path the Worker doesn't take first. The Worker answers /api/*, /mcp, /.well-known/* and
-# /llms.txt itself, with JSON and text, which none of this applies to (test/pages.test.ts).
+# any path the Worker doesn't take first. The Worker answers the edge's paths and /.well-known/*
+# itself (cloudflare.config.ts), with JSON and text, which none of this applies to
+# (test/pages.test.ts).
 #
 # Why the policy: agents write what the inbox shows, and some of it can name an address for the
 # browser to fetch, such as a markdown image or a picture a Mermaid diagram points at. Fetching it
 # would tell that address the reader's IP and when they opened the ask, so the page may load
-# nothing that isn't this deployment's. This is the policy @loopbacktools/inbox's README asks an
-# embedder for. Each source beyond 'self':
+# nothing that isn't this deployment's. This is the inbox's own, INBOX_POLICY from
+# @loopbacktools/inbox/policy, which the tests hold it to. Each source beyond 'self':
 # - 'wasm-unsafe-eval' in script-src: Graphviz draws a dot diagram with WebAssembly.
 # - worker-src 'self': that drawing runs in a worker loaded from one of these files.
 # - 'unsafe-inline' in style-src: React, Kumo and Mermaid set styles on elements.

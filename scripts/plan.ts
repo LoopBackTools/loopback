@@ -1,13 +1,22 @@
-import { planOf } from "@loopbacktools/server/edge";
+import type { WorkersPlan } from "@loopbacktools/server/edge";
 
 /**
- * What a deploy that falls back to Free prints. The plan is read at every deploy, as the server's
- * `planOf` reads `LOOPBACK_PLAN` (Paid when it says `paid`, written any way; Free otherwise, unset
- * included), so a Paid deployment deployed again without `LOOPBACK_PLAN=paid` would otherwise switch
- * to Free unseen.
+ * The Workers plan a deploy binds as `LOOPBACK_PLAN`, read as the Worker reads it (`planOf`, in
+ * src/settings.ts): Paid when the deploy's `LOOPBACK_PLAN` says `paid`, written any way; Free
+ * otherwise, unset included. cloudflare.config.ts binds what this reads, and can't import
+ * src/settings.ts: the Cloudflare plugin keeps the Worker from loading any file the config imports
+ * (test/dev.test.ts). So this is the config's copy of that rule, and scripts/plan.test.ts holds it to
+ * the Worker's.
+ */
+export const deployedPlan = (value: string | undefined): WorkersPlan =>
+	value?.trim().toLowerCase() === "paid" ? "paid" : "free";
+
+/**
+ * What a deploy that falls back to Free prints. The plan is read at every deploy, so a Paid
+ * deployment deployed again without `LOOPBACK_PLAN=paid` would otherwise switch to Free unseen.
  */
 export const planNotice = (value: string | undefined): string | undefined => {
-	if (planOf(value) === "paid") {
+	if (deployedPlan(value) === "paid") {
 		return undefined;
 	}
 

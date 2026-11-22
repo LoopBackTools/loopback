@@ -92,7 +92,7 @@ describe("the gate a deployment's settings choose", () => {
 		[
 			"a single token for a person",
 			JSON.stringify({ owner: TOKENS.owner.inbox }),
-			'LOOPBACK_TOKENS gives "owner" a single token',
+			'LOOPBACK_TOKENS gives "owner" something other than their two tokens',
 		],
 	])("is the token gate's refusal of a map it can't trust: %s", async (_case, tokens, refusal) => {
 		const response = await whoami(TOKENS.ada.inbox, { LOOPBACK_TOKENS: tokens });

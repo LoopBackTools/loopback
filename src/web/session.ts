@@ -1,7 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { Session, Workspaces } from "@loopbacktools/app";
 import { make } from "@loopbacktools/client";
-import type { ApiError, AudienceApi, LoopbackApi } from "@loopbacktools/client";
+import type { ApiError, LoopbackApi } from "@loopbacktools/client";
 import { Effect, Schedule } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { SignIn } from "./sign-in.tsx";
@@ -44,8 +44,7 @@ export const tokenAtom = Atom.keepAlive(
 );
 
 /** A client that signs its requests in with the token. */
-const clientFor = (token: string): LoopbackApi & AudienceApi =>
-	make({ baseUrl: location.origin, token });
+const clientFor = (token: string): LoopbackApi => make({ baseUrl: location.origin, token });
 
 /** A whoami that never reached Loopback, or met it failing: worth asking again. */
 const isTransient = (error: ApiError) => error.status === 0 || error.status >= 500;
@@ -105,8 +104,20 @@ const useCurrent = () => {
 	return AsyncResult.isSuccess(current) ? current.value : undefined;
 };
 
+/**
+ * What the app says to someone whose page holds an agent's token, which answers nothing, as the
+ * app's `Session.agentCredential` takes it: in this deployment's words, since its people sign in with
+ * their inbox token.
+ */
+const AGENT_CREDENTIAL = {
+	title: "That's an agent's token",
+	description:
+		"Agents ask with it, and only you can answer. Sign in with your inbox token instead.",
+};
+
 /** Signed in with the token pasted on the sign-in page. */
 export const session: Session = {
+	agentCredential: AGENT_CREDENTIAL,
 	useSignedIn: () => {
 		const current = useCurrent();
 		const setToken = useAtomSet(tokenAtom);

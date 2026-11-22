@@ -2,9 +2,9 @@
 // and the inbox served as its assets. What is this deployment's own is its settings (./settings.ts).
 // The core keeps each person's asks in a store of their own, `Person`, and the workspace's groups
 // and what is shared with whom in `Space`.
-import { budgetsFor, createEdge, planOf, rpcOf } from "@loopbacktools/server/edge";
+import { budgetsFor, createEdge, rpcOf } from "@loopbacktools/server/edge";
 import { exports } from "cloudflare:workers";
-import { gateFrom, inboxFrom, peopleFrom } from "./settings.ts";
+import { gateFrom, inboxFrom, peopleFrom, planOf } from "./settings.ts";
 
 /**
  * The edge, reaching the core through this Worker's own `Core` export, in-process: the runtime binds

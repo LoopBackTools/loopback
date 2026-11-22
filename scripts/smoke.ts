@@ -8,6 +8,7 @@
  * It stops at the first check that fails, with a non-zero exit. What it opens it closes: each ask is
  * answered or dismissed.
  */
+import { EDGE_ROUTES, EVENTS_PROTOCOL, TICKET_PROTOCOL_PREFIX } from "@loopbacktools/contract";
 import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { Json, JsonObject } from "./json.ts";
@@ -274,10 +275,10 @@ await check("the event socket sends the person's store, then a new ask", async (
 		await fetch(`${api}/events/tickets?feed=own`, { method: "POST", headers: auth }),
 	);
 
-	const socket = new WebSocket(`${origin.replace(/^http/, "ws")}/api/v1/events`, [
-		"loopback.v1",
+	const socket = new WebSocket(`${origin.replace(/^http/, "ws")}${EDGE_ROUTES.events}`, [
+		EVENTS_PROTOCOL,
 		// oxlint-disable-next-line typescript/no-base-to-string -- the ticket the API issued, any JSON, offered as String() writes it; checking it is a string first would add a refusal.
-		`loopback.ticket.${String(issued["ticket"])}`,
+		`${TICKET_PROTOCOL_PREFIX}${String(issued["ticket"])}`,
 	]);
 
 	const frames: Array<{ type: string; ask?: AskRef }> = [];

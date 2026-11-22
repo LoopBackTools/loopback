@@ -1,14 +1,14 @@
 import {
 	APP_INBOX,
 	inboxAt,
-	inboxOrigin,
+	inboxOriginOf,
 	jwtGate,
 	NO_PEOPLE,
 	NotConfigured,
 	tokensGate,
 	tokensPeople,
 } from "@loopbacktools/server/edge";
-import type { Gate, Inbox, People } from "@loopbacktools/server/edge";
+import type { Gate, Inbox, People, WorkersPlan } from "@loopbacktools/server/edge";
 import { Effect } from "effect";
 
 /**
@@ -60,6 +60,23 @@ export const JWT_REQUIRED = [
 /** What a JWT-gated deployment missing one of them is told. */
 export const missingJwtSetting = (name: string) =>
 	`${name} is not set; a JWT-gated deployment needs it.`;
+
+/**
+ * Every JWT setting, the optional claims' among them: what the deploy reads from its environment and
+ * the config binds (cloudflare.config.ts keeps its own list, which test/config.test.ts holds to this).
+ */
+export const JWT_SETTINGS = [
+	...JWT_REQUIRED,
+	"LOOPBACK_NAME_CLAIM",
+	"LOOPBACK_KIND_CLAIM",
+] as const satisfies ReadonlyArray<keyof Settings>;
+
+/**
+ * The Workers plan `LOOPBACK_PLAN` names: Paid when it says `paid`, written any way, and Free
+ * otherwise, unset included. The Worker sets its budgets by it, and the deploy says which it deploys.
+ */
+export const planOf = (setting: string | undefined): WorkersPlan =>
+	setting?.trim().toLowerCase() === "paid" ? "paid" : "free";
 
 /** A setting's value, or `undefined` when it is not set or set to nothing. */
 const valueOf = (value: string | undefined) => (value === "" ? undefined : value);
@@ -131,15 +148,15 @@ interface InboxSetting {
 }
 
 /**
- * `LOOPBACK_INBOX_URL`, read once: the origin it names (none when it is unset), or why it can't be
- * read. The deploy refuses such a value before it builds anything, and a Worker given one by hand is
- * answered as any misconfigured deployment is.
+ * `LOOPBACK_INBOX_URL`, read once, by the package's `inboxOriginOf`: the origin it names (none when
+ * it is unset or blank), or why it can't be read. The deploy and the build refuse such a value before
+ * they build anything, and a Worker given one by hand is answered as any misconfigured deployment is.
  */
-const inboxSetting = (settings: Settings): InboxSetting => {
+export const inboxSetting = (settings: Settings): InboxSetting => {
 	try {
-		const given = settings.LOOPBACK_INBOX_URL?.trim() ?? "";
+		const origin = inboxOriginOf(settings.LOOPBACK_INBOX_URL);
 
-		return given === "" ? {} : { origin: inboxOrigin(given) };
+		return origin === undefined ? {} : { origin };
 	} catch (error) {
 		return {
 			problem: `LOOPBACK_INBOX_URL: ${error instanceof Error ? error.message : String(error)}`,

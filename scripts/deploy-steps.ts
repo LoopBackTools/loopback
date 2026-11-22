@@ -13,9 +13,8 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { planOf } from "@loopbacktools/server/edge";
-import { inboxOrigin } from "@loopbacktools/server/edge";
 import { Predicate } from "effect";
+import { inboxSetting, JWT_SETTINGS, planOf } from "../src/settings.ts";
 import {
 	allPages,
 	changes,
@@ -233,15 +232,10 @@ export const deploy = (
 	const secrets = parsed.secretsFile === undefined ? undefined : readSecrets(parsed.secretsFile);
 	const given = tokensIn(secrets);
 	const tokens = given?.tokens;
-	let inbox: string | undefined;
+	const { origin: inbox, problem } = inboxSetting(environment);
 
-	try {
-		const named = environment["LOOPBACK_INBOX_URL"]?.trim() ?? "";
-		inbox = named === "" ? undefined : inboxOrigin(named);
-	} catch (error) {
-		throw new FailedError(
-			`LOOPBACK_INBOX_URL: ${error instanceof Error ? error.message : String(error)}`,
-		);
+	if (problem !== undefined) {
+		throw new FailedError(problem);
 	}
 
 	const release = run(VITEST, RELEASE_CHECK, { env: environment });
@@ -257,16 +251,7 @@ export const deploy = (
 	const observed = observe(name);
 	say(`What the account holds of ${name}:`, observed);
 
-	const jwt = Object.fromEntries(
-		[
-			"LOOPBACK_JWKS_URL",
-			"LOOPBACK_JWT_ISSUER",
-			"LOOPBACK_JWT_AUDIENCE",
-			"LOOPBACK_SPACE_CLAIM",
-			"LOOPBACK_NAME_CLAIM",
-			"LOOPBACK_KIND_CLAIM",
-		].map((setting) => [setting, environment[setting]]),
-	);
+	const jwt = Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, environment[setting]]));
 
 	const behindLogin = (environment["LOOPBACK_JWKS_URL"] ?? "") !== "";
 	const plan = planDeploy(observed, tokens === undefined ? { name, jwt } : { name, jwt, tokens });

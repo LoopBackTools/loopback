@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { checkReleases, readRelease, releaseOf } from "@loopbacktools/server/release";
+import { checkReleases, readRelease, readSource, releaseOf } from "@loopbacktools/server/release";
 import type { Pin } from "@loopbacktools/server/release";
 import { describe, expect, it } from "vitest";
 
@@ -8,42 +8,24 @@ import { describe, expect, it } from "vitest";
  * This Worker runs two release lines, each packed by its own repository and vendored into `vendor/`:
  * the server line (`@loopbacktools/contract`, `server` and `client`) and the UI line
  * (`@loopbacktools/inbox` and `app`). The install is held to both, file by file, and to the pins
- * `pnpm pack:release` printed for them, which `vendor/SOURCE` records once, a line per repository:
- * its name, the commit packed, and the pin as printed.
+ * their packs printed, which `vendor/SOURCE` records once, a line per repository, as the server's
+ * `readSource` reads them: its name, the commit packed, and the pin as printed.
  */
 
 const root = resolve(import.meta.dirname, "..");
 
-const LINE =
-	/^(?<repo>\S+) (?<packed>[0-9a-f]{40}) \{ version: "(?<version>[^"]+)", commit: "(?<commit>[0-9a-f]{40})", manifest: "(?<manifest>[0-9a-f]{64})" \}$/;
+/** What `vendor/SOURCE` records, a line for each repository vendored. */
+const vendored = readSource(readFileSync(resolve(root, "vendor/SOURCE"), "utf8"));
 
-/** The pin `vendor/SOURCE` records for `repo`, which must be the commit it says was packed. */
+/** The pin `vendor/SOURCE` records for `repo`. */
 const pinOf = (repo: string): Pin => {
-	const lines = readFileSync(resolve(root, "vendor/SOURCE"), "utf8")
-		.split("\n")
-		.filter((line) => line.startsWith(`${repo} `));
+	const line = vendored.find((each) => each.repo === repo);
 
-	const [line, ...others] = lines;
-
-	if (line === undefined || others.length > 0) {
-		throw new Error(`vendor/SOURCE must have one line for ${repo}, not ${lines.length}`);
+	if (line === undefined) {
+		throw new Error(`vendor/SOURCE has no line for ${repo}`);
 	}
 
-	const fields = LINE.exec(line)?.groups;
-
-	if (fields?.["version"] === undefined || fields["commit"] === undefined) {
-		throw new Error(`vendor/SOURCE's line for ${repo} is not "<repo> <commit> <pin>": ${line}`);
-	}
-
-	if (fields["packed"] !== fields["commit"]) {
-		throw new Error(`vendor/SOURCE's line for ${repo} names two commits: ${line}`);
-	}
-
-	return {
-		version: fields["version"],
-		commit: fields["commit"],
-		manifest: fields["manifest"] ?? "",
-	};
+	return line.pin;
 };
 
 /** The server line's pin: vendor/SOURCE's `loopback-server` line. */

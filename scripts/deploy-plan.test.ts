@@ -118,7 +118,7 @@ describe("a deploy's tokens", () => {
 		const refused = planDeploy(nothing, { tokens: JSON.stringify({ owner: one }) });
 		expect(refused).toMatchObject({ kind: "refuse" });
 		const reason = "reason" in refused ? refused.reason : "";
-		expect(reason).toMatch(/^LOOPBACK_TOKENS gives "owner" a single token/);
+		expect(reason).toMatch(/^LOOPBACK_TOKENS gives "owner" something other than their two tokens/);
 		expect(reason).not.toContain(one);
 	});
 });

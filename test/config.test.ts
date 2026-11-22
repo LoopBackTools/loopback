@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadAndParseConfig } from "@cloudflare/config";
+import { WORKER_FIRST } from "@loopbacktools/server/edge";
 import { describe, expect, it } from "vitest";
+import { JWT_SETTINGS, planOf } from "../src/settings.ts";
 
 /**
  * The real cloudflare.config.ts, loaded as `cf` loads it for a deploy, from the deploy's environment:
@@ -99,9 +101,14 @@ describe("cloudflare.config.ts", () => {
 		const worker = await load("cloudflare.config.ts");
 		expectKept(worker);
 		expect(worker.name).toBe("loopback");
+		// The paths the edge serves, as the server publishes them, and everything under
+		// /.well-known/, this deployment's own: the patterns that one covers go.
 		expect(worker.assets).toEqual({
 			notFoundHandling: "single-page-application",
-			runWorkerFirst: ["/api/*", "/mcp", "/.well-known/*", "/llms.txt"],
+			runWorkerFirst: [
+				...WORKER_FIRST.filter((pattern) => !pattern.startsWith("/.well-known/")),
+				"/.well-known/*",
+			],
 		});
 		expect(worker.env?.["FILES"]).toEqual({ type: "r2" });
 		expect(worker.env?.["LOOPBACK_TOKENS"]).toEqual({ type: "secret" });
@@ -167,6 +174,29 @@ describe("cloudflare.config.ts", () => {
 		});
 		// The optional claims are bound only when the deploy's environment names them.
 		expect(worker.env).not.toHaveProperty("LOOPBACK_KIND_CLAIM");
+	});
+
+	it("binds every JWT setting the Worker reads, when the deploy names it", async () => {
+		const worker = await load(
+			"cloudflare.config.ts",
+			Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, `https://${setting}.example`])),
+		);
+
+		expect(
+			JWT_SETTINGS.filter(
+				(setting) =>
+					JSON.stringify(worker.env?.[setting]) !==
+					JSON.stringify({ type: "text", value: `https://${setting}.example` }),
+			),
+		).toEqual([]);
+	});
+
+	it("binds the plan the Worker reads from LOOPBACK_PLAN, however it is written", async () => {
+		for (const given of [" Paid ", "pro"]) {
+			// oxlint-disable-next-line no-await-in-loop -- each load sets the process's environment for the config, so two at once would read each other's.
+			const worker = await load("cloudflare.config.ts", { LOOPBACK_PLAN: given });
+			expect(worker.env?.["LOOPBACK_PLAN"], given).toEqual({ type: "text", value: planOf(given) });
+		}
 	});
 
 	it("binds the claim that says a token is the person's own, when the deploy names one", async () => {

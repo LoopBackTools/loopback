@@ -66,8 +66,8 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   with what to use instead, never stored, as whoami names its credential. A browser that kept a
   token the server names an agent's opens a page saying so, with Sign out.
 - **The inbox's page runs under a content security policy that lets agent content load nothing
-  from outside.** Every page and file the Worker serves from its assets carries it
-  (`public/_headers`): a markdown image, or a picture or stylesheet a Mermaid diagram names, can only
+  from outside.** Every page and file the Worker serves from its assets carries the inbox's own
+  (`INBOX_POLICY`, from `@loopbacktools/inbox/policy`, in `public/_headers`): a markdown image, or a picture or stylesheet a Mermaid diagram names, can only
   load from the deployment. It allows `'wasm-unsafe-eval'` for Graphviz, which lays a dot diagram
   out in WebAssembly in a worker of its own. `pnpm dev` serves the page under it too, with React's
   refresh preamble loaded from its module rather than inline. `test/pages.test.ts` builds the
@@ -82,10 +82,11 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  51774bc and loopback-ui's at 9141bb1, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.g51774bc`, `0.8.0-dev.0.r4.g9141bb1`).
+  183f2f5 and loopback-ui's at fa3f7d6, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.g183f2f5`, `0.8.0-dev.0.r4.gfa3f7d6`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
-  video and Mermaid or dot diagrams, snooze, archive and search.
+  video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
+  when another ask is answered or dismissed meanwhile.
 - **Packages.** `@loopbacktools/server` is the core, its RPC and the edge every deployment
   composes (`docs/hosting.md`), on `@loopbacktools/contract`. `@loopbacktools/client` reads and
   answers what agents ask, and follows the inbox live, from any frontend. Each of our packages takes

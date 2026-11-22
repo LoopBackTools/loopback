@@ -128,12 +128,12 @@ takes its ports:
    export, in-process: `cores: () => ({ of: () => rpcOf(exports.Core) })`, with `exports` from
    `cloudflare:workers`. A host with a core Worker of its own, or one per tenant, gives a router
    instead. A core Worker is
-   `export { default, Core, Space, Person } from "@loopbacktools/server/core"`, with `Space` and
+   `export { Core, Space, Person } from "@loopbacktools/server/core"`, with `Space` and
    `Person` declared as SQLite Durable Objects (the workspace's store, and each person's, where
    every agent's ask goes), `FILES` bound to an R2 bucket, `CF_VERSION_METADATA` declared, and
-   optionally `LOOPBACK_STORE_LOCATION` set to the location hint its stores are made with. One that
-   is a separate Worker gets no route and no `workers.dev` address, since its default export is
-   `Core`, which would answer anyone.
+   optionally `LOOPBACK_STORE_LOCATION` set to the location hint its stores are made with. It has no
+   default export, so no route reaches `Core`, which would answer anyone: an edge calls it through a
+   service binding that names its `Core` entrypoint.
 2. **Write your gate.** `gate` decides who each request is from and which space it opens, and the
    edge passes that to the core as the caller, `{ workspace, space, actor: { id, name? }, role, as }`.
    `role` is `owner`, `admin` or `member`, and `as` is `"person"` for the person's own credential
@@ -141,9 +141,10 @@ takes its ports:
    every answer, share and group change from an `"agent"` caller. `tokensGate` and `jwtGate` are the
    two this repository chooses between ([`src/settings.ts`](../src/settings.ts)). The core has no
    gate of its own: it believes its edge.
-3. **Set the budgets and say where the inbox is.** `budgets` is `budgetsFor(planOf(env.LOOPBACK_PLAN))`
-   here, and `inbox` is `APP_INBOX` for an inbox on the Worker's own origin, or an `Inbox` of your own
-   (`LOOPBACK_INBOX_URL`, in [`src/settings.ts`](../src/settings.ts)).
+3. **Set the budgets and say where the inbox is.** `budgets` is
+   `budgetsFor(planOf(env.LOOPBACK_PLAN))` here, with this repository's own `planOf` reading the
+   Workers plan, and `inbox` is `APP_INBOX` for an inbox on the Worker's own origin, or an `Inbox` of
+   your own (`LOOPBACK_INBOX_URL`, in [`src/settings.ts`](../src/settings.ts)).
 4. **Meter or decline around the calls.** `admit` and `meter` are optional ports: count an operation
    against a tenant's plan, or answer before the core is called.
 5. **Remove a tenant** with `erase(space)` on the core's RPC (`@loopbacktools/server/rpc`), which
@@ -165,25 +166,14 @@ What Loopback records of itself travels one pipe, Cloudflare's own: Workers Logs
 Workers Issues raises the failures among them, and an OpenTelemetry destination of yours, if you
 name one, receives the lines too. No line holds anything a person or agent wrote, or a token.
 
-The core and the edge write every line through `@loopbacktools/server/log`: one flat object,
-through the console method of its severity, which Workers Logs stores as its level. `error` is a
-failure someone must act on, and opens an issue; `warn` is something degraded but handled, and
-never does; `info` is a notable fact, and `debug` detail. A line's fields are named as
-OpenTelemetry names them:
-
-- `message`, fixed English for its event, and `event`, the event's stable dotted name, such as
-  `edge.not_configured` for a deployment missing a setting or holding one it can't use. `EVENTS`,
-  from the same module, names every event the core and the edge log.
-- `service.name`, `loopback-core` or `loopback-edge`, and `service.version`, the server's release.
-- `exception.type`, `exception.message` and `exception.stacktrace`, for what failed. Only an error
-  line holds a stack, its frames alone, and a line holds a message only when the error's class
-  declares it as fixed text (`SafeMessage`).
-- `error.type`, a kind of failure, and Loopback's own ids, under `loopback.*`.
-
-Cloudflare adds the time, the request, the trace and the Durable Object. This repository's Worker
-writes no line of its own: a setting it can't use is the edge's `edge.not_configured`. An edge of
-your own writes through the same module, `log` outside Effect and `loggerLayer` within it, so its
-lines have the same shape.
+The core and the edge write every line through `@loopbacktools/server/log`, one flat object at the
+severity Workers Logs stores as its level, with its event's stable dotted name in `event`. What a
+line holds, and which severity opens an issue, is the server's
+[Logging](https://github.com/LoopBackTools/loopback-server/blob/main/docs/architecture.md#logging);
+`EVENTS`, from the same module, names every event the core and the edge log. Cloudflare adds the
+time, the request, the trace and the Durable Object. This repository's Worker writes no line of its
+own: a setting it can't use is the edge's `edge.not_configured`. An edge of your own writes through
+the same module, `log` outside Effect and `loggerLayer` within it, so its lines have the same shape.
 
 **Turn on Workers Issues.** Issues groups failures into issues: uncaught exceptions, failed
 invocations, 5xx responses and error lines. Turn it on in `cloudflare.config.ts`, beside the

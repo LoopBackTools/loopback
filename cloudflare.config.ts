@@ -1,6 +1,6 @@
-import { inboxOrigin, planOf } from "@loopbacktools/server/edge";
+import { inboxOriginOf, WORKER_FIRST } from "@loopbacktools/server/edge";
 import { bindings, defineConfig, exports } from "cf/config";
-import { planNotice } from "./scripts/plan.ts";
+import { deployedPlan, planNotice } from "./scripts/plan.ts";
 // oxlint-disable-next-line import-x/no-namespace -- cf takes the Worker's entry module as this namespace import, the form it documents, and types the Worker's Env from it; a default import leaves Env untyped.
 import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 
@@ -14,9 +14,9 @@ const CPU_CHECK = "cpu-check";
 
 /**
  * The Workers plan the deployment runs on, from `LOOPBACK_PLAN` when it is deployed, read as the
- * Worker reads it (`planOf`): `paid` lets a blocking call wait until the reply; anything else fits
- * Workers Free's 10 ms of CPU per request (see "Free or Paid" in the README). The CPU check is always
- * for Free. A deploy that falls back to Free says so (scripts/plan.ts).
+ * Worker reads it (scripts/plan.ts): `paid` lets a blocking call wait until the reply; anything else
+ * fits Workers Free's 10 ms of CPU per request (see "Free or Paid" in the README). The CPU check is
+ * always for Free. A deploy that falls back to Free says so.
  */
 const plan = (mode: string | undefined) => {
 	if (mode === CPU_CHECK) {
@@ -30,7 +30,7 @@ const plan = (mode: string | undefined) => {
 		console.warn(notice);
 	}
 
-	return planOf(process.env["LOOPBACK_PLAN"]);
+	return deployedPlan(process.env["LOOPBACK_PLAN"]);
 };
 
 /** The deployment's name: this Worker's. Deploy it with `pnpm run deploy`. */
@@ -45,19 +45,14 @@ const bucket = process.env["LOOPBACK_FILES_BUCKET"];
 
 /**
  * Where the inbox is, when it isn't this Worker: the origin `LOOPBACK_INBOX_URL` names, which serves
- * the app's `/w/<space>` paths (read by the package's `inboxOrigin`). Set, the Worker serves the API alone, with no
- * assets; unset, it serves our inbox (`@loopbacktools/app`) as its assets, and links to it on its own
- * origin.
+ * the app's `/w/<space>` paths, read by the package's `inboxOriginOf` as the Worker reads it
+ * (src/settings.ts, which the config can't import: test/dev.test.ts). Set, the Worker serves the API
+ * alone, with no assets; unset or blank, it serves our inbox (`@loopbacktools/app`) as its assets,
+ * and links to it on its own origin.
  */
 const inbox = ((value: string | undefined): string | undefined => {
-	const given = value?.trim() ?? "";
-
-	if (given === "") {
-		return undefined;
-	}
-
 	try {
-		return inboxOrigin(given);
+		return inboxOriginOf(value);
 	} catch (error) {
 		throw new Error(
 			`LOOPBACK_INBOX_URL: ${error instanceof Error ? error.message : String(error)}`,
@@ -66,10 +61,26 @@ const inbox = ((value: string | undefined): string | undefined => {
 	}
 })(process.env["LOOPBACK_INBOX_URL"]);
 
+/** Whether `pattern` takes every path `other` does: `/x/*` takes everything under `/x/`. */
+const covers = (pattern: string, other: string) =>
+	pattern !== other && pattern.endsWith("/*") && other.startsWith(pattern.slice(0, -1));
+
+/**
+ * The paths the assets hand to the Worker before looking for a file: every path the edge serves, as
+ * the server publishes them (`WORKER_FIRST`), so a path a later edge serves reaches it unedited; and
+ * everything under `/.well-known/`, this deployment's own, so a client probing for OAuth or any other
+ * metadata gets the Worker's JSON 404, not the inbox's page. A pattern another covers is left out, as
+ * the platform refuses one made redundant. Every other path is the inbox.
+ */
+const workerFirst = [...WORKER_FIRST, "/.well-known/*"].filter(
+	(pattern, _, all) => !all.some((other) => covers(other, pattern)),
+);
+
 /**
  * Who may use this Loopback. Tokens, `LOOPBACK_TOKENS`, unless the deploy's environment sets
  * `LOOPBACK_JWKS_URL`: then the JWT gate's settings, read from that environment on every deploy, as
- * `LOOPBACK_PLAN` is. None of them is a secret.
+ * `LOOPBACK_PLAN` is. None of them is a secret. The list is src/settings.ts's `JWT_SETTINGS`, which
+ * test/config.test.ts holds it to, since the config can't import that file.
  */
 const JWT_SETTINGS = [
 	"LOOPBACK_JWKS_URL",
@@ -114,9 +125,7 @@ export default defineConfig(({ mode }) => {
 						observability,
 						assets: {
 							notFoundHandling: "single-page-application",
-							// /.well-known/* too, so a client probing for OAuth metadata gets the Worker's 404, not the
-							// inbox; and /llms.txt, which the Worker writes for the way this deployment's agents sign in.
-							runWorkerFirst: ["/api/*", "/mcp", "/.well-known/*", "/llms.txt"],
+							runWorkerFirst: workerFirst,
 						},
 					}
 				: { observability }),

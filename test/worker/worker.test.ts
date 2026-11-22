@@ -1,4 +1,10 @@
+import { EVENTS_PROTOCOL, TICKET_PROTOCOL_PREFIX } from "@loopbacktools/contract";
+// oxlint-disable-next-line import-x/no-namespace -- every export of the server's /core, to find each store it has among them.
+import * as core from "@loopbacktools/server/core";
+import { DurableObject } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+// oxlint-disable-next-line import-x/no-namespace -- every export of the Worker, to compare with /core's.
+import * as worker from "../../src/worker.ts";
 import {
 	api,
 	asking,
@@ -37,11 +43,41 @@ const firstFrame = async (response: Response): Promise<{ readonly type?: string 
 	return frame;
 };
 
+/** One of the server's `/core` exports. */
+type CoreExport = (typeof core)[keyof typeof core];
+
+/** Whether an export of `/core` is a store: a class that extends `DurableObject`, as its chain says. */
+const isStore = (value: CoreExport): boolean => {
+	let at = Reflect.getPrototypeOf(value);
+
+	while (at !== null) {
+		if (at === DurableObject) {
+			return true;
+		}
+
+		at = Reflect.getPrototypeOf(at);
+	}
+
+	return false;
+};
+
 /**
  * The Worker as a deployment runs it, called through its own `fetch`: the edge in front, and the
  * core in the same Worker, reached in-process with no binding to it.
  */
 describe("the Worker", () => {
+	it("exports the server's Core and every store /core exports, as /core exports them", () => {
+		const stores = Object.entries(core).flatMap(([name, value]) => (isStore(value) ? [name] : []));
+
+		expect(stores.toSorted()).toEqual(["Person", "Space"]);
+
+		for (const name of ["Core", ...stores]) {
+			expect(Object.entries(worker).find(([exported]) => exported === name)?.[1], name).toBe(
+				Object.entries(core).find(([exported]) => exported === name)?.[1],
+			);
+		}
+	});
+
 	it("tells agents how to connect in its llms.txt, as plain text", async () => {
 		const response = await fetchWorker(`${ORIGIN}/llms.txt`);
 		expect(response.status).toBe(200);
@@ -143,7 +179,7 @@ describe("the Worker", () => {
 		const authorized = await fetchWorker(`${BASE}/events?feed=own`, {
 			headers: {
 				Upgrade: "websocket",
-				"Sec-WebSocket-Protocol": "loopback.v1",
+				"Sec-WebSocket-Protocol": EVENTS_PROTOCOL,
 				Authorization: `Bearer ${TOKENS.owner.inbox}`,
 			},
 		});
@@ -159,7 +195,7 @@ describe("the Worker", () => {
 		const ticketed = await fetchWorker(`${BASE}/events`, {
 			headers: {
 				Upgrade: "websocket",
-				"Sec-WebSocket-Protocol": `loopback.v1, loopback.ticket.${ticket}`,
+				"Sec-WebSocket-Protocol": `${EVENTS_PROTOCOL}, ${TICKET_PROTOCOL_PREFIX}${ticket}`,
 			},
 		});
 

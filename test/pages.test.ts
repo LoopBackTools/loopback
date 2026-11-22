@@ -5,13 +5,15 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, relative, resolve as resolvePath } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { checkHead } from "@loopbacktools/app/shell";
+import { policyProblems } from "@loopbacktools/inbox/policy";
+import { WORKER_FIRST } from "@loopbacktools/server/edge";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createBuilder, preview } from "vite";
 import type { PreviewServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launch } from "./chrome.ts";
 import type { Chrome } from "./chrome.ts";
-import { directives, POLICY } from "./policy.ts";
 
 /**
  * The inbox's pages as a deployment serves them: `vite build`, as `cf deploy` builds, then the built
@@ -24,16 +26,26 @@ import { directives, POLICY } from "./policy.ts";
 
 const root = resolvePath(import.meta.dirname, "..");
 
-/** The routes the Worker answers before its assets are looked in, as cloudflare.config.ts lists them. */
-const WORKER_FIRST = ["/api/*", "/mcp", "/.well-known/*", "/llms.txt"];
+/**
+ * Every path the Worker answers before its assets are looked in: each the edge serves, as the server
+ * publishes them (`WORKER_FIRST`), and this deployment's own, everything under `/.well-known/`, so a
+ * client probing for OAuth or any other metadata gets the Worker's JSON 404 (cloudflare.config.ts).
+ */
+const OWN_FIRST = ["/.well-known/*"];
 
-/** A request to each of those routes. */
+/** A path a `run_worker_first` pattern takes: `/x/*` takes one under `/x/`, any other itself. */
+const pathIn = (pattern: string) =>
+	pattern.endsWith("/*") ? `${pattern.slice(0, -1)}any` : pattern;
+
+/** Whether a `run_worker_first` pattern takes a path: `/x/*` by prefix, any other exactly. */
+const takes = (pattern: string, path: string) =>
+	pattern.endsWith("/*") ? path.startsWith(pattern.slice(0, -1)) : path === pattern;
+
+/** A request to each of those paths, and to the API's whoami and document under the first. */
 const WORKER_ROUTES = [
+	...new Set([...WORKER_FIRST, ...OWN_FIRST].map(pathIn)),
 	"/api/v1/whoami",
 	"/api/v1/openapi.json",
-	"/mcp",
-	"/.well-known/oauth-protected-resource",
-	"/llms.txt",
 ];
 
 /** The inbox's pages, as a person opens them: every route of the app, ids and owner filled in. */
@@ -136,21 +148,19 @@ afterAll(async () => {
 	Object.assign(process.env, saved);
 });
 
-/** What the deployment answers a browser opening `path`. */
+/** What the deployment answers a browser opening `path`, and the body it answers with. */
 const navigate = async (path: string) => {
 	const response = await fetch(`${origin}${path}`, {
 		headers: { Accept: "text/html", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" },
 	});
 
-	await response.arrayBuffer();
-
-	return response;
+	return { response, body: await response.text() };
 };
 
-/** Expects the policy on `response`, once, with the headers beside it. */
+/** Expects the inbox's policy (`INBOX_POLICY`) on `response`, once, with the headers beside it. */
 const expectPolicy = (response: Response) => {
 	const policy = response.headers.get("content-security-policy");
-	expect(directives(policy)).toEqual(POLICY);
+	expect(policyProblems(policy)).toEqual([]);
 	// Two rules setting the header join their policies with a comma, and both are enforced.
 	expect(policy ?? "").not.toContain(",");
 	expect(response.headers.get("x-content-type-options")).toBe("nosniff");
@@ -159,18 +169,36 @@ const expectPolicy = (response: Response) => {
 
 describe("the inbox's pages", () => {
 	it("are what the Worker serves for anything it doesn't answer first", () => {
-		expect(built.assets?.runWorkerFirst).toEqual(WORKER_FIRST);
+		const first = built.assets?.runWorkerFirst ?? [];
+
+		// Every path the edge serves, and this deployment's own, reach the Worker; no other does.
+		for (const pattern of [...WORKER_FIRST, ...OWN_FIRST]) {
+			expect(
+				first.some((each) => takes(each, pathIn(pattern))),
+				pattern,
+			).toBe(true);
+		}
+
+		expect(
+			first.filter(
+				(each) => ![...WORKER_FIRST, ...OWN_FIRST].some((pattern) => takes(pattern, pathIn(each))),
+			),
+		).toEqual([]);
 		// The build wrote the page, its scripts and styles, and the worker Graphviz runs in.
 		expect(files).toEqual(expect.arrayContaining(["index.html", "favicon.svg"]));
 		expect(files.some((file) => /^assets\/dot-worker-.+\.js$/.test(file))).toBe(true);
 	});
 
-	it.each(PAGES)("serve %s as the inbox's page, under the policy", async (path) => {
-		const response = await navigate(path);
-		expect(response.status).toBe(200);
-		expect(response.headers.get("content-type")).toMatch(/^text\/html/);
-		expectPolicy(response);
-	});
+	it.each(PAGES)(
+		"serve %s as the inbox's page, its head the app's, under the policy",
+		async (path) => {
+			const { response, body } = await navigate(path);
+			expect(response.status).toBe(200);
+			expect(response.headers.get("content-type")).toMatch(/^text\/html/);
+			expect(checkHead(body)).toEqual([]);
+			expectPolicy(response);
+		},
+	);
 
 	it("serve every file the build wrote under the policy, the worker Graphviz runs in among them", async () => {
 		for (const file of files) {
@@ -184,7 +212,7 @@ describe("the inbox's pages", () => {
 	});
 
 	it.each(WORKER_ROUTES)("leave %s to the Worker, which answers it with no page", async (path) => {
-		const response = await navigate(path);
+		const { response } = await navigate(path);
 		expect(response.headers.get("content-type") ?? "").not.toMatch(/html/);
 		expect(response.headers.get("content-security-policy")).toBeNull();
 	});

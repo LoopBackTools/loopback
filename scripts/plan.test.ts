@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { planNotice } from "./plan.ts";
+import { planOf } from "../src/settings.ts";
+import { deployedPlan, planNotice } from "./plan.ts";
 
 describe("the plan a deploy is for", () => {
+	it("is the plan the Worker reads from the same LOOPBACK_PLAN, whatever it says", () => {
+		for (const value of [undefined, "", " ", "paid", "Paid", " PAID ", "free", "Free", "pro"]) {
+			expect(deployedPlan(value), JSON.stringify(value)).toBe(planOf(value));
+		}
+	});
+
 	it("says nothing when LOOPBACK_PLAN says paid, however it is written", () => {
 		for (const paid of ["paid", "Paid", " PAID "]) {
 			expect(planNotice(paid)).toBeUndefined();
