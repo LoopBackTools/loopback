@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { loadAndParseConfig } from "@cloudflare/config";
 import { WORKER_FIRST } from "@loopbacktools/server/edge";
 import { describe, expect, it } from "vitest";
-import { JWT_SETTINGS, planOf } from "../src/settings.ts";
+import { JWT_NEEDS_INBOX, JWT_SETTINGS, planOf } from "../src/settings.ts";
 
 /**
  * The real cloudflare.config.ts, loaded as `cf` loads it for a deploy, from the deploy's environment:
@@ -164,9 +164,12 @@ describe("cloudflare.config.ts", () => {
 			LOOPBACK_JWT_ISSUER: "https://login.example",
 			LOOPBACK_JWT_AUDIENCE: "https://loopback.example/mcp",
 			LOOPBACK_SPACE_CLAIM: "workspace",
+			LOOPBACK_INBOX_URL: "https://inbox.example",
 		});
 
 		expectKept(worker);
+		// Behind a login it serves the API alone, linking to the deployment's own inbox.
+		expect(worker.assets).toBeUndefined();
 		expect(worker.env).not.toHaveProperty("LOOPBACK_TOKENS");
 		expect(worker.env?.["LOOPBACK_JWT_ISSUER"]).toEqual({
 			type: "text",
@@ -176,11 +179,22 @@ describe("cloudflare.config.ts", () => {
 		expect(worker.env).not.toHaveProperty("LOOPBACK_KIND_CLAIM");
 	});
 
+	it("refuses the JWT gate's settings without LOOPBACK_INBOX_URL, as the deploy does", async () => {
+		await expect(
+			load("cloudflare.config.ts", {
+				LOOPBACK_JWKS_URL: "https://login.example/.well-known/jwks.json",
+				LOOPBACK_JWT_ISSUER: "https://login.example",
+				LOOPBACK_JWT_AUDIENCE: "https://loopback.example/mcp",
+				LOOPBACK_SPACE_CLAIM: "workspace",
+			}),
+		).rejects.toThrow(JWT_NEEDS_INBOX);
+	});
+
 	it("binds every JWT setting the Worker reads, when the deploy names it", async () => {
-		const worker = await load(
-			"cloudflare.config.ts",
-			Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, `https://${setting}.example`])),
-		);
+		const worker = await load("cloudflare.config.ts", {
+			...Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, `https://${setting}.example`])),
+			LOOPBACK_INBOX_URL: "https://inbox.example",
+		});
 
 		expect(
 			JWT_SETTINGS.filter(
@@ -191,13 +205,13 @@ describe("cloudflare.config.ts", () => {
 		).toEqual([]);
 	});
 
-	it("binds the plan the Worker reads from LOOPBACK_PLAN, however it is written", async () => {
-		for (const given of [" Paid ", "pro"]) {
-			// oxlint-disable-next-line no-await-in-loop -- each load sets the process's environment for the config, so two at once would read each other's.
+	it.each([" Paid ", "pro"])(
+		"binds the plan the Worker reads from LOOPBACK_PLAN %j, however it is written",
+		async (given) => {
 			const worker = await load("cloudflare.config.ts", { LOOPBACK_PLAN: given });
-			expect(worker.env?.["LOOPBACK_PLAN"], given).toEqual({ type: "text", value: planOf(given) });
-		}
-	});
+			expect(worker.env?.["LOOPBACK_PLAN"]).toEqual({ type: "text", value: planOf(given) });
+		},
+	);
 
 	it("binds the claim that says a token is the person's own, when the deploy names one", async () => {
 		const worker = await load("cloudflare.config.ts", {
@@ -206,6 +220,7 @@ describe("cloudflare.config.ts", () => {
 			LOOPBACK_JWT_AUDIENCE: "https://loopback.example/mcp",
 			LOOPBACK_SPACE_CLAIM: "workspace",
 			LOOPBACK_KIND_CLAIM: "loopback_kind",
+			LOOPBACK_INBOX_URL: "https://inbox.example",
 		});
 
 		expect(worker.env?.["LOOPBACK_KIND_CLAIM"]).toEqual({ type: "text", value: "loopback_kind" });

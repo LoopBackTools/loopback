@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { InputWorkerSchema, loadAndParseConfig } from "@cloudflare/config";
+import { AGENT_OPERATIONS, TASK_OPERATIONS } from "@loopbacktools/server/edge";
 import type { Access } from "@loopbacktools/server/edge";
+import type { Caller } from "@loopbacktools/server/rpc";
 import { EVENTS } from "@loopbacktools/server/log";
 import { describe, expect, it } from "vitest";
 
@@ -34,9 +36,9 @@ const exportLine = (text: string, where: string) => {
 };
 
 /**
- * Every field of the caller the server's gate hands its core (`Access`, from
- * `@loopbacktools/server/edge`), each once: a field the server adds, or drops, fails the typecheck
- * here, before the doc is read.
+ * Every field of what a gate says of a request (`Access`, from `@loopbacktools/server/edge`), and of
+ * the caller the edge hands the core (`Caller`, from `@loopbacktools/server/rpc`), each once: a field
+ * the server adds, or drops, fails the typecheck here, before the doc is read.
  */
 const ACCESS = {
 	workspace: "",
@@ -45,6 +47,19 @@ const ACCESS = {
 	role: "member",
 	as: "person",
 } as const satisfies Required<Access>;
+
+const CALLER = { space: "", actor: { id: "" }, role: "member" } as const satisfies Required<Caller>;
+
+/** The fields a doc's `{ … }` names after `before`, each nested object's fields left out. */
+const fieldsAfter = (before: string) => {
+	const named = new RegExp(`${before}, \`\\{ ([^\`]+) \\}\``).exec(hosting)?.[1] ?? "";
+
+	return named
+		.replaceAll(/\{[^}]*\}/g, "")
+		.split(",")
+		.map((part) => part.replace(/:.*$/, "").trim())
+		.filter((part) => part !== "");
+};
 
 describe("docs/hosting.md, against the vendored server", () => {
 	it("gives the core Worker's exports as this Worker's own: the server's Core and every store", () => {
@@ -63,16 +78,12 @@ describe("docs/hosting.md, against the vendored server", () => {
 		);
 	});
 
-	it("gives the caller the gate hands the core with every field of the server's Access", () => {
-		const caller = /as the caller, `\{ ([^`]+) \}`/.exec(hosting)?.[1] ?? "";
+	it("gives what a gate says of a request with every field of the server's Access", () => {
+		expect(fieldsAfter("as an `Access`")).toEqual(Object.keys(ACCESS));
+	});
 
-		const named = caller
-			.replaceAll(/\{[^}]*\}/g, "")
-			.split(",")
-			.map((part) => part.replace(/:.*$/, "").trim())
-			.filter((part) => part !== "");
-
-		expect(named).toEqual(Object.keys(ACCESS));
+	it("gives the caller the edge hands the core with every field of the server's Caller", () => {
+		expect(fieldsAfter("the core the caller")).toEqual(Object.keys(CALLER));
 	});
 });
 
@@ -152,5 +163,47 @@ describe("docs/hosting.md's logs, Issues and traces", () => {
 		// Traces are never given a destination.
 		expect(rest.traces?.destinations).toBeUndefined();
 		expect({ ...rest, logs: kept }).toEqual(await shipped());
+	});
+});
+
+/** The README, as written. */
+const readme = readFileSync(join(root, "README.md"), "utf8");
+
+/** The README's section under `heading`, up to the next heading of its level. */
+const section = (heading: string) => {
+	const start = readme.indexOf(`\n${heading}\n`);
+	expect(start).toBeGreaterThan(-1);
+	const end = readme.indexOf("\n## ", start + heading.length + 2);
+
+	return readme.slice(start, end === -1 ? undefined : end);
+};
+
+/** The tools a text names: each `snake_case` name in backticks, once, in order. */
+const toolsIn = (text: string) =>
+	[
+		...new Set([...text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((match) => match[1] ?? "")),
+	].toSorted();
+
+describe("the README's tools, against the vendored server", () => {
+	it("names every tool an agent has, the hooks' among them, and no other", () => {
+		expect(toolsIn(section("## Tools"))).toEqual(Object.keys(AGENT_OPERATIONS).toSorted());
+	});
+
+	it("names the tools that answer a client with Tasks with a task, as the edge has them", () => {
+		const tasks = readme
+			.split("\n\n")
+			.filter((paragraph) => paragraph.includes("(`io.modelcontextprotocol/tasks`)"));
+
+		expect(tasks).toHaveLength(1);
+		expect(toolsIn(tasks[0] ?? "")).toEqual([...TASK_OPERATIONS].toSorted());
+	});
+});
+
+describe("the design docs", () => {
+	it("keep no copy of the server's versioning doc, linking to the server's instead", () => {
+		expect(existsSync(join(root, "docs/design/versioned-messages.md"))).toBe(false);
+		expect(written).toContain(
+			"(https://github.com/LoopBackTools/loopback-server/blob/main/docs/versioned-messages.md)",
+		);
 	});
 });

@@ -2,7 +2,8 @@
  * The deploy's steps (scripts/deploy.ts), in order, each command run through `run`: the tests hand
  * it a stand-in, so they see what the deploy runs, and what it never gets to, without an account.
  *
- * 1. Read the arguments, and the secrets file, refusing anything it doesn't know.
+ * 1. Read the arguments, the secrets file and the settings, refusing anything it doesn't know and
+ *    any settings no deploy could run with (scripts/deploy-plan.ts's `settingsRefusal`).
  * 2. Check the install is the release `vendor/SOURCE` pins (test/release.test.ts, spawned, so only
  *    the tests import `@loopbacktools/server/release`), before anything is read from the account.
  * 3. Read the account through `cf`, plan (scripts/deploy-plan.ts), and print the plan and what it
@@ -26,6 +27,7 @@ import {
 	planDeploy,
 	planLine,
 	secretsOf,
+	settingsRefusal,
 	versionOf,
 } from "./deploy-plan.ts";
 import type { Observed, TokenSource } from "./deploy-plan.ts";
@@ -238,6 +240,16 @@ export const deploy = (
 		throw new FailedError(problem);
 	}
 
+	const jwt = Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, environment[setting]]));
+
+	const settings = { name, jwt, tokens, inbox };
+	// Settings no deploy could run with are refused before the account is read.
+	const refused = settingsRefusal(settings);
+
+	if (refused !== undefined) {
+		throw new FailedError(refused);
+	}
+
 	const release = run(VITEST, RELEASE_CHECK, { env: environment });
 
 	if (release.status !== 0) {
@@ -251,10 +263,8 @@ export const deploy = (
 	const observed = observe(name);
 	say(`What the account holds of ${name}:`, observed);
 
-	const jwt = Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, environment[setting]]));
-
 	const behindLogin = (environment["LOOPBACK_JWKS_URL"] ?? "") !== "";
-	const plan = planDeploy(observed, tokens === undefined ? { name, jwt } : { name, jwt, tokens });
+	const plan = planDeploy(observed, settings);
 
 	if (plan.kind === "refuse") {
 		throw new FailedError(plan.reason);

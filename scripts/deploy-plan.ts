@@ -1,6 +1,12 @@
 import { readTokens } from "@loopbacktools/server/edge";
 import { Predicate } from "effect";
-import { BOTH_GATES, JWT_REQUIRED, missingJwtSetting, NO_TOKENS } from "../src/settings.ts";
+import {
+	BOTH_GATES,
+	JWT_NEEDS_INBOX,
+	JWT_REQUIRED,
+	missingJwtSetting,
+	NO_TOKENS,
+} from "../src/settings.ts";
 import type { Json, JsonObject } from "./json.ts";
 
 /**
@@ -36,9 +42,11 @@ export interface Given {
 	/** The deployment's name: its Worker. `loopback` unless said otherwise. */
 	readonly name?: string;
 	/** `LOOPBACK_TOKENS` from the secrets file, when it carries it. */
-	readonly tokens?: string;
+	readonly tokens?: string | undefined;
 	/** The JWT gate's settings, from the environment the deploy runs in, for a Worker behind a login. */
 	readonly jwt?: Readonly<Record<string, string | undefined>>;
+	/** The inbox's origin, from `LOOPBACK_INBOX_URL`, when the Worker serves the API alone. */
+	readonly inbox?: string | undefined;
 }
 
 /** The deploy to run, with the bucket to keep, or why it must not run, in the words its person is told. */
@@ -48,39 +56,62 @@ export type Plan =
 
 const refuse = (reason: string): Plan => ({ kind: "refuse", reason });
 
+/** Whether the JWT gate's settings are given: `LOOPBACK_JWKS_URL` is set. */
+const behindLogin = (given: Given) => (given.jwt?.["LOOPBACK_JWKS_URL"] ?? "") !== "";
+
 /**
- * Whether to deploy, from what the account holds. Refuses before anything is deployed when the Worker
- * would come up with no tokens the gate accepts, or with both gates' settings, or when the account
- * holds what a deploy can't carry on from.
+ * Why the settings given can't be deployed, whatever the account holds, in the words its person is
+ * told, or `undefined`: both gates' settings, a JWT setting the gate needs, a JWT gate with no inbox
+ * of its own, or tokens the gate would refuse. The deploy asks before it reads the account, and
+ * `planDeploy` asks again.
+ */
+export const settingsRefusal = (given: Given): string | undefined => {
+	const jwt = given.jwt ?? {};
+
+	if (behindLogin(given)) {
+		if (given.tokens !== undefined) {
+			return BOTH_GATES;
+		}
+
+		const missing = JWT_REQUIRED.find((setting) => (jwt[setting] ?? "") === "");
+
+		if (missing !== undefined) {
+			return missingJwtSetting(missing);
+		}
+
+		return given.inbox === undefined ? JWT_NEEDS_INBOX : undefined;
+	}
+
+	if (given.tokens === undefined) {
+		return undefined;
+	}
+
+	const tokens = readTokens(given.tokens);
+
+	return "problem" in tokens ? tokens.problem : undefined;
+};
+
+/**
+ * Whether to deploy, from what the account holds. Refuses before anything is deployed when the
+ * settings given can't be deployed (`settingsRefusal`), when the Worker would come up with no tokens
+ * the gate accepts, or still holds tokens behind a login, or when the account holds what a deploy
+ * can't carry on from.
  */
 export const planDeploy = (observed: Observed, given: Given): Plan => {
 	const name = given.name ?? "loopback";
-	const jwt = given.jwt ?? {};
-	const set = (setting: string) => (jwt[setting] ?? "") !== "";
+	const refused = settingsRefusal(given);
 
-	if (set("LOOPBACK_JWKS_URL")) {
-		if (given.tokens !== undefined) {
-			return refuse(BOTH_GATES);
-		}
+	if (refused !== undefined) {
+		return refuse(refused);
+	}
 
+	if (behindLogin(given)) {
 		if (observed.secrets.includes("LOOPBACK_TOKENS")) {
 			return refuse(
 				`${BOTH_GATES} ${name} still has LOOPBACK_TOKENS: delete it with \`cf workers secrets delete LOOPBACK_TOKENS --worker ${name}\` to move it behind your login.`,
 			);
 		}
-
-		const missing = JWT_REQUIRED.find((setting) => !set(setting));
-
-		if (missing !== undefined) {
-			return refuse(missingJwtSetting(missing));
-		}
-	} else if (given.tokens !== undefined) {
-		const tokens = readTokens(given.tokens);
-
-		if ("problem" in tokens) {
-			return refuse(tokens.problem);
-		}
-	} else if (!observed.secrets.includes("LOOPBACK_TOKENS")) {
+	} else if (given.tokens === undefined && !observed.secrets.includes("LOOPBACK_TOKENS")) {
 		return refuse(NO_TOKENS);
 	}
 

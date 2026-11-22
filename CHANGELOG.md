@@ -79,6 +79,13 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   string out of logs and traces (`redactQueryString`), and `docs/hosting.md` says how to turn on
   Issues with an automation and send the logs to an OpenTelemetry destination, and why traces,
   which record what people wrote, should never leave Cloudflare.
+- **Removing a person.** Taking someone out of `LOOPBACK_TOKENS` and deploying stops their tokens,
+  and leaves everything their agents asked. `pnpm remove-person <name>` then removes them: their
+  agents' asks go, the ones they shared among them, with their images, their place in every group
+  and the marks they made; their replies on other people's asks stay. It reaches the deployed
+  Worker's `Core` through a service binding of a Worker it runs locally, and adds no route.
+- **Behind a login, the Worker serves the API alone.** The inbox it serves signs in with a pasted
+  token, so the deploy, and `cf deploy` itself, refuse the JWT settings without `LOOPBACK_INBOX_URL`.
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at

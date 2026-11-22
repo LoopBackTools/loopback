@@ -60,8 +60,9 @@ own.
 | `create_upload`  | Hands out a one-time upload command for an image or a video to show you.                |
 | `open_inbox`     | Gives the address of your inbox, or of one ask in it, so the agent can open it for you. |
 
-Two more, `review_plan` and `ask_permission`, are for the Claude Code plugin's hooks: they put plan
-mode's plan and Claude Code's permission prompts to you in the inbox. Loopback tells agents when to
+Three more are for the Claude Code plugin's hooks: `review_plan` and `ask_permission` put plan
+mode's plan and Claude Code's permission prompts to you in the inbox, and `terminal_answered` closes
+their asks once Claude Code's own prompt was answered first. Loopback tells agents when to
 use each tool, so asking an agent to "show me the copy" or "check with me before you pick" is
 enough.
 
@@ -121,10 +122,23 @@ one else sees one until they share it, with everyone or with groups of the peopl
 names, which any of them can make. Whoever it is shared with can ask back on it, and answer it only
 if its asker lets them decide. Only the inbox token answers, shares or changes a group: an agent's
 is refused with 403 `reply.not_a_person`, so an agent can't approve its own plan or allow its own
-tool call. To take someone's access away, delete their entry and deploy again. A map Loopback can't
+tool call. A map Loopback can't
 trust (empty, a person without both tokens, a token under 32 characters, one character repeated, a
 person's two tokens the same, or two people sharing one) is refused before anything is deployed,
 naming the person and never the token.
+
+To take someone's access away, delete their entry and deploy again: their tokens stop working and
+their sockets close, but everything their agents asked stays, the asks they shared still listed for
+everyone they reached, and they keep their place in every group. Then remove them, by the name
+`LOOPBACK_TOKENS` gave them, with the deploy's settings and credentials:
+
+```sh
+pnpm remove-person ada
+```
+
+Everything their agents asked goes, the asks they shared among them, with their images, their place
+in every group and the marks they made. Their replies on other people's asks stay. Run it again if it
+stops partway: it finishes what a run left.
 
 ## Move or remove
 
@@ -178,8 +192,9 @@ The Worker then carries no assets, answers CORS for that origin only, and links 
 on `@loopbacktools/client`, or on the OpenAPI document in any language ("Build your own inbox",
 below). Our inbox and app are an optional layer on the client, and serve those paths as they are.
 
-Serve that page under a content security policy, as the Worker serves its own (`public/_headers`, and
-"Content Security Policy" in `@loopbacktools/inbox`'s README). Agents write what the inbox shows, and
+Serve that page under a content security policy, as the Worker serves its own (`public/_headers`):
+the inbox's own, `INBOX_POLICY` from `@loopbacktools/inbox/policy`, which `policyProblems` checks a
+served header against. Agents write what the inbox shows, and
 a markdown image or a Mermaid diagram can name any address for the browser to fetch: without the
 policy, opening the ask tells the host the agent chose your IP address and when you read it. With
 the API on the Worker's origin, `connect-src` names that origin and its `wss:` address, and
@@ -273,7 +288,8 @@ raised.
 A client that declares MCP's Tasks extension (`io.modelcontextprotocol/tasks`) needn't wait.
 `ask_question`, `request_review` and `request_action` answer it at once with a task, which it polls
 until you reply, so the agent carries on meanwhile; so does `update_ask` when its move hands the
-turn back to you. The other tools answer at once.
+turn back to you, and `send_update`, whose task ends with your first reply to the update, if any.
+The other tools answer at once.
 
 Every tool answers in text, with no `outputSchema` and no `structuredContent`: a reply is what you
 said, in words, naming the ask; `create_upload` is the command that uploads the file; `open_inbox`
@@ -313,8 +329,9 @@ builds on, until they are on npm.
 Instead of tokens, the Worker can take JWTs from any login that issues them: your own, Better Auth,
 Auth0, WorkOS or Clerk. Set `LOOPBACK_JWKS_URL` and the other JWT settings in the environment of
 every deploy, in place of `LOOPBACK_TOKENS`, and agents sign in with OAuth, with no token to
-configure.
-[`docs/hosting.md`](docs/hosting.md) explains the settings.
+configure. The inbox the Worker serves signs in with a pasted token, so behind a login it serves the
+API alone, and the deploy refuses the JWT settings without `LOOPBACK_INBOX_URL`, your own inbox's
+origin. [`docs/hosting.md`](docs/hosting.md) explains the settings.
 
 ## Hosting for many people
 
@@ -340,6 +357,7 @@ pnpm format           # oxfmt
 | `src/web`                  | The inbox this Worker serves: `@loopbacktools/app` on `@loopbacktools/client`.                         |
 | `cloudflare.config.ts`     | The Worker's config: `Space` and `Person`, the `FILES` bucket, its settings, and the inbox as assets.  |
 | `scripts/deploy.ts`        | `pnpm run deploy`: checks the install, reads the account, then one `cf deploy`.                        |
+| `scripts/remove-person.ts` | `pnpm remove-person <name>`: removes someone taken out of `LOOPBACK_TOKENS`, through the core.         |
 | `vendor/`                  | The server and UI releases this builds on, held by `vendor/SOURCE` and `test/release.test.ts`.         |
 | `integrations/claude-code` | The Claude Code plugin.                                                                                |
 

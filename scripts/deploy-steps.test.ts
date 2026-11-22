@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { JWT_NEEDS_INBOX } from "../src/settings.ts";
 import { deploy, FailedError } from "./deploy-steps.ts";
 import type { Ran, RunOptions } from "./deploy-steps.ts";
 import type { Json } from "./json.ts";
@@ -195,6 +196,26 @@ describe("the deploy's arguments", () => {
 		expect(calls.filter(isDeploy).map((call) => call.args)).toEqual([
 			["deploy", "--no-provision", "--secrets-file", file],
 		]);
+	});
+});
+
+describe("the deploy's settings", () => {
+	it("refuses the JWT settings without LOOPBACK_INBOX_URL before it runs anything", () => {
+		const { run, calls } = runner({});
+
+		const { failed } = deployWith(
+			["--dry-run"],
+			{
+				LOOPBACK_JWKS_URL: "https://login.example.com/.well-known/jwks.json",
+				LOOPBACK_JWT_ISSUER: "https://login.example.com",
+				LOOPBACK_JWT_AUDIENCE: "https://loopback.example.com/mcp",
+				LOOPBACK_SPACE_CLAIM: "org_id",
+			},
+			run,
+		);
+
+		expect(failed).toEqual(new FailedError(JWT_NEEDS_INBOX));
+		expect(calls).toEqual([]);
 	});
 });
 

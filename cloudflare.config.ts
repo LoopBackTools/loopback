@@ -91,6 +91,17 @@ const JWT_SETTINGS = [
 	"LOOPBACK_KIND_CLAIM",
 ] as const;
 
+/**
+ * Behind a login the Worker serves the API alone: the inbox it would serve signs in with a pasted
+ * token, which a login's people don't have. These are src/settings.ts's `JWT_NEEDS_INBOX`, which the
+ * deploy refuses with first and test/config.test.ts holds this to.
+ */
+if (process.env["LOOPBACK_JWKS_URL"] && inbox === undefined) {
+	throw new Error(
+		"LOOPBACK_INBOX_URL is not set; a JWT-gated deployment needs it. The inbox this Worker serves signs in with a pasted token, so behind a login the Worker serves the API alone, and links to your own inbox at the origin LOOPBACK_INBOX_URL names (docs/hosting.md).",
+	);
+}
+
 const gate = process.env["LOOPBACK_JWKS_URL"]
 	? Object.fromEntries(
 			JWT_SETTINGS.flatMap((setting) => {

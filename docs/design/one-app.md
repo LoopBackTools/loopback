@@ -1,11 +1,12 @@
 # One inbox app for every deployment
 
-**Status:** built: `@loopbacktools/app`, with self-host's inbox (`src/web` in the `loopback` repository) composed on it. The package now lives in `loopback-ui`, and hosts move onto it next.
+**Status:** built: `@loopbacktools/app`, with self-host's inbox (`src/web` in the `loopback` repository) composed on it. The package lives in `loopback-ui`, and every deployment of ours composes it.
 
 The inbox components are already one package, `@loopbacktools/inbox`, and every deployment renders the
 same asks. What isn't shared is the app around them: the header, the connection status, the
 notifications toggle, routing, the page that explains how to connect an agent, and soon the reload
-when a deploy changes the contract ([versioned messages](versioned-messages.md)). Each deployment
+when a deploy changes the contract
+([versioned messages](https://github.com/LoopBackTools/loopback-server/blob/main/docs/versioned-messages.md)). Each deployment
 writes its own. This proposes one app that every deployment composes, as the server already is.
 
 ## Why
@@ -44,8 +45,8 @@ createLoopbackApp({
 
 ### `workspaces`
 
-- The workspaces the person can open, each an id and a name. Each is a Loopback space; the
-  server's `spaces` option already serves several.
+- The workspaces the person can open, each an id and a name. Each is a Loopback space, which the
+  deployment's gate opens: the token gate opens one, and the JWT gate one per tenant.
 - A client for one workspace: an SDK client whose token is minted for it. A hook, `useClient`,
   since a deployment may hold its client in its own state, as the self-host does.
 - Optionally, making a new one.
@@ -55,13 +56,14 @@ The switcher appears only when there's more than one workspace, or a way to make
 ### `extensions`
 
 - Pages of the deployment's own, each a path, a component, and whether it needs someone signed in.
-  They stand alone, without the inbox's header, as every page a host has today does; `Page` and
-  `Section` give them the app's look. They render inside the app, so they share its providers.
+  Each stands alone, without the inbox's header, or with `inApp` sits inside the app, a card beside
+  the list as an ask is; `Page` and `Section` give them the app's look. They render inside the app,
+  so they share its providers.
 - Items for the workspace menu and the account menu.
 - Banners above the inbox.
 
-The app's own pages are the inbox (`/w/:workspace` and `/w/:workspace/asks/:id`) and connecting an
-agent (`/w/:workspace/connect`). How agents sign in, with OAuth or a token, is not a setting: the
+The app's own pages are the inbox (`/w/:space` and `/w/:space/asks/:askId`) and connecting an
+agent (`/w/:space/connect`), as the contract's `INBOX_ROUTES` names them. How agents sign in, with OAuth or a token, is not a setting: the
 SDK asks the server, which serves the MCP endpoint's protected resource metadata only for OAuth.
 
 ## What each deployment supplies
@@ -88,8 +90,8 @@ sign-in library and nothing about accounts, only the SDK and the interfaces.
 ## Routing
 
 The app routes by path, for every deployment. Assets already fall back to the app for any path that
-isn't the API, MCP or discovery. A link to an ask is `/w/<workspace>/asks/<id>`, which is the
-server's `inboxUrl` default too.
+isn't the edge's own. A link to an ask is `/w/<space>/asks/<id>?owner=<person>`, as the contract's
+`inboxPath` builds it, and the server's `APP_INBOX` links there too.
 
 ## Order of work
 
@@ -104,8 +106,10 @@ Alongside the versioning work:
 
 ## Settled while building
 
-- The theme follows the system (`followSystemTheme`), and the favicon is the deployment's own
-  `/favicon.svg`. Brand beyond that waits for a deployment that needs it.
+- The theme is dark from the first paint, whatever the system prefers, as the page's head says
+  (`REQUIRED_HEAD`, in `@loopbacktools/app/shell`), and a page may set `data-mode="light"`. The
+  favicon is the deployment's own `/favicon.svg`. Brand beyond that waits for a deployment that
+  needs it.
 - An extension page shares the app's providers by rendering inside the app.
 - The deployment keeps the `RegistryProvider` in its own entry, as the inbox already asks, so it
   can seed atoms of its own.

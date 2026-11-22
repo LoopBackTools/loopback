@@ -62,6 +62,13 @@ export const missingJwtSetting = (name: string) =>
 	`${name} is not set; a JWT-gated deployment needs it.`;
 
 /**
+ * What a JWT-gated deployment with no inbox of its own is told: the inbox this Worker serves signs
+ * in with a pasted token, so behind a login the Worker serves the API alone.
+ */
+export const JWT_NEEDS_INBOX =
+	"LOOPBACK_INBOX_URL is not set; a JWT-gated deployment needs it. The inbox this Worker serves signs in with a pasted token, so behind a login the Worker serves the API alone, and links to your own inbox at the origin LOOPBACK_INBOX_URL names (docs/hosting.md).";
+
+/**
  * Every JWT setting, the optional claims' among them: what the deploy reads from its environment and
  * the config binds (cloudflare.config.ts keeps its own list, which test/config.test.ts holds to this).
  */

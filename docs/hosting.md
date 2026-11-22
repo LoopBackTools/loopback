@@ -13,13 +13,15 @@ Loopback ships no login of its own. People sign in to yours; Loopback checks wha
 
 The JWT gate is chosen by its settings. None of them is a secret: set them in the environment of
 every deploy, as you would `LOOPBACK_PLAN`, in place of `LOOPBACK_TOKENS`, and the Worker declares them
-as plain text:
+as plain text. Behind a login the Worker serves the API alone, so set `LOOPBACK_INBOX_URL` to your
+own inbox's origin too (below):
 
 ```sh
 LOOPBACK_JWKS_URL=https://login.example.com/.well-known/jwks.json \
 LOOPBACK_JWT_ISSUER=https://login.example.com \
 LOOPBACK_JWT_AUDIENCE=https://loopback.example.com/mcp,https://loopback.example.com \
 LOOPBACK_SPACE_CLAIM=org_id \
+LOOPBACK_INBOX_URL=https://inbox.example.com \
 pnpm run deploy
 ```
 
@@ -32,8 +34,9 @@ pnpm run deploy
 | `LOOPBACK_NAME_CLAIM`   | Optional. The claim holding the person's display name; `name` unless you say so. |
 | `LOOPBACK_KIND_CLAIM`   | Optional. The claim that says whose a token is; `kind` unless you say so.        |
 
-Set either `LOOPBACK_TOKENS` or the JWT settings, never both: the deploy refuses both, or a JWT
-setting missing, before it deploys anything, with the words the Worker would answer with. A Worker
+Set either `LOOPBACK_TOKENS` or the JWT settings, never both: the deploy refuses both, a JWT setting
+missing, or the JWT settings without `LOOPBACK_INBOX_URL`, before it reads the account, with the
+words the Worker would answer with. A Worker
 moving from tokens to a login has its `LOOPBACK_TOKENS` secret deleted first; the deploy says how.
 The token gate keeps everything in one space, `default`, and the JWT gate opens the space a token's
 claim names, so after the move that space, its asks and its images, is reached only by a token whose
@@ -42,7 +45,7 @@ space claim is `default`. Issue one for whoever should keep it, or the space is 
 Keep `CF_VERSION_METADATA` in the Worker, under that name. For a while after a deploy, a space can
 go on running the code it started with while the new core calls it; with the core's version to
 compare, such a space refuses the call and restarts onto the new code, and the core tries it again
-([versioned messages](design/versioned-messages.md)). Every API response names the deploy in
+([versioned messages](https://github.com/LoopBackTools/loopback-server/blob/main/docs/versioned-messages.md)). Every API response names the deploy in
 `Loopback-Build`, which is how an open inbox learns that it can reload onto a newer one.
 
 ## What a token must carry
@@ -111,11 +114,13 @@ The deployment's `/llms.txt` says the same to agents: it is written for the way 
 in, so an agent reading it on a JWT-gated deployment is told to use OAuth, and never asked for a
 token.
 
-The app this repository deploys signs in with a pasted credential, which suits the token gate.
-Behind a login, give your front end a client from `@loopbacktools/client` whose `token` is a
-function that returns a fresh JWT; the client calls it for every request. Build the front end on
-that client ("Bring your own head", below), or compose `@loopbacktools/app` with your own sign-in
-and workspaces, giving each workspace such a client.
+The inbox this repository serves signs in with a pasted token, which suits the token gate alone,
+so behind a login the Worker serves the API alone, and links people to your own inbox at the origin
+`LOOPBACK_INBOX_URL` names: the deploy refuses the JWT settings without it. Give your front end a
+client from `@loopbacktools/client` whose `token` is a function that returns a fresh JWT; the client
+calls it for every request. Build the front end on that client ("Bring your own head", below), or
+compose `@loopbacktools/app` with your own sign-in and workspaces, giving each workspace such a
+client.
 
 ## Bring your own edge
 
@@ -134,13 +139,14 @@ takes its ports:
    optionally `LOOPBACK_STORE_LOCATION` set to the location hint its stores are made with. It has no
    default export, so no route reaches `Core`, which would answer anyone: an edge calls it through a
    service binding that names its `Core` entrypoint.
-2. **Write your gate.** `gate` decides who each request is from and which space it opens, and the
-   edge passes that to the core as the caller, `{ workspace, space, actor: { id, name? }, role, as }`.
-   `role` is `owner`, `admin` or `member`, and `as` is `"person"` for the person's own credential
-   and `"agent"` for any credential that must not answer, as an agent's must not: the core refuses
-   every answer, share and group change from an `"agent"` caller. `tokensGate` and `jwtGate` are the
-   two this repository chooses between ([`src/settings.ts`](../src/settings.ts)). The core has no
-   gate of its own: it believes its edge.
+2. **Write your gate.** `gate` decides who each request is from and which space it opens, as an
+   `Access`, `{ workspace, space, actor: { id, name? }, role, as }`. `role` is one value, `owner`,
+   `admin` or `member`, and `as` is `"person"` for the person's own credential and `"agent"` for any
+   credential that must not answer, as an agent's must not: the edge refuses every answer, snooze,
+   archive, share and group change from an `"agent"` credential before it calls the core. It passes
+   the core the caller, `{ space, actor, role }`, and the core has no gate of its own: it believes
+   its edge, so an edge of your own keeps that refusal. `tokensGate` and `jwtGate` are the two this
+   repository chooses between ([`src/settings.ts`](../src/settings.ts)).
 3. **Set the budgets and say where the inbox is.** `budgets` is
    `budgetsFor(planOf(env.LOOPBACK_PLAN))` here, with this repository's own `planOf` reading the
    Workers plan, and `inbox` is `APP_INBOX` for an inbox on the Worker's own origin, or an `Inbox` of
@@ -149,6 +155,14 @@ takes its ports:
    against a tenant's plan, or answer before the core is called.
 5. **Remove a tenant** with `erase(space)` on the core's RPC (`@loopbacktools/server/rpc`), which
    deletes its asks, tickets and images, and finishes on a second run whatever a first left.
+6. **Remove a person** with `removePerson(space, person)` on the same RPC, once their credentials no
+   longer let them in. Everything their agents raised in the space goes, the asks they shared among
+   them, with their store, its images, their place in every group and the marks they made; the
+   people their asks were shared with see those asks go, and their sockets are closed. Their replies
+   on other people's asks stay, part of those asks. Removing a credential alone only stops it being
+   let in: everything else stays. Behind tokens, this repository's `pnpm remove-person <name>` makes
+   the call (README, "Give someone access"), reaching the Worker's `Core` through a service binding, as any
+   Worker on the account can.
 
 The contract is compiled and released inside `@loopbacktools/server`, so a host runs TypeSpec only for
 an API of its own. Agents should be told what this deployment's MCP server wants of them: the edge

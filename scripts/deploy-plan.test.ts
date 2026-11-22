@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { JWT_NEEDS_INBOX } from "../src/settings.ts";
 import {
 	allPages,
 	changes,
@@ -12,6 +13,7 @@ import {
 	planLine,
 	holdersOf,
 	secretsOf,
+	settingsRefusal,
 	UnreadableError,
 	USAGE,
 	versionOf,
@@ -131,20 +133,33 @@ describe("a JWT-gated deploy", () => {
 		LOOPBACK_SPACE_CLAIM: "org_id",
 	};
 
+	/** The inbox a login's people use: the deployment's own front end, at an origin of its own. */
+	const inbox = "https://inbox.example.com";
+
 	it("needs no tokens", () => {
-		expect(planDeploy(nothing, { jwt })).toEqual({ kind: "deploy" });
+		expect(planDeploy(nothing, { jwt, inbox })).toEqual({ kind: "deploy" });
+	});
+
+	it("refuses settings with no inbox of its own, since the inbox it would serve signs in with a token", () => {
+		expect(planDeploy(nothing, { jwt })).toEqual({ kind: "refuse", reason: JWT_NEEDS_INBOX });
+		expect(JWT_NEEDS_INBOX).toMatch(/^LOOPBACK_INBOX_URL is not set/);
+	});
+
+	it("refuses settings it can't deploy before the account is read", () => {
+		expect(settingsRefusal({ jwt })).toBe(JWT_NEEDS_INBOX);
+		expect(settingsRefusal({ jwt, inbox })).toBeUndefined();
 	});
 
 	it("names a setting the gate would need, as the gate would", () => {
 		const { LOOPBACK_JWT_ISSUER: _, ...incomplete } = jwt;
-		expect(planDeploy(nothing, { jwt: incomplete })).toEqual({
+		expect(planDeploy(nothing, { jwt: incomplete, inbox })).toEqual({
 			kind: "refuse",
 			reason: "LOOPBACK_JWT_ISSUER is not set; a JWT-gated deployment needs it.",
 		});
 	});
 
 	it("refuses tokens beside it, as the gate would", () => {
-		const refused = planDeploy(nothing, { jwt, tokens: TOKENS });
+		const refused = planDeploy(nothing, { jwt, inbox, tokens: TOKENS });
 		expect(refused).toMatchObject({ kind: "refuse" });
 		expect("reason" in refused && refused.reason).toMatch(
 			/^Both LOOPBACK_TOKENS and LOOPBACK_JWKS_URL are set\./,
@@ -152,7 +167,7 @@ describe("a JWT-gated deploy", () => {
 	});
 
 	it("refuses when the Worker still has LOOPBACK_TOKENS, saying how to delete it", () => {
-		const refused = planDeploy(installed, { jwt });
+		const refused = planDeploy(installed, { jwt, inbox });
 		expect("reason" in refused && refused.reason).toMatch(
 			/^Both LOOPBACK_TOKENS and LOOPBACK_JWKS_URL are set\..*cf workers secrets delete LOOPBACK_TOKENS --worker loopback/s,
 		);

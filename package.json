@@ -26,6 +26,7 @@
 		"build": "vite build",
 		"preview": "vite build && vite preview",
 		"deploy": "node scripts/deploy.ts",
+		"remove-person": "node scripts/remove-person.ts",
 		"types": "cf workers types && cd test/worker && cf workers types",
 		"typecheck": "pnpm types && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p test/worker && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tools/architecture && pnpm -r typecheck",
 		"lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives",
