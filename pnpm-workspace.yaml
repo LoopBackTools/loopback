@@ -18,8 +18,7 @@ minimumReleaseAge: 20160
 # Locked versions that were inside that window when it was set, on 2026-11-22 (the rule was set aside
 # for the oxlint config's on 2026-11-21, see the catalog): each is excluded by its exact version, with
 # the day it was published and the day it is two weeks old: drop it from this list then, the last on
-# 2026-12-04. A version that
-# isn't in the lockfile has no place here.
+# 2026-12-04. A version that isn't in the lockfile has no place here.
 minimumReleaseAgeExclude:
   - "@cloudflare/oxlint-config@0.1.0" # published 2026-11-20, two weeks old on 2026-12-04
   - "@effect/atom-react@4.1.4" # published 2026-11-11, two weeks old on 2026-11-25

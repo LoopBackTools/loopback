@@ -209,8 +209,8 @@ takes its ports:
    archive, share and group change from an `"agent"` credential before it calls the core. It passes
    the core the caller, `{ space, actor, role, freshUntil }`, where `freshUntil` is how long the
    person's sign-in counts as recent (an instant, `"never"` or `"unbounded"`), and the core has no
-   gate of its own: it believes its edge, so an edge of your own keeps that refusal. `tokensGate` and `jwtGate` are the two this
-   repository chooses between ([`src/settings.ts`](../src/settings.ts)).
+   gate of its own: it believes its edge, so an edge of your own keeps that refusal. `tokensGate`
+   and `jwtGate` are the two this repository chooses between ([`src/settings.ts`](../src/settings.ts)).
 3. **Set the budgets and say where the inbox is.** `budgets` is
    `budgetsFor(planOf(env.LOOPBACK_PLAN))` here, with this repository's own `planOf` reading the
    Workers plan, and `inbox` is `APP_INBOX` for an inbox on the Worker's own origin, or an `Inbox` of
