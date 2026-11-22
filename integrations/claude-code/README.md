@@ -14,8 +14,10 @@ once, named `loopback`.
 - **Claude Code's built-in question prompt** (`AskUserQuestion`) is turned away. The agent asks with
   Loopback's `ask_question` instead, which takes the same `questions`.
 - **A turn that ends with a question in the conversation** is sent back once, to ask it through
-  Loopback. A turn whose ask is already waiting in the background, an `ask_question`,
-  `request_review`, `request_action` or `update_ask`, is left alone.
+  Loopback. A turn whose ask is already waiting on you in the background is left alone: an
+  `ask_question`, `request_review`, `request_action` or `update_ask`, the tools whose task waits on
+  you, as Loopback's server lists them. An update in the background asks you nothing, so it doesn't
+  count.
 - **Plan mode.** When the agent would leave plan mode, its plan comes to you as a review, through
   `review_plan`:
   - **Approve it**, and the agent goes ahead with the plan as you approved it. Your comment and notes
@@ -85,14 +87,19 @@ Loopback sends exactly these fields, which Claude Code fills in from the event: 
 - `session` is the session's id (`${session_id}`), and `agent` the subagent's or teammate's id
   (`${agent_id}`), empty for the main agent. They only keep each agent's asks apart, and the inbox
   shows neither.
-- `cwd` is the working directory (`${cwd}`). Its last folder names the project, and a path inside it
-  is shown from there. A permission prompt is told apart by it too, so the same call from another
-  directory asks you afresh.
+- `cwd` is the working directory (`${cwd}`). Loopback names the plan's or the prompt's project from
+  it, its last folder, and shows a path inside it from there. A permission prompt is told apart by it
+  too, so the same call from another directory asks you afresh.
 - No tool's input is sent after it runs, and no tool call waits on Loopback. Each hook that calls
   Loopback gives up after ten seconds, except the plan and permission hooks, which wait for you.
 
-Every ask names its project the same way: the folder the session's repository is checked out in,
-the main checkout's from a worktree, so one project never appears in the inbox under two names.
+**The project an ask names.** An agent names its own asks' project as Loopback's instructions say:
+the folder the session's repository is checked out in, the main checkout's from a worktree. A hook
+can't name its call's project that way, as Claude Code fills a hook's call in from the event alone,
+so a plan review or a permission prompt names the project Loopback's server reads from `cwd`: its
+last folder. At the top of a main checkout the two agree. In a worktree, or in a subfolder, a plan
+review or a permission prompt can appear in your inbox under another project than the agent's own
+asks, until Claude Code can pass a hook a project worked out for it.
 
 ## The tools
 

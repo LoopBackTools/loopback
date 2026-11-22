@@ -8,8 +8,10 @@ input=$(cat)
 
 # Already continuing because of this hook: let it stop, so it can never loop.
 [ "$(jq -r '.stop_hook_active // false' <<<"$input")" = "true" ] && exit 0
-# A Loopback ask is already waiting in the background: the question has been asked. Its tools are
-# matched by name, as `server/tool` or `mcp__server__tool`, whatever the server was added as.
+# A Loopback ask is already waiting on the person in the background: the question has been asked.
+# Its tools are the server's ASKING_OPERATIONS, every one that answers with a task but send_update,
+# whose update asks nothing (test/hooks.test.ts holds this list to them), matched by name, as
+# `server/tool` or `mcp__server__tool`, whatever the server was added as.
 jq -e '.background_tasks // [] | tostring
 	| test("(/|__)(ask_question|request_review|request_action|update_ask)\\b")' \
 	<<<"$input" >/dev/null && exit 0

@@ -135,8 +135,11 @@ The Claude Code plugin is 0.6.0. Plan mode and permission prompts come to the in
   nothing. After the main agent's API error, or an Esc interrupt, which runs no hook, its prompts
   close when its next turn ends, or after the hour.
 - **What leaves the machine.** Only what you're asked about. The inbox shows the plan and the tool
-  call. `cwd` names the project and keeps a permission prompt apart from the same call in another
-  directory. The session and agent ids only keep each agent's asks apart, and the inbox shows
+  call. Loopback names the project from `cwd`, its last folder, and it keeps a permission prompt
+  apart from the same call in another directory. An agent names its own asks' project from the main
+  checkout, so in a worktree or a subfolder a plan review or a permission prompt can land under
+  another project than the agent's asks, until Claude Code can pass a hook a project worked out for
+  it. The session and agent ids only keep each agent's asks apart, and the inbox shows
   neither. No tool's input is sent after it runs, and no tool call waits on Loopback. Each hook
   sends exactly these fields:
   - PermissionRequest on ExitPlanMode, to `review_plan`: `plan`, `planFile`, `session`, `agent` and
@@ -155,8 +158,9 @@ The Claude Code plugin is 0.6.0. Plan mode and permission prompts come to the in
     through Loopback's tools with the project, and how to tell when Loopback isn't connected.
   - The built-in question prompt is turned to `ask_question` with the same `questions`.
   - A turn that ends with a question in the conversation is sent back once to ask it through
-    Loopback, unless an `ask_question`, `request_review`, `request_action` or `update_ask` already
-    waits in the background.
+    Loopback, unless an ask already waits on you in the background: an `ask_question`,
+    `request_review`, `request_action` or `update_ask`, as the server lists the tools whose task
+    waits on you. An update in the background asks nothing, so it doesn't count.
 - **Self-hosting.** The README gives the two tokens `LOOPBACK_TOKENS` holds for each person, with
   the agents token for `claude mcp add`.
 

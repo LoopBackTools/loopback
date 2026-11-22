@@ -2,8 +2,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
-import { Predicate } from "effect";
+import { terminalProblem } from "@loopbacktools/contract";
+import { TerminalAnsweredInput } from "@loopbacktools/contract/schema";
+import { AGENT_OPERATIONS, ASKING_OPERATIONS, TASK_OPERATIONS } from "@loopbacktools/server/edge";
+import { Exit, Predicate, Schema } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -489,49 +491,46 @@ describe("when Claude Code's own prompt answers first", () => {
 			...EVENTS.get(event),
 		});
 
-		/**
-		 * What loopback-server's terminal_answered takes for each event (its `terminalProblem`), and
-		 * its schema's: a known `event`, a `session`, and no field but `agent` and `plan`, each a
-		 * string. A subagent's turn must name its agent here, though the server takes one naming none
-		 * for a no-op: a hook that never named it would close nothing. A plan names its agent too, as
-		 * its review was opened for that agent.
-		 */
-		const RULES = new Map([
-			["plan", { names: ["plan", "agent"], namesNo: [] }],
-			["turn", { names: [], namesNo: ["agent", "plan"] }],
-			["subagent_turn", { names: ["agent"], namesNo: ["plan"] }],
-		]);
+		/** terminal_answered's input as the server's schema reads it, refusing any field it doesn't take. */
+		const decode = Schema.decodeUnknownExit(TerminalAnsweredInput, { onExcessProperty: "error" });
 
-		/** Why what a hook sent, filled in from `from`, doesn't fit its event, if it doesn't. */
+		/**
+		 * The events whose call names its agent, by the plugin's own rule beside the server's: a
+		 * subagent's turn, though the server takes one naming none for a no-op, as a hook that never
+		 * named it would close nothing; and a plan, as its review was opened for that agent.
+		 */
+		const NAMES_AGENT: ReadonlySet<string> = new Set(["plan", "subagent_turn"]);
+
+		/**
+		 * Why what a hook sent, filled in from `from`, doesn't fit its event, if it doesn't: what
+		 * loopback-server's terminal_answered refuses, by its schema and its `terminalProblem`, and
+		 * what the plugin asks of it beside them.
+		 */
 		const problems = (sent: JsonObject, from: JsonObject) => {
-			// oxlint-disable-next-line typescript/no-base-to-string -- a hook's event, any JSON it fills in, named in its problems as String() writes it; reading only a string would change what a non-string event is reported as.
-			const event = String(sent["event"]);
-			const rules = RULES.get(event);
+			const decoded = decode(sent);
+
+			if (Exit.isFailure(decoded)) {
+				return ["the server's schema for terminal_answered refuses it"];
+			}
+
+			const call = decoded.value;
+			const refused = terminalProblem(call);
 			// SAFETY: tool_response, where an event has one, is an object.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the event's tool_response, read as this shape; checking it would add a refusal.
 			const response = from["tool_response"] as JsonObject | undefined;
 
 			return [
-				...(rules === undefined ? [`"${event}" is no event terminal_answered takes`] : []),
-				...Object.keys(sent)
-					.filter((key) => !["event", "session", "agent", "plan"].includes(key))
-					.map((key) => `it sends ${key}, which terminal_answered refuses`),
-				...Object.entries(sent)
-					.filter(([, value]) => !Predicate.isString(value))
-					.map(([key]) => `its ${key} isn't a string`),
-				...(sent["session"] === from["session_id"] && sent["session"] !== ""
+				...(refused === undefined ? [] : [refused]),
+				...(call.session === from["session_id"] && call.session !== ""
 					? []
 					: [`its session isn't the session's id`]),
-				...(rules?.names ?? [])
-					.filter((key) => !(key in sent))
-					.map((key) => `a "${event}" names its ${key}`),
-				...(rules?.namesNo ?? [])
-					.filter((key) => key in sent)
-					.map((key) => `a "${event}" names no ${key}`),
-				...("agent" in sent && sent["agent"] !== (from["agent_id"] ?? "")
+				...(NAMES_AGENT.has(call.event) && call.agent === undefined
+					? [`a "${call.event}" names its agent`]
+					: []),
+				...(call.agent !== undefined && call.agent !== (from["agent_id"] ?? "")
 					? [`its agent isn't the agent's id`]
 					: []),
-				...("plan" in sent && (sent["plan"] === "" || sent["plan"] !== response?.["plan"])
+				...(call.plan !== undefined && (call.plan === "" || call.plan !== response?.["plan"])
 					? [`its plan isn't the plan that went ahead`]
 					: []),
 			];
@@ -576,6 +575,19 @@ describe("when Claude Code's own prompt answers first", () => {
 
 const stop = (message: string, more: HookEvent = {}) =>
 	run("stop-if-asking.sh", { cwd: checkout, last_assistant_message: message, ...more });
+
+/** The tools that answer with a task but ask the person nothing, as the server has them: an update's. */
+const ASKING_NOTHING = TASK_OPERATIONS.filter(
+	(tool) => !ASKING_OPERATIONS.some((asking) => asking === tool),
+);
+
+/** A background task's name for `tool`, each way Claude Code names one, whatever the server was added as. */
+const TASK_NAMES = [
+	["a server added as loopback", (tool: string) => `loopback/${tool}`],
+	["a server added under another name", (tool: string) => `inbox/${tool}`],
+	["a tool's full name", (tool: string) => `mcp__loopback__${tool}`],
+	["a tool's full name, under another server name", (tool: string) => `mcp__inbox__${tool}`],
+] as const;
 
 describe("a turn that ends", () => {
 	it.each([
@@ -626,21 +638,44 @@ describe("a turn that ends", () => {
 		expect(stop("Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
 	});
 
-	it.each([
-		["a server added as loopback", "loopback/request_review"],
-		["a server added under another name", "inbox/update_ask"],
-		["a tool's full name", "mcp__loopback__request_action"],
-		["a tool's full name, under another server name", "mcp__inbox__ask_question"],
-	])("is let stop while a Loopback ask from %s waits in the background", (_, task) => {
+	// Which tools wait on the person is the server's to say (ASKING_OPERATIONS): every one that
+	// answers with a task, but an update's, which asks nothing of them.
+	it("tells the tools that wait on the person from one that asks nothing, as the server does", () => {
+		expect(ASKING_OPERATIONS.length).toBeGreaterThan(0);
+		expect(ASKING_NOTHING.length).toBeGreaterThan(0);
+	});
+
+	it("is described in the README by the tools whose task waits on the person, as the server has them", () => {
+		const readme = readFileSync(join(import.meta.dirname, "..", "README.md"), "utf8");
+
+		const line = readme
+			.split("\n- ")
+			.filter((item) => item.startsWith("**A turn that ends with a question"));
+
+		expect(line).toHaveLength(1);
+		expect(toolsIn(line[0] ?? "")).toEqual([...ASKING_OPERATIONS]);
+	});
+
+	it.each(
+		ASKING_OPERATIONS.flatMap((tool) =>
+			TASK_NAMES.map(([how, name]) => [tool, how, name(tool)] as const),
+		),
+	)("is let stop while %s waits in the background, named as %s", (_tool, _how, task) => {
 		expect(stop("Shall I deploy?", { background_tasks: [{ description: task }] })).toBeUndefined();
 	});
 
-	it("is still sent back when the only task in the background is an update, which waits on no one", () => {
-		const tasks = [{ description: "mcp__loopback__send_update" }];
-		expect(stop("Shall I deploy?", { background_tasks: tasks })).toMatchObject({
-			decision: "block",
-		});
-	});
+	it.each(
+		ASKING_NOTHING.flatMap((tool) =>
+			TASK_NAMES.map(([how, name]) => [tool, how, name(tool)] as const),
+		),
+	)(
+		"is still sent back when the only task in the background is %s, which waits on no one, named as %s",
+		(_tool, _how, task) => {
+			expect(stop("Shall I deploy?", { background_tasks: [{ description: task }] })).toMatchObject({
+				decision: "block",
+			});
+		},
+	);
 
 	it("is still sent back when a background task only mentions Loopback", () => {
 		const tasks = [{ description: "pnpm dev in /Users/z/projects/hosted" }];
