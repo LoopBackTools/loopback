@@ -6,9 +6,9 @@
       ▼                                     ▼
  ┌────────────────────────── Worker: loopback ────────────────────────────┐
  │ edge (createEdge, @loopbacktools/server/edge)                           │
- │ gate: LOOPBACK_TOKENS or the JWT settings (src/settings.ts)              │
- │ · the edge's paths (WORKER_FIRST) and /.well-known/* · the inbox, as     │
- │ assets, for every other path                                             │
+ │ gate: LOOPBACK_TOKENS or the JWT settings (src/settings.ts)             │
+ │ · the edge's paths (WORKER_FIRST), /api/* and /.well-known/* · the      │
+ │ inbox, as assets, for every other path                                  │
  │            │ exports.Core, in-process (Workers RPC)                     │
  │            ▼                                                            │
  │ core (@loopbacktools/server/core)                                       │
@@ -61,8 +61,8 @@ Worker from loading any file the config imports (`test/dev.test.ts`), so the con
 needs through the server's packages, and keeps its own copy of the plan's rule and the JWT settings'
 names, which `test/config.test.ts` and `scripts/plan.test.ts` hold to `src/settings.ts`. The assets
 hand the Worker every path the edge serves, as the server publishes them (`WORKER_FIRST`), and
-everything under `/.well-known/`, so a client probing for metadata gets the Worker's JSON 404, not
-the inbox's page.
+everything under `/api/` and `/.well-known/`, so an API path the edge doesn't serve, or a client
+probing for metadata, gets the Worker's JSON 404, not the inbox's page.
 
 ## The inbox and its page
 

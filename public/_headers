@@ -1,6 +1,6 @@
 # The inbox's own files: every page and file the Worker serves from its assets, the inbox's page for
-# any path the Worker doesn't take first. The Worker answers the edge's paths and /.well-known/*
-# itself (cloudflare.config.ts), with JSON and text, which none of this applies to
+# any path the Worker doesn't take first. The Worker answers the edge's paths, /api/* and
+# /.well-known/* itself (cloudflare.config.ts), with JSON and text, which none of this applies to
 # (test/pages.test.ts).
 #
 # Why the policy: agents write what the inbox shows, and some of it can name an address for the

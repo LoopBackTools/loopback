@@ -68,11 +68,12 @@ const covers = (pattern: string, other: string) =>
 /**
  * The paths the assets hand to the Worker before looking for a file: every path the edge serves, as
  * the server publishes them (`WORKER_FIRST`), so a path a later edge serves reaches it unedited; and
- * everything under `/.well-known/`, this deployment's own, so a client probing for OAuth or any other
- * metadata gets the Worker's JSON 404, not the inbox's page. A pattern another covers is left out, as
- * the platform refuses one made redundant. Every other path is the inbox.
+ * this deployment's own, everything under `/api/` and `/.well-known/`, so an API path the edge doesn't
+ * serve, or a client probing for OAuth or any other metadata, gets the Worker's JSON 404, not the
+ * inbox's page. A pattern one of those covers is left out, so the list names no path twice. Every
+ * other path is the inbox.
  */
-const workerFirst = [...WORKER_FIRST, "/.well-known/*"].filter(
+const workerFirst = [...WORKER_FIRST, "/api/*", "/.well-known/*"].filter(
 	(pattern, _, all) => !all.some((other) => covers(other, pattern)),
 );
 

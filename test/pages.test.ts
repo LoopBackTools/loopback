@@ -28,10 +28,11 @@ const root = resolvePath(import.meta.dirname, "..");
 
 /**
  * Every path the Worker answers before its assets are looked in: each the edge serves, as the server
- * publishes them (`WORKER_FIRST`), and this deployment's own, everything under `/.well-known/`, so a
- * client probing for OAuth or any other metadata gets the Worker's JSON 404 (cloudflare.config.ts).
+ * publishes them (`WORKER_FIRST`), and this deployment's own, everything under `/api/` and
+ * `/.well-known/`, so an API path the edge doesn't serve, or a client probing for OAuth or any other
+ * metadata, gets the Worker's JSON 404 (cloudflare.config.ts).
  */
-const OWN_FIRST = ["/.well-known/*"];
+const OWN_FIRST = ["/api/*", "/.well-known/*"];
 
 /** A path a `run_worker_first` pattern takes: `/x/*` takes one under `/x/`, any other itself. */
 const pathIn = (pattern: string) =>
@@ -215,6 +216,13 @@ describe("the inbox's pages", () => {
 		const { response } = await navigate(path);
 		expect(response.headers.get("content-type") ?? "").not.toMatch(/html/);
 		expect(response.headers.get("content-security-policy")).toBeNull();
+	});
+
+	it("answer an /api/ path the edge doesn't serve with the Worker's JSON 404, not the page", async () => {
+		const { response, body } = await navigate("/api/v2/nothing-here");
+		expect(response.status).toBe(404);
+		expect(response.headers.get("content-type")).toMatch(/^application\/(?:problem\+)?json/);
+		expect(body).not.toContain('<div id="root">');
 	});
 });
 

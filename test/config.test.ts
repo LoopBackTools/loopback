@@ -101,12 +101,15 @@ describe("cloudflare.config.ts", () => {
 		const worker = await load("cloudflare.config.ts");
 		expectKept(worker);
 		expect(worker.name).toBe("loopback");
-		// The paths the edge serves, as the server publishes them, and everything under
-		// /.well-known/, this deployment's own: the patterns that one covers go.
+		// The paths the edge serves, as the server publishes them, and everything under /api/ and
+		// /.well-known/, this deployment's own: the patterns those cover go.
 		expect(worker.assets).toEqual({
 			notFoundHandling: "single-page-application",
 			runWorkerFirst: [
-				...WORKER_FIRST.filter((pattern) => !pattern.startsWith("/.well-known/")),
+				...WORKER_FIRST.filter(
+					(pattern) => !pattern.startsWith("/api/") && !pattern.startsWith("/.well-known/"),
+				),
+				"/api/*",
 				"/.well-known/*",
 			],
 		});

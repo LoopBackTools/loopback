@@ -35,7 +35,9 @@ const modulesUnder = (dir: string): ReadonlyArray<string> =>
 const COPIES: ReadonlyArray<{ readonly what: string; readonly pattern: RegExp }> = [
 	{ what: "a package's build, read by its path", pattern: /\bdist\/src\b/ },
 	{ what: "the pin line's pattern", pattern: /\(\?<(?:manifest|packed)>/ },
-	{ what: "the edge's paths, listed by hand", pattern: /["'`]\/api\/(?:v1\/)?\*["'`]/ },
+	// `/api/*` is this deployment's own, beside the edge's (cloudflare.config.ts); `/api/v1/*` is the
+	// edge's, which only `WORKER_FIRST` spells.
+	{ what: "the edge's paths, listed by hand", pattern: /["'`]\/api\/v1\/\*["'`]/ },
 	{ what: "the event socket's protocol", pattern: /loopback\.v1\b/ },
 	{ what: "the event ticket's protocol prefix", pattern: /loopback\.ticket\./ },
 	{ what: "the ticket refusal's text", pattern: /The event ticket is not valid/ },
