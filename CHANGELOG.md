@@ -94,7 +94,7 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
   f2079b8 and loopback-ui's at 4c68034, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.gf2079b8`, `0.8.0-dev.0.r4.g4c68034`).
+  open, so their versions name their commits (`0.8.0-dev.0.r4.gf2079b8`, `0.8.0-dev.0.r4.g7e939ee`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
   when another ask is answered or dismissed meanwhile. The plugin's plan reviews and permission
