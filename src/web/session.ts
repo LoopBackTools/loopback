@@ -1,4 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { safeNext } from "@loopbacktools/app";
 import type { Session, Workspaces } from "@loopbacktools/app";
 import { make } from "@loopbacktools/client";
 import type { ApiError, LoopbackApi } from "@loopbacktools/client";
@@ -115,6 +116,25 @@ const AGENT_CREDENTIAL = {
 		"Agents ask with it, and only you can answer. Sign in with your inbox token instead.",
 };
 
+/**
+ * Where a fresh sign-in goes: the sign-in page, which sends the person on to `next` once they have
+ * pasted their token, kept to a path in the app as the app keeps it.
+ */
+export const signInAgainAt = (next: string) =>
+	`/sign-in?next=${encodeURIComponent(safeNext(next))}`;
+
+/**
+ * A fresh sign-in, in this page's own terms: forget the token it holds, which is what signs it in,
+ * and load the sign-in page, which asks for one and sends the person back to `next`. The page is
+ * loaded in full so nothing of the old session stays in memory. This is the token gate's inbox,
+ * whose tokens never go stale (LOOPBACK_AUTH_MAX_AGE_SECONDS is the JWT gate's, and a JWT-gated
+ * deployment serves the API alone, its inbox elsewhere), so the server never asks for it.
+ */
+const reauthenticate = (next: string) => {
+	storeToken(null);
+	location.assign(signInAgainAt(next));
+};
+
 /** Signed in with the token pasted on the sign-in page. */
 export const session: Session = {
 	agentCredential: AGENT_CREDENTIAL,
@@ -129,6 +149,7 @@ export const session: Session = {
 		return { signOut: () => setToken(null) };
 	},
 	SignIn,
+	reauthenticate,
 };
 
 /** The one space the page's credential opens. */

@@ -64,6 +64,23 @@ const timed = (times: { readonly exp?: number; readonly iat?: number }) => {
 	return jwt.sign(login.privateKey);
 };
 
+/**
+ * An owner's own token, signed in `hoursAgo` hours ago: `undefined` leaves the `auth_time` claim off.
+ */
+const signedIn = (hoursAgo: number | undefined) => {
+	const claims: JWTPayload = { kind: "person", role: "owner" };
+
+	if (hoursAgo !== undefined) {
+		claims["auth_time"] = Math.floor(Date.now() / 1000) - hoursAgo * 3600;
+	}
+
+	return token(claims);
+};
+
+/** A group's deletion, as the owner's token given asks it, under `settings`. */
+const remove = (id: string, bearer: string, settings: Settings) =>
+	api(`/groups/${id}`, { method: "DELETE", token: bearer, settings });
+
 beforeEach(() => {
 	const real = globalThis.fetch;
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -191,6 +208,83 @@ describe("the gate a deployment's settings choose", () => {
 				LOOPBACK_TOKEN_MAX_SECONDS: "",
 			});
 
+			expect(response.status).toBe(200);
+		});
+	});
+
+	describe("with LOOPBACK_AUTH_MAX_AGE_SECONDS set", () => {
+		const fresh: Settings = { ...JWT, LOOPBACK_AUTH_MAX_AGE_SECONDS: "86400" };
+
+		const made = async (bearer: string) => {
+			const response = await api("/groups", {
+				...json({ name: "Backend" }),
+				token: bearer,
+				settings: fresh,
+			});
+
+			expect(response.status).toBe(201);
+			const group = await response.json<{ id: string }>();
+
+			return group.id;
+		};
+
+		it("refuses a group's deletion to a sign-in 25 hours old, 403 auth.reauthenticate, and the group stays", async () => {
+			const id = await made(await signedIn(0));
+			const refused = await remove(id, await signedIn(25), fresh);
+			expect(refused.status).toBe(403);
+			expect(await refused.json()).toMatchObject({ code: "auth.reauthenticate" });
+			// It reads as before, and a fresh sign-in deletes it.
+			expect((await api("/groups", { token: await signedIn(25), settings: fresh })).status).toBe(
+				200,
+			);
+			expect((await remove(id, await signedIn(1), fresh)).status).toBe(204);
+		});
+
+		it("refuses a token with no auth_time the same way, though it still reads", async () => {
+			const id = await made(await signedIn(0));
+			const refused = await remove(id, await signedIn(undefined), fresh);
+			expect(refused.status).toBe(403);
+			expect(await refused.json()).toMatchObject({ code: "auth.reauthenticate" });
+			expect((await whoami(await signedIn(undefined), fresh)).status).toBe(200);
+		});
+
+		it("refuses a group's members to a stale sign-in, even when it changes nothing", async () => {
+			const id = await made(await signedIn(0));
+
+			const refused = await api(`/groups/${id}/members`, {
+				...json({ members: [] }, "PUT"),
+				token: await signedIn(25),
+				settings: fresh,
+			});
+
+			expect(refused.status).toBe(403);
+			expect(await refused.json()).toMatchObject({ code: "auth.reauthenticate" });
+		});
+
+		it("holds no sign-in to account when it is not set", async () => {
+			const id = await made(await signedIn(0));
+			expect((await remove(id, await signedIn(25), JWT)).status).toBe(204);
+		});
+
+		it.each(["0", "-1", "abc", "NaN", "Infinity", "  "])(
+			"refuses %j at start, naming the setting, and lets no one in",
+			async (value) => {
+				const response = await whoami(await token(), {
+					...JWT,
+					LOOPBACK_AUTH_MAX_AGE_SECONDS: value,
+				});
+
+				expect(response.status).toBe(500);
+				expect(await response.json()).toEqual(
+					notConfigured(
+						"LOOPBACK_AUTH_MAX_AGE_SECONDS must be a positive number of seconds, or unset.",
+					),
+				);
+			},
+		);
+
+		it("takes a setting set to nothing as not set", async () => {
+			const response = await whoami(await token(), { ...JWT, LOOPBACK_AUTH_MAX_AGE_SECONDS: "" });
 			expect(response.status).toBe(200);
 		});
 	});

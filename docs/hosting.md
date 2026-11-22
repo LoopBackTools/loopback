@@ -25,15 +25,16 @@ LOOPBACK_INBOX_URL=https://inbox.example.com \
 pnpm run deploy
 ```
 
-| Setting                      | What it is                                                                              |
-| ---------------------------- | --------------------------------------------------------------------------------------- |
-| `LOOPBACK_JWKS_URL`          | Where your login publishes the keys it signs tokens with, as a JSON Web Key Set.        |
-| `LOOPBACK_JWT_ISSUER`        | The `iss` every token must carry. MCP clients are sent here to sign in.                 |
-| `LOOPBACK_JWT_AUDIENCE`      | The `aud` values taken, comma-separated: your agents' `/mcp`, and your inbox's.         |
-| `LOOPBACK_SPACE_CLAIM`       | The claim that names the space a token opens: an organisation or workspace id.          |
-| `LOOPBACK_NAME_CLAIM`        | Optional. The claim holding the person's display name; `name` unless you say so.        |
-| `LOOPBACK_KIND_CLAIM`        | Optional. The claim that says whose a token is; `kind` unless you say so.               |
-| `LOOPBACK_TOKEN_MAX_SECONDS` | Optional. The most seconds a token may live, `exp - iat`; see "How long a token lives". |
+| Setting                         | What it is                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `LOOPBACK_JWKS_URL`             | Where your login publishes the keys it signs tokens with, as a JSON Web Key Set.                                         |
+| `LOOPBACK_JWT_ISSUER`           | The `iss` every token must carry. MCP clients are sent here to sign in.                                                  |
+| `LOOPBACK_JWT_AUDIENCE`         | The `aud` values taken, comma-separated: your agents' `/mcp`, and your inbox's.                                          |
+| `LOOPBACK_SPACE_CLAIM`          | The claim that names the space a token opens: an organisation or workspace id.                                           |
+| `LOOPBACK_NAME_CLAIM`           | Optional. The claim holding the person's display name; `name` unless you say so.                                         |
+| `LOOPBACK_KIND_CLAIM`           | Optional. The claim that says whose a token is; `kind` unless you say so.                                                |
+| `LOOPBACK_TOKEN_MAX_SECONDS`    | Optional. The most seconds a token may live, `exp - iat`; see "How long a token lives".                                  |
+| `LOOPBACK_AUTH_MAX_AGE_SECONDS` | Optional. How recent a person's sign-in must be to delete a group or move authority; see "How recent a sign-in must be". |
 
 Set either `LOOPBACK_TOKENS` or the JWT settings, never both: the deploy refuses both, a JWT setting
 missing, or the JWT settings without `LOOPBACK_INBOX_URL`, before it reads the account, with the
@@ -55,7 +56,8 @@ compare, such a space refuses the call and restarts onto the new code, and the c
   secrets are refused.
 - `iss`, `aud` and `exp`, checked against the settings and the clock. A token without a finite
   `exp` is refused, so a login whose tokens carry none stops working until it issues one. With
-  `LOOPBACK_TOKEN_MAX_SECONDS` set, also `iat`.
+  `LOOPBACK_TOKEN_MAX_SECONDS` set, also `iat`. With `LOOPBACK_AUTH_MAX_AGE_SECONDS` set, also
+  `auth_time` (see "How recent a sign-in must be").
 - `sub`, the person. It becomes the actor Loopback records on what they ask and answer.
 - The space claim, a non-empty string. A token without it is refused, never sent to a default space.
 - The kind claim, `"person"`, on the person's own token, the one your inbox signs them in with. Only
@@ -83,6 +85,38 @@ token, and a person you stop issuing tokens to is let in until the last one they
 - **A value that is no positive number** (`0`, `-5`, `abc`, `Infinity`) is refused: the deploy stops
   before it reads the account, and a Worker given one by hand answers every call with a 500 that
   names the setting. It is never ignored.
+
+## How recent a sign-in must be
+
+A token can outlive the sign-in it came from, so a token alone doesn't say the person is at the
+keyboard. `LOOPBACK_AUTH_MAX_AGE_SECONDS` asks for a recent sign-in before the changes that delete or
+move authority, and it is optional. It guards three:
+
+- deleting a group, always;
+- changing a group's members, always, even when the list is unchanged;
+- giving or removing the right to decide an ask, when the change alters who may decide. Sharing an
+  ask view-only, and changing who sees it, stay one click.
+
+Reading, asking and answering are never held to it, and neither are agents: no agent tool reaches the
+three, and an agent connected for days keeps working.
+
+- **Set**, to the most seconds since the person last signed in, your login must sign `auth_time` on
+  every token: the moment of the sign-in in seconds since the epoch (OpenID Connect's `auth_time`),
+  not when the token was minted, and `iat` too. A token whose `auth_time` is older than the setting,
+  or missing, still reads and answers, and is refused those three with 403 `auth.reauthenticate`,
+  changing nothing. A token whose `auth_time` is later than its own `iat` (or later than now when it
+  has no `iat`) is refused outright, 401.
+- **Unset**, no sign-in is too old, no `auth_time` is needed, and nothing is refused.
+- **A value that is no positive number** (`0`, `-1`, `abc`, `NaN`, `Infinity`) is refused as
+  `LOOPBACK_TOKEN_MAX_SECONDS` is: the deploy stops before it reads the account, and a Worker given
+  one by hand answers every call with a 500 that names the setting.
+- **The inbox**: where your own inbox draws the 403 as "sign in again to do this", it needs a way
+  to send the person through a fresh sign-in, which the app's `Session.reauthenticate` is. It is
+  your inbox's, since a JWT-gated deployment serves the API alone.
+- **The token gate** is never held to it: its tokens carry no sign-in time, its callers are always
+  fresh (`"unbounded"`), and the setting is not read. The inbox this Worker serves, which signs in
+  with a pasted token, still fills `reauthenticate` (it forgets the token and asks for one at
+  `/sign-in`), but nothing asks it to.
 
 **Removing a person** is two steps: stop your login issuing them tokens, then call the core's
 `removePerson(space, person)` for their space (step 6 below; `pnpm remove-person` refuses behind a
@@ -173,8 +207,9 @@ takes its ports:
    `admin` or `member`, and `as` is `"person"` for the person's own credential and `"agent"` for any
    credential that must not answer, as an agent's must not: the edge refuses every answer, snooze,
    archive, share and group change from an `"agent"` credential before it calls the core. It passes
-   the core the caller, `{ space, actor, role }`, and the core has no gate of its own: it believes
-   its edge, so an edge of your own keeps that refusal. `tokensGate` and `jwtGate` are the two this
+   the core the caller, `{ space, actor, role, freshUntil }`, where `freshUntil` is how long the
+   person's sign-in counts as recent (an instant, `"never"` or `"unbounded"`), and the core has no
+   gate of its own: it believes its edge, so an edge of your own keeps that refusal. `tokensGate` and `jwtGate` are the two this
    repository chooses between ([`src/settings.ts`](../src/settings.ts)).
 3. **Set the budgets and say where the inbox is.** `budgets` is
    `budgetsFor(planOf(env.LOOPBACK_PLAN))` here, with this repository's own `planOf` reading the

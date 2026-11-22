@@ -48,7 +48,12 @@ const ACCESS = {
 	as: "person",
 } as const satisfies Required<Access>;
 
-const CALLER = { space: "", actor: { id: "" }, role: "member" } as const satisfies Required<Caller>;
+const CALLER = {
+	space: "",
+	actor: { id: "" },
+	role: "member",
+	freshUntil: "unbounded",
+} as const satisfies Required<Caller>;
 
 /** The fields a doc's `{ … }` names after `before`, each nested object's fields left out. */
 const fieldsAfter = (before: string) => {

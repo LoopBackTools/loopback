@@ -42,6 +42,13 @@ export interface Settings {
 	 */
 	readonly LOOPBACK_TOKEN_MAX_SECONDS?: string;
 	/**
+	 * The most seconds since a person last signed in (the token's `auth_time`) that still lets them
+	 * delete a group, change its members, or change who may decide an ask. Set, a token without an
+	 * `auth_time`, or with an older one, is refused those with 403 `auth.reauthenticate`, and reads and
+	 * answers as before. Unset, no sign-in is too old.
+	 */
+	readonly LOOPBACK_AUTH_MAX_AGE_SECONDS?: string;
+	/**
 	 * The origin the inbox is served from, when it isn't this Worker: set, the Worker serves the API
 	 * alone, and links to the inbox's `/w/<space>` paths there.
 	 */
@@ -84,6 +91,7 @@ export const JWT_SETTINGS = [
 	"LOOPBACK_NAME_CLAIM",
 	"LOOPBACK_KIND_CLAIM",
 	"LOOPBACK_TOKEN_MAX_SECONDS",
+	"LOOPBACK_AUTH_MAX_AGE_SECONDS",
 ] as const satisfies ReadonlyArray<keyof Settings>;
 
 /**
@@ -100,18 +108,22 @@ const valueOf = (value: string | undefined) => (value === "" ? undefined : value
 export const TOKEN_MAX_SECONDS_REFUSED =
 	"LOOPBACK_TOKEN_MAX_SECONDS must be a positive number of seconds, or unset.";
 
-/** `LOOPBACK_TOKEN_MAX_SECONDS`, read: the bound it sets, or why it can't be read. */
-interface TokenMaxSeconds {
+/** What a deployment whose `LOOPBACK_AUTH_MAX_AGE_SECONDS` is no positive number is told. */
+export const AUTH_MAX_AGE_SECONDS_REFUSED =
+	"LOOPBACK_AUTH_MAX_AGE_SECONDS must be a positive number of seconds, or unset.";
+
+/** A seconds setting, read: the number it sets, or why it can't be read. */
+interface SecondsSetting {
 	readonly seconds?: number;
 	readonly problem?: string;
 }
 
 /**
- * `LOOPBACK_TOKEN_MAX_SECONDS` as the gate's `maxLifetimeSeconds`, as the gate reads it: none when it
- * is unset or set to nothing, and a refusal for anything that is no positive finite number, which
- * would otherwise let every token in unbounded. Never ignored.
+ * A seconds setting as the gate reads it: none when it is unset or set to nothing, and a refusal for
+ * anything that is no positive finite number, which would otherwise let every token in unbounded.
+ * Never ignored.
  */
-export const tokenMaxSecondsOf = (setting: string | undefined): TokenMaxSeconds => {
+const secondsOf = (setting: string | undefined, refusal: string): SecondsSetting => {
 	const given = valueOf(setting);
 
 	if (given === undefined) {
@@ -120,10 +132,16 @@ export const tokenMaxSecondsOf = (setting: string | undefined): TokenMaxSeconds 
 
 	const seconds = Number(given);
 
-	return Number.isFinite(seconds) && seconds > 0
-		? { seconds }
-		: { problem: TOKEN_MAX_SECONDS_REFUSED };
+	return Number.isFinite(seconds) && seconds > 0 ? { seconds } : { problem: refusal };
 };
+
+/** `LOOPBACK_TOKEN_MAX_SECONDS` as the gate's `maxLifetimeSeconds`. */
+export const tokenMaxSecondsOf = (setting: string | undefined): SecondsSetting =>
+	secondsOf(setting, TOKEN_MAX_SECONDS_REFUSED);
+
+/** `LOOPBACK_AUTH_MAX_AGE_SECONDS` as the gate's `maxAuthAgeSeconds`. */
+export const authMaxAgeSecondsOf = (setting: string | undefined): SecondsSetting =>
+	secondsOf(setting, AUTH_MAX_AGE_SECONDS_REFUSED);
 
 /** The claim that says whose a JWT is: the one `LOOPBACK_KIND_CLAIM` names, or `kind`. */
 const kindClaimOf = (setting: string | undefined): string => valueOf(setting) ?? "kind";
@@ -172,6 +190,14 @@ const jwtGateFrom = (settings: Settings): Gate => {
 		return noGate(problem);
 	}
 
+	const { seconds: maxAuthAgeSeconds, problem: authProblem } = authMaxAgeSecondsOf(
+		settings.LOOPBACK_AUTH_MAX_AGE_SECONDS,
+	);
+
+	if (authProblem !== undefined) {
+		return noGate(authProblem);
+	}
+
 	const nameClaim = valueOf(settings.LOOPBACK_NAME_CLAIM);
 	const kindClaim = kindClaimOf(settings.LOOPBACK_KIND_CLAIM);
 
@@ -185,7 +211,8 @@ const jwtGateFrom = (settings: Settings): Gate => {
 		spaceClaim,
 	};
 
-	const bounded = maxLifetimeSeconds === undefined ? login : { ...login, maxLifetimeSeconds };
+	const lived = maxLifetimeSeconds === undefined ? login : { ...login, maxLifetimeSeconds };
+	const bounded = maxAuthAgeSeconds === undefined ? lived : { ...lived, maxAuthAgeSeconds };
 
 	return jwtGate({
 		...(nameClaim === undefined ? bounded : { ...bounded, nameClaim }),

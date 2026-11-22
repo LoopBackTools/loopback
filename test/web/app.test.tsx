@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Predicate } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/web/app.tsx";
-import { tokenAtom } from "../../src/web/session.ts";
+import { session, signInAgainAt, tokenAtom } from "../../src/web/session.ts";
 
 /** The owner's two tokens from LOOPBACK_TOKENS: the inbox's, which answers, and their agents'. */
 const INBOX = "an-inbox-token-of-at-least-thirty-two-characters";
@@ -205,4 +205,24 @@ describe("the self-hosted app", () => {
 		expect(await screen.findByLabelText("Inbox token")).toBeInTheDocument();
 		expect(localStorage.getItem("loopback.token")).toBeNull();
 	});
+
+	it("signs in again by forgetting the token and loading the sign-in page, back to a path in the app", () => {
+		const assign = vi.fn();
+		vi.stubGlobal("location", { assign });
+		localStorage.setItem("loopback.token", INBOX);
+
+		void session.reauthenticate("/w/default/groups?tab=members");
+
+		expect(localStorage.getItem("loopback.token")).toBeNull();
+		expect(assign).toHaveBeenCalledExactlyOnceWith(
+			"/sign-in?next=%2Fw%2Fdefault%2Fgroups%3Ftab%3Dmembers",
+		);
+	});
+
+	it.each(["//evil.example", "https://evil.example/", String.raw`/a\b`, ""])(
+		"sends nothing but a path in the app back from signing in again: %j",
+		(next) => {
+			expect(signInAgainAt(next)).toBe("/sign-in?next=%2F");
+		},
+	);
 });

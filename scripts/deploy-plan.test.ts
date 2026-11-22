@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { JWT_NEEDS_INBOX, TOKEN_MAX_SECONDS_REFUSED } from "../src/settings.ts";
+import {
+	AUTH_MAX_AGE_SECONDS_REFUSED,
+	JWT_NEEDS_INBOX,
+	TOKEN_MAX_SECONDS_REFUSED,
+} from "../src/settings.ts";
 import {
 	allPages,
 	changes,
@@ -115,6 +119,22 @@ describe("a deploy's tokens", () => {
 		expect(reason).not.toContain(shared);
 	});
 
+	it("refuses a person's name with a space at either end, naming no token", () => {
+		const inbox = "5a4b3c2d1e0f5a4b3c2d1e0f5a4b3c2d1e0f";
+		const agents = "0e1f2a3b4c5d6e7f8091a2b3c4d5e6f70819";
+
+		for (const name of [" ada", "ada "]) {
+			const refused = planDeploy(nothing, {
+				tokens: JSON.stringify({ [name]: { inbox, agents } }),
+			});
+
+			expect(refused).toMatchObject({ kind: "refuse" });
+			const reason = "reason" in refused ? refused.reason : "";
+			expect(reason).not.toContain(inbox);
+			expect(reason).not.toContain(agents);
+		}
+	});
+
 	it("refuses a single token for a person, as the gate would", () => {
 		const one = "5a4b3c2d1e0f5a4b3c2d1e0f5a4b3c2d1e0f";
 		const refused = planDeploy(nothing, { tokens: JSON.stringify({ owner: one }) });
@@ -166,6 +186,26 @@ describe("a JWT-gated deploy", () => {
 		for (const value of ["300", "1.5", ""]) {
 			expect(
 				settingsRefusal({ jwt: { ...jwt, LOOPBACK_TOKEN_MAX_SECONDS: value }, inbox }),
+			).toBeUndefined();
+		}
+	});
+
+	it.each(["0", "-1", "abc", "Infinity", "NaN"])(
+		"refuses LOOPBACK_AUTH_MAX_AGE_SECONDS %j, as the gate would, before the account is read",
+		(value) => {
+			const given = { jwt: { ...jwt, LOOPBACK_AUTH_MAX_AGE_SECONDS: value }, inbox };
+			expect(settingsRefusal(given)).toBe(AUTH_MAX_AGE_SECONDS_REFUSED);
+			expect(planDeploy(nothing, given)).toEqual({
+				kind: "refuse",
+				reason: AUTH_MAX_AGE_SECONDS_REFUSED,
+			});
+		},
+	);
+
+	it("takes LOOPBACK_AUTH_MAX_AGE_SECONDS set to a positive number or to nothing", () => {
+		for (const value of ["86400", "1.5", ""]) {
+			expect(
+				settingsRefusal({ jwt: { ...jwt, LOOPBACK_AUTH_MAX_AGE_SECONDS: value }, inbox }),
 			).toBeUndefined();
 		}
 	});
