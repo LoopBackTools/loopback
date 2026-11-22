@@ -16,59 +16,60 @@ overrides:
 # A release must be two weeks old (in minutes) before a resolution may pick it.
 minimumReleaseAge: 20160
 # Locked versions that were inside that window when it was set, on 2026-11-22 (the rule was set aside
-# for the oxlint config's on 2026-11-21, see the catalog): each is excluded by its exact version and
-# dated, and goes from this list once it is two weeks old, the last on 2026-12-04. A version that
+# for the oxlint config's on 2026-11-21, see the catalog): each is excluded by its exact version, with
+# the day it was published and the day it is two weeks old: drop it from this list then, the last on
+# 2026-12-04. A version that
 # isn't in the lockfile has no place here.
 minimumReleaseAgeExclude:
-  - "@cloudflare/oxlint-config@0.1.0" # published 2026-11-20
-  - "@effect/atom-react@4.1.4" # published 2026-11-11
-  - "@effect/sql-sqlite-do@4.1.4" # published 2026-11-11
-  - "@eslint/config-array@0.23.6" # published 2026-11-13
-  - "@nkzw/oxlint-config@3.0.0" # published 2026-11-18
-  - "@oxlint/binding-android-arm-eabi@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-android-arm64@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-darwin-arm64@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-darwin-x64@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-freebsd-x64@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-arm-gnueabihf@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-arm-musleabihf@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-arm64-gnu@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-arm64-musl@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-ppc64-gnu@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-riscv64-gnu@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-riscv64-musl@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-s390x-gnu@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-x64-gnu@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-linux-x64-musl@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-openharmony-arm64@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-win32-arm64-msvc@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-win32-ia32-msvc@1.94.0" # published 2026-11-16
-  - "@oxlint/binding-win32-x64-msvc@1.94.0" # published 2026-11-16
-  - "@oxlint/plugins@1.94.0" # published 2026-11-16
-  - "@tsrs/darwin-arm64@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@tsrs/darwin-x64@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@tsrs/linux-arm64-gnu@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@tsrs/linux-arm64-musl@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@tsrs/linux-x64-gnu@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@tsrs/linux-x64-musl@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@tsrs/win32-arm64@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@tsrs/win32-x64@0.25.0-ts7.1.0-beta" # published 2026-11-12
-  - "@typescript-eslint/project-service@8.73.0" # published 2026-11-16
-  - "@typescript-eslint/scope-manager@8.73.0" # published 2026-11-16
-  - "@typescript-eslint/tsconfig-utils@8.73.0" # published 2026-11-16
-  - "@typescript-eslint/types@8.73.0" # published 2026-11-16
-  - "@typescript-eslint/typescript-estree@8.73.0" # published 2026-11-16
-  - "@typescript-eslint/utils@8.73.0" # published 2026-11-16
-  - "@typescript-eslint/visitor-keys@8.73.0" # published 2026-11-16
-  - "brace-expansion@5.0.13" # published 2026-11-11
-  - "cytoscape@3.35.0" # published 2026-11-10
-  - "dompurify@3.4.18" # published 2026-11-14
-  - "effect@4.1.4" # published 2026-11-11
-  - "eslint-plugin-perfectionist@5.14.0" # published 2026-11-15
-  - "eslint@10.15.0" # published 2026-11-13
-  - "minimatch@11.0.9" # published 2026-11-16
-  - "oxlint@1.94.0" # published 2026-11-16
-  - "tsrs@0.25.0-ts7.1.0-beta" # published 2026-11-12
+  - "@cloudflare/oxlint-config@0.1.0" # published 2026-11-20, two weeks old on 2026-12-04
+  - "@effect/atom-react@4.1.4" # published 2026-11-11, two weeks old on 2026-11-25
+  - "@effect/sql-sqlite-do@4.1.4" # published 2026-11-11, two weeks old on 2026-11-25
+  - "@eslint/config-array@0.23.6" # published 2026-11-13, two weeks old on 2026-11-27
+  - "@nkzw/oxlint-config@3.0.0" # published 2026-11-18, two weeks old on 2026-12-02
+  - "@oxlint/binding-android-arm-eabi@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-android-arm64@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-darwin-arm64@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-darwin-x64@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-freebsd-x64@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-arm-gnueabihf@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-arm-musleabihf@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-arm64-gnu@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-arm64-musl@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-ppc64-gnu@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-riscv64-gnu@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-riscv64-musl@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-s390x-gnu@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-x64-gnu@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-linux-x64-musl@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-openharmony-arm64@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-win32-arm64-msvc@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-win32-ia32-msvc@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/binding-win32-x64-msvc@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@oxlint/plugins@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@tsrs/darwin-arm64@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@tsrs/darwin-x64@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@tsrs/linux-arm64-gnu@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@tsrs/linux-arm64-musl@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@tsrs/linux-x64-gnu@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@tsrs/linux-x64-musl@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@tsrs/win32-arm64@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@tsrs/win32-x64@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
+  - "@typescript-eslint/project-service@8.73.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@typescript-eslint/scope-manager@8.73.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@typescript-eslint/tsconfig-utils@8.73.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@typescript-eslint/types@8.73.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@typescript-eslint/typescript-estree@8.73.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@typescript-eslint/utils@8.73.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "@typescript-eslint/visitor-keys@8.73.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "brace-expansion@5.0.13" # published 2026-11-11, two weeks old on 2026-11-25
+  - "cytoscape@3.35.0" # published 2026-11-10, two weeks old on 2026-11-24
+  - "dompurify@3.4.18" # published 2026-11-14, two weeks old on 2026-11-28
+  - "effect@4.1.4" # published 2026-11-11, two weeks old on 2026-11-25
+  - "eslint-plugin-perfectionist@5.14.0" # published 2026-11-15, two weeks old on 2026-11-29
+  - "eslint@10.15.0" # published 2026-11-13, two weeks old on 2026-11-27
+  - "minimatch@11.0.9" # published 2026-11-16, two weeks old on 2026-11-30
+  - "oxlint@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
+  - "tsrs@0.25.0-ts7.1.0-beta" # published 2026-11-12, two weeks old on 2026-11-26
 
 allowBuilds:
   esbuild: true
