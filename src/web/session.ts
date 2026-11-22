@@ -11,9 +11,22 @@ const TOKEN_KEY = "loopback.token";
 
 const readToken = (): string | null => {
 	try {
-		return localStorage.getItem(TOKEN_KEY);
+		// A blank value is a token that was forgotten where it could not be removed.
+		return localStorage.getItem(TOKEN_KEY) || null;
 	} catch {
 		return null;
+	}
+};
+
+/**
+ * Forgets the stored token. Storage that refuses to remove it is made to hold nothing in its place,
+ * so a reload cannot read a stale credential back in; storage that refuses that too throws.
+ */
+const forget = () => {
+	try {
+		localStorage.removeItem(TOKEN_KEY);
+	} catch {
+		localStorage.setItem(TOKEN_KEY, "");
 	}
 };
 
@@ -21,7 +34,7 @@ const readToken = (): string | null => {
 const storeToken = (token: string | null) => {
 	try {
 		if (token === null) {
-			localStorage.removeItem(TOKEN_KEY);
+			forget();
 		} else {
 			localStorage.setItem(TOKEN_KEY, token);
 		}

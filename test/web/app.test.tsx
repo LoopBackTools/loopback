@@ -74,6 +74,7 @@ const signIn = async (user: ReturnType<typeof userEvent.setup>, token: string) =
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	localStorage.clear();
 });
 
@@ -217,6 +218,21 @@ describe("the self-hosted app", () => {
 		expect(assign).toHaveBeenCalledExactlyOnceWith(
 			"/sign-in?next=%2Fw%2Fdefault%2Fgroups%3Ftab%3Dmembers",
 		);
+	});
+
+	it("still forgets the token when storage refuses to remove it, and still loads the sign-in page", () => {
+		const assign = vi.fn();
+		vi.stubGlobal("location", { assign });
+		localStorage.setItem("loopback.token", INBOX);
+		vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+			throw new DOMException("blocked", "SecurityError");
+		});
+
+		void session.reauthenticate("/w/default");
+
+		// What the sign-in page's reload would read: nothing that signs the person in.
+		expect(localStorage.getItem("loopback.token") || null).toBeNull();
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/sign-in?next=%2Fw%2Fdefault");
 	});
 
 	it.each(["//evil.example", "https://evil.example/", String.raw`/a\b`, ""])(
