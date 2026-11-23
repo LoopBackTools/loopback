@@ -108,12 +108,14 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   token has expired (`docs/hosting.md`, "How long a token lives"; behind a login that is the
   core's `removePerson`, as `pnpm remove-person` refuses when `LOOPBACK_JWKS_URL` is set).
 - **A login's sign-ins can be held fresh.** Set `LOOPBACK_AUTH_MAX_AGE_SECONDS` and a token whose
-  `auth_time` is that old or older (fresh only while under it), or missing, can still read and answer but is refused 403
-  `auth.reauthenticate` on deleting a group, changing its members, and giving or removing the right
-  to decide an ask; a value that isn't a positive number is refused before the deploy reads the
-  account. Unset, nothing changes (`docs/hosting.md`, "How recent a sign-in must be"). The inbox
-  fills the app's new `Session.reauthenticate`, and a `LOOPBACK_TOKENS` name is refused at deploy if it holds an invisible or control character, has
-  space at either end, is over 100 characters, or is only joiners or blank glyphs (`docs/hosting.md`).
+  `auth_time` is that old or older (fresh only while under it), or missing, can still read and
+  answer but is refused 403 `auth.reauthenticate` on deleting a group, changing its members, and
+  giving or removing the right to decide an ask; a value that isn't a positive number is refused
+  before the deploy reads the account. Unset, nothing changes (`docs/hosting.md`, "How recent a
+  sign-in must be"). The inbox fills the app's new `Session.reauthenticate`, and a
+  `LOOPBACK_TOKENS` name is refused at deploy if it holds an invisible or control character, has
+  space at either end, is over 100 characters, or is only joiners or blank glyphs
+  (`docs/hosting.md`).
 - **A permission prompt or a plan shared with someone is view-only for them**, behind tokens as
   behind a login: a sharee who answers one is refused with 403 `ask.denied`. What an agent reads of
   a sharee's reply names the sharee, quoted, and never reads as the owner's own.
