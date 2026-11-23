@@ -9,7 +9,18 @@ import { SignIn } from "./sign-in.tsx";
 
 const TOKEN_KEY = "loopback.token";
 
+/** The mark `reauthenticate` puts on the sign-in page's address: what is stored there is not read. */
+const FRESH_PARAM = "fresh";
+
+/** Whether this page is the sign-in page a fresh sign-in was asked for, whatever storage holds. */
+const asksForFreshSignIn = (): boolean =>
+	location.pathname === "/sign-in" && new URLSearchParams(location.search).has(FRESH_PARAM);
+
 const readToken = (): string | null => {
+	if (asksForFreshSignIn()) {
+		return null;
+	}
+
 	try {
 		// A blank value is a token that was forgotten where it could not be removed.
 		return localStorage.getItem(TOKEN_KEY) || null;
@@ -131,10 +142,11 @@ const AGENT_CREDENTIAL = {
 
 /**
  * Where a fresh sign-in goes: the sign-in page, which sends the person on to `next` once they have
- * pasted their token, kept to a path in the app as the app keeps it.
+ * pasted their token, kept to a path in the app as the app keeps it. It is marked as asking for a
+ * fresh one, so it reads no stored token, however storage answers: the old one never reaches `next`.
  */
 export const signInAgainAt = (next: string) =>
-	`/sign-in?next=${encodeURIComponent(safeNext(next))}`;
+	`/sign-in?next=${encodeURIComponent(safeNext(next))}&${FRESH_PARAM}=1`;
 
 /**
  * A fresh sign-in, in this page's own terms: forget the token it holds, which is what signs it in,

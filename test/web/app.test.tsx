@@ -71,6 +71,11 @@ const signIn = async (user: ReturnType<typeof userEvent.setup>, token: string) =
 	await user.click(screen.getByRole("button", { name: "Sign in" }));
 };
 
+/** Storage that refuses what it is asked to write. */
+const refuse = () => {
+	throw new DOMException("blocked", "SecurityError");
+};
+
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
@@ -216,7 +221,7 @@ describe("the self-hosted app", () => {
 
 		expect(localStorage.getItem("loopback.token")).toBeNull();
 		expect(assign).toHaveBeenCalledExactlyOnceWith(
-			"/sign-in?next=%2Fw%2Fdefault%2Fgroups%3Ftab%3Dmembers",
+			"/sign-in?next=%2Fw%2Fdefault%2Fgroups%3Ftab%3Dmembers&fresh=1",
 		);
 	});
 
@@ -232,13 +237,42 @@ describe("the self-hosted app", () => {
 
 		// What the sign-in page's reload would read: nothing that signs the person in.
 		expect(localStorage.getItem("loopback.token") || null).toBeNull();
-		expect(assign).toHaveBeenCalledExactlyOnceWith("/sign-in?next=%2Fw%2Fdefault");
+		expect(assign).toHaveBeenCalledExactlyOnceWith("/sign-in?next=%2Fw%2Fdefault&fresh=1");
+	});
+
+	it("asks for a fresh sign-in after signing in again, though storage reads and refuses both writes", async () => {
+		const assign = vi.fn();
+		vi.stubGlobal("location", { assign });
+		localStorage.setItem("loopback.token", INBOX);
+
+		vi.spyOn(Storage.prototype, "removeItem").mockImplementation(refuse);
+
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse);
+
+		void session.reauthenticate("/w/default/groups?tab=members");
+
+		// The page the person is sent to, loaded afresh, with the stale token still readable.
+		const target = String(assign.mock.calls[0]?.[0]);
+		vi.unstubAllGlobals();
+		expect(localStorage.getItem("loopback.token")).toBe(INBOX);
+		const seen = serving();
+		window.history.replaceState(null, "", target);
+		render(
+			<RegistryProvider>
+				<App />
+			</RegistryProvider>,
+		);
+
+		expect(await screen.findByLabelText("Inbox token")).toBeInTheDocument();
+		expect(seen).toEqual([]);
+		expect(here()).toBe(target);
+		expect(target).toContain("next=%2Fw%2Fdefault%2Fgroups%3Ftab%3Dmembers");
 	});
 
 	it.each(["//evil.example", "https://evil.example/", String.raw`/a\b`, ""])(
 		"sends nothing but a path in the app back from signing in again: %j",
 		(next) => {
-			expect(signInAgainAt(next)).toBe("/sign-in?next=%2F");
+			expect(signInAgainAt(next)).toBe("/sign-in?next=%2F&fresh=1");
 		},
 	);
 });
