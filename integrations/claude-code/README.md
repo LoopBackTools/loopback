@@ -184,12 +184,28 @@ The plugin and the agent use these tools of Loopback's:
 
 ## Install
 
+**From an earlier version, remove your own server first.** Until 0.8.0 the plugin held only hooks,
+and you added Loopback's MCP server yourself, named `loopback`. Remove it, once for each account,
+before you install:
+
 ```sh
-claude plugin install loopback --marketplace LoopBackTools/loopback
+claude mcp remove loopback --scope user
 ```
 
-Then sign in: run `/mcp` in Claude Code, choose `plugin:loopback:loopback`, and sign in to Loopback
-in your browser. Or sign in from the shell, with `claude mcp login plugin:loopback:loopback`. The
+While yours is there, Claude Code connects it in place of the plugin's server wherever both reach
+the same Loopback, and the hooks, which call the plugin's, reach nothing: plans and permission
+prompts stay in the terminal, and an ask the terminal answered first stays open in your inbox for
+the hour. A session that starts with it there tells you so, and the agent too.
+
+**Add Loopback's marketplace, install the plugin from it, then sign in:**
+
+```sh
+claude plugin marketplace add LoopBackTools/loopback
+claude plugin install loopback@loopback
+```
+
+To sign in, run `/mcp` in Claude Code, choose `plugin:loopback:loopback`, and sign in to Loopback in
+your browser. Or sign in from the shell, with `claude mcp login plugin:loopback:loopback`. The
 sign-in is kept in your Claude Code account's credential store, so you sign in once for each
 account. With several accounts, install and sign in once for each, with `CLAUDE_CONFIG_DIR` set to
 that account's directory. The hooks take effect in sessions started afterwards. They need `jq` and
@@ -197,11 +213,10 @@ that account's directory. The hooks take effect in sessions started afterwards. 
 
 **Your own deployment.** The plugin connects to Loopback's hosted inbox,
 `https://app.loopback.tools/mcp`, unless you give it your deployment's MCP server in its `mcp_url`
-option:
+option as you install it:
 
 ```sh
-claude plugin install loopback --marketplace LoopBackTools/loopback \
-  --config mcp_url=https://loopback.example.com/mcp
+claude plugin install loopback@loopback --config mcp_url=https://loopback.example.com/mcp
 ```
 
 Change it later with `/plugin configure loopback@loopback` in Claude Code, or
@@ -215,18 +230,6 @@ does, with the agents token (see "Connect an agent" in the repository's README),
 **The server's name.** Claude Code names the plugin's server `plugin:loopback:loopback`, and its
 tools `mcp__plugin_loopback_loopback__ask_question` and the rest. Every hook that calls Loopback
 calls that server, and only its agent tools are allowed without asking.
-
-**From an earlier version.** Until 0.8.0 the plugin held only hooks, and you added Loopback's MCP
-server yourself, named `loopback`. Remove it, once for each account, then sign in to the plugin's:
-
-```sh
-claude mcp remove loopback --scope user
-```
-
-While yours is there, Claude Code connects it in place of the plugin's server wherever both reach the
-same Loopback, and the hooks, which call the plugin's, reach nothing: plans and permission prompts
-stay in the terminal, and an ask the terminal answered first stays open in your inbox for the hour.
-A session that starts with it there tells you so, and the agent too.
 
 ## Tests
 
