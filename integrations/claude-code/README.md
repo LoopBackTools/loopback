@@ -197,11 +197,10 @@ the same Loopback, and the hooks, which call the plugin's, reach nothing: plans 
 prompts stay in the terminal, and an ask the terminal answered first stays open in your inbox for
 the hour. A session that starts with it there tells you so, and the agent too.
 
-**Add Loopback's marketplace, install the plugin from it, then sign in:**
+**Install the plugin from Loopback's marketplace, then sign in:**
 
 ```sh
-claude plugin marketplace add LoopBackTools/loopback
-claude plugin install loopback@loopback
+claude plugin install loopback --marketplace LoopBackTools/loopback
 ```
 
 To sign in, run `/mcp` in Claude Code, choose `plugin:loopback:loopback`, and sign in to Loopback in
@@ -216,7 +215,8 @@ that account's directory. The hooks take effect in sessions started afterwards. 
 option as you install it:
 
 ```sh
-claude plugin install loopback@loopback --config mcp_url=https://loopback.example.com/mcp
+claude plugin install loopback --marketplace LoopBackTools/loopback \
+  --config mcp_url=https://loopback.example.com/mcp
 ```
 
 Change it later with `/plugin configure loopback@loopback` in Claude Code, or

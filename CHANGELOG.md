@@ -214,8 +214,12 @@ mode and permission prompts come to the inbox:
   checkout, so in a worktree or a subfolder a plan review or a permission prompt can land under
   another project than the agent's asks, until Claude Code can pass a hook a project worked out for
   it. The session and agent ids only keep each agent's asks apart, and the inbox shows
-  neither. No tool's input is sent after it runs, and no tool call waits on Loopback. Each hook
-  sends exactly these fields:
+  neither. No tool's input is sent after it runs. A command of git, gh, op, node, wrangler, npm,
+  pnpm, npx, bash, sh, env or command is sent before it runs, and Loopback keeps it only when it
+  reaches outside the machine and needs your answer; the hook gives up after five seconds. Each
+  hook sends exactly these fields:
+  - PreToolUse on Bash, for those programs' commands, to `ask_permission`: `tool`, `input`,
+    `session`, `agent`, `cwd` and `event`;
   - PermissionRequest on ExitPlanMode, to `review_plan`: `plan`, `planFile`, `session`, `agent` and
     `cwd`;
   - PermissionRequest on every other tool, to `ask_permission`: `tool`, `input`, `session`, `agent`
