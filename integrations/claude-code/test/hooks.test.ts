@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -1145,6 +1146,22 @@ const CANT_TAKE = [
 		"Acme has used this week's 1,000,000 asks, until Monday 00:00 UTC. This wasn't sent.",
 	],
 	[
+		"refused at the wall, as hosted's next release words it",
+		"Scratch is out of free asks until Monday 00:00 UTC. To keep asking now, subscribe it at http://127.0.0.1:8980/billing: one price for the workspace, with unlimited seats. Loopback didn't take this call.",
+	],
+	[
+		"refused at the wall, to a member who can't subscribe, as hosted's next release words it",
+		"Acme is out of free asks until Monday 00:00 UTC. Ada can subscribe it to keep its agents asking now. Loopback didn't take this call.",
+	],
+	[
+		"refused at the person's own free asks, as hosted's next release words it",
+		"You've used your 50 free asks this week across your free workspaces, until Monday 00:00 UTC. A subscribed workspace doesn't count them. Loopback didn't take this call.",
+	],
+	[
+		"refused at a paid workspace's limit, as hosted's next release words it",
+		"Acme has used this week's 1,000,000 asks, until Monday 00:00 UTC. Loopback didn't take this call.",
+	],
+	[
 		"refused while its plan can't be read",
 		"Loopback couldn't read this connection's plan, so it can't open a new ask just now. Try again in a moment. This wasn't sent.",
 	],
@@ -1203,6 +1220,10 @@ const OTHER = [
 	["an ask already answered", "This ask has already been answered."],
 	["a fault in Loopback", "Something went wrong in Loopback. Incident 3f2a9c1e."],
 	["a refusal's words quoted within a line", `No project named "This wasn't sent." here.`],
+	[
+		"the next release's words quoted within a line",
+		`No project named "Loopback didn't take this call." here.`,
+	],
 	[
 		"a refusal's words quoted at the start of a line",
 		'"Too many requests for this workspace. Try again in 60 seconds." is not a title.',
@@ -1396,13 +1417,11 @@ const TO_LOOPBACK =
 const OR_HERE = `${TO_LOOPBACK} If Loopback's tools aren't in this session, make this same call again to ask here.`;
 
 describe("Claude Code's built-in question prompt, by what the session's calls showed of Loopback", () => {
-	it("is Claude Code's own while Loopback can't take a call, as without the plugin", () => {
-		for (const [why, error] of CANT_TAKE) {
-			const data = dataFolder();
-			failed(data, error);
-			expect(asking(data), why).toBeUndefined();
-			expect(asking(data), why).toBeUndefined();
-		}
+	it.each(CANT_TAKE)("is Claude Code's own, as without the plugin, after a call %s", (_, error) => {
+		const data = dataFolder();
+		failed(data, error);
+		expect(asking(data)).toBeUndefined();
+		expect(asking(data)).toBeUndefined();
 	});
 
 	it("is turned away to Loopback each time while Loopback takes calls, the same call again too", () => {
@@ -1428,15 +1447,58 @@ describe("Claude Code's built-in question prompt, by what the session's calls sh
 			expect(asking(dataFolder())).toEqual(deniedFor(OR_HERE));
 		});
 
-		it("lets the same call made again through to Claude Code's prompt", () => {
+		it("lets the same call made again through to Claude Code's prompt, its fields in another order too", () => {
 			const data = dataFolder();
 			expect(asking(data)).toEqual(deniedFor(OR_HERE));
 			expect(asking(data)).toBeUndefined();
 
-			// The same questions, their fields in another order, are the same call.
+			const other = dataFolder();
+			expect(asking(other)).toEqual(deniedFor(OR_HERE));
 			const [question] = QUESTION.questions;
-			const reordered = { questions: [{ ...question, multiSelect: false, header: "Colour" }] };
-			expect(asking(data, reordered)).toBeUndefined();
+			const { header, options, ...rest } = question ?? {};
+			expect(
+				asking(other, { questions: [{ options: options ?? [], ...rest, header: header ?? "" }] }),
+			).toBeUndefined();
+		});
+
+		it("steps aside for the rest of the session once the same call came back, as it says Loopback isn't here", () => {
+			const data = dataFolder();
+			expect(asking(data)).toEqual(deniedFor(OR_HERE));
+			expect(stateIn(data)).toBeUndefined();
+			expect(asking(data)).toBeUndefined();
+			expect(stateIn(data)).toBe("out");
+
+			// No later question or turn's end is turned to Loopback, whatever it asks.
+			const other = { questions: [{ question: "Which port?", header: "Port", options: [] }] };
+			expect(asking(data, other)).toBeUndefined();
+			expect(asking(data)).toBeUndefined();
+			expect(stopping(data, "Shall I deploy?")).toBeUndefined();
+			expect(stopping(data, "Want me to render it?")).toBeUndefined();
+		});
+
+		it("is turned to Loopback again by the first call of Loopback's tools that goes through", () => {
+			const data = dataFolder();
+			asking(data);
+			asking(data);
+			expect(stateIn(data)).toBe("out");
+
+			succeeded(data);
+			expect(stateIn(data)).toBe("working");
+			expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+			expect(reasonOf(stopping(data, "Shall I deploy?"))).toMatch(/you may stop\.$/);
+		});
+
+		it("keeps no state, and lets the call through all the same, where none can be written", () => {
+			const data = dataFolder();
+			asking(data);
+			chmodSync(statesIn(data), 0o500);
+
+			try {
+				expect(asking(data)).toBeUndefined();
+				expect(stateIn(data)).toBeUndefined();
+			} finally {
+				chmodSync(statesIn(data), 0o700);
+			}
 		});
 
 		it("turns another question away, and lets that one through when it is made again", () => {
@@ -1506,12 +1568,10 @@ const reasonOf = (output: JsonObject | undefined) =>
 	Predicate.isString(output?.["reason"]) ? output["reason"] : "";
 
 describe("a turn that ends asking, by what the session's calls showed of Loopback", () => {
-	it("is let stop while Loopback can't take a call, as without the plugin", () => {
-		for (const [why, error] of CANT_TAKE) {
-			const data = dataFolder();
-			failed(data, error);
-			expect(stopping(data, "Shall I deploy?"), why).toBeUndefined();
-		}
+	it.each(CANT_TAKE)("is let stop, as without the plugin, after a call %s", (_, error) => {
+		const data = dataFolder();
+		failed(data, error);
+		expect(stopping(data, "Shall I deploy?")).toBeUndefined();
 	});
 
 	it("is sent back once while Loopback takes calls, as it was before the state was kept", () => {
@@ -1538,6 +1598,76 @@ describe("a turn that ends asking, by what the session's calls showed of Loopbac
 			reasonOf(stop("Shall I deploy?")).replace(/ If Loopback's tools .*$/, ""),
 		);
 		expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+	});
+
+	it("steps aside for the rest of the session once the turn ended again after it was sent back, as that says Loopback isn't here", () => {
+		const data = dataFolder();
+		expect(stopping(data, "Shall I deploy?")).toMatchObject({ decision: "block" });
+		expect(stateIn(data)).toBeUndefined();
+		expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+		expect(stateIn(data)).toBe("out");
+
+		// No later turn's end or question is turned to Loopback, whatever it asks.
+		expect(stopping(data, "Want me to render it?")).toBeUndefined();
+		expect(stopping(data, "Shall I deploy?")).toBeUndefined();
+		expect(asking(data)).toBeUndefined();
+
+		succeeded(data);
+		expect(stateIn(data)).toBe("working");
+		expect(reasonOf(stopping(data, "Shall I deploy?"))).toMatch(/you may stop\.$/);
+		expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+	});
+
+	it("steps aside on no other plugin's stop hook having sent the turn back", () => {
+		const data = dataFolder();
+		// Another hook's block, with none of ours: the turn continues, then stops.
+		expect(stopping(data, "Done.")).toBeUndefined();
+		expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+		expect(stateIn(data)).toBeUndefined();
+
+		expect(asking(data)).toEqual(deniedFor(OR_HERE));
+		expect(stopping(data, "Shall I deploy?")).toMatchObject({ decision: "block" });
+
+		// An earlier turn's block of ours, interrupted, says nothing of another hook's on a later turn.
+		const interrupted = dataFolder();
+		expect(stopping(interrupted, "Shall I deploy?")).toMatchObject({ decision: "block" });
+		expect(stopping(interrupted, "Done.")).toBeUndefined();
+		expect(stopping(interrupted, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+		expect(stateIn(interrupted)).toBeUndefined();
+	});
+
+	it("is never taken from working by an agent that comes back", () => {
+		const data = dataFolder();
+		// Sent back, and asked, before the session called Loopback, then it did.
+		asking(data);
+		expect(stopping(data, "Shall I deploy?")).toMatchObject({ decision: "block" });
+		succeeded(data);
+
+		expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+		expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+		expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+		expect(stateIn(data)).toBe("working");
+		expect(stopping(data, "Shall I deploy?")).toMatchObject({ decision: "block" });
+		expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+		expect(stateIn(data)).toBe("working");
+	});
+
+	it("is sent back on each turn's end, and let end again, where nothing can be kept", () => {
+		const data = dataFolder();
+		mkdirSync(statesIn(data));
+		chmodSync(statesIn(data), 0o500);
+
+		try {
+			for (const turn of [1, 2]) {
+				expect(stopping(data, "Shall I deploy?"), `turn ${turn}`).toMatchObject({
+					decision: "block",
+				});
+				expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+				expect(stateIn(data)).toBeUndefined();
+			}
+		} finally {
+			chmodSync(statesIn(data), 0o700);
+		}
 	});
 
 	it("is let stop on a statement, whatever the state", () => {

@@ -8,7 +8,8 @@
 # - working: it turns every question away to Loopback;
 # - unknown, before the session has called any of Loopback's tools: it turns the question away to
 #   Loopback, saying to make the same call again if Loopback's tools aren't in the session, as in one
-#   signed out from the start, and lets that same call through within ten minutes.
+#   signed out from the start, and lets that same call through within ten minutes. That call says
+#   they aren't, so the session is out from then on.
 set -euo pipefail
 source "$(dirname "$0")/project.sh"
 source "$(dirname "$0")/state.sh"
@@ -28,6 +29,8 @@ if [ "$state" = unknown ]; then
 
 	if [ -n "$(find "$asked" -prune ! -mmin +10 2>/dev/null)" ] &&
 		[ "$(cat "$asked" 2>/dev/null)" = "$call" ]; then
+		# The agent came back with it, so Loopback's tools aren't here: step aside from now on.
+		set_state "$input" out 2>/dev/null || true
 		exit 0
 	fi
 

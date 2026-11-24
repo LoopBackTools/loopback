@@ -3,7 +3,8 @@
 # ask through Loopback instead, where the person is answering. Not while Loopback can't take a call,
 # as the session's calls of its tools last showed (state.sh): the turn then ends as without the
 # plugin. Before the session has called any of them, it says to stop again if Loopback's tools
-# aren't in the session, as in one signed out from the start.
+# aren't in the session, as in one signed out from the start. Its stopping again says they aren't,
+# so the session is out from then on.
 set -euo pipefail
 source "$(dirname "$0")/project.sh"
 source "$(dirname "$0")/state.sh"
@@ -13,8 +14,25 @@ state=$(state_of "$input")
 
 [ "$state" = out ] && exit 0
 
-# Already continuing because of this hook: let it stop, so it can never loop.
-[ "$(jq -r '.stop_hook_active // false' <<<"$input")" = "true" ] && exit 0
+# Where a session that has called none of Loopback's tools keeps that this hook sent its turn back.
+blocked=
+[ "$state" = unknown ] && blocked="$(state_file "$input").blocked"
+
+# Already continuing because of a stop hook: let it stop, so it can never loop. When this hook sent it
+# back, not another, the agent's stopping again says Loopback's tools aren't here.
+if [ "$(jq -r '.stop_hook_active // false' <<<"$input")" = "true" ]; then
+	if [ -n "$blocked" ] && [ -e "$blocked" ]; then
+		set_state "$input" out 2>/dev/null || true
+	fi
+
+	exit 0
+fi
+
+# A turn's first stop: what was kept of an earlier one's says nothing of this one.
+if [ -n "$blocked" ]; then
+	rm -f -- "$blocked" 2>/dev/null || true
+fi
+
 # A Loopback ask is already waiting on the person in the background: the question has been asked.
 # Its tools are the server's ASKING_OPERATIONS, every one that answers with a task but send_update,
 # whose update asks nothing (test/hooks.test.ts holds this list to them), matched by name, as
@@ -44,6 +62,7 @@ reason="You ended your turn asking the person something in this conversation, bu
 
 if [ "$state" = unknown ]; then
 	reason+=" If Loopback's tools aren't in this session, stop again to ask here."
+	{ mkdir -p "${blocked%/*}" && : >"$blocked"; } 2>/dev/null || true
 else
 	reason+=" If Loopback's tools are not in this session, you may stop."
 fi

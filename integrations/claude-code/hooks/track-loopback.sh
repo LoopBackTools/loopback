@@ -23,10 +23,13 @@ source "$(dirname "$0")/state.sh"
 cant_take=(
 	# Refused. The edge answers a refused call with the deployment's words, as they are
 	# (loopback-server packages/server/src/edge/mcp/server.ts: `noContext` under a refusal of all,
-	# the thrown message under one of new asks). Hosted's plan wall ends each of its refusals so
-	# (hosted apps/app/src/worker/plan.ts: `refusalFor`'s three, and `UNREADABLE_PLAN`). The
-	# measurement saw the wall alone, and with a second text block on a line of its own after it.
+	# the thrown message under one of new asks). Hosted's plan wall ends each of its refusals in one of
+	# two ways (hosted apps/app/src/worker/plan.ts: `refusalFor`'s three, and
+	# `UNREADABLE_PLAN`): as production words them, and as its next release words `refusalFor`'s, which
+	# are then true of a read too. The measurement saw the wall alone, and with a second text block on
+	# a line of its own after it.
 	"This wasn't sent\\.\$"
+	"Loopback didn't take this call\\.\$"
 	# Refused by hosted's limit on a workspace's requests, a refusal of all
 	# (hosted apps/app/src/worker/limits.ts, `limitWorkspace`).
 	'^Too many requests for this workspace\. Try again in [0-9]+ seconds\.$'

@@ -27,15 +27,18 @@ once, named `loopback`.
   - **Before the agent has called any of Loopback's tools** in a session, as in one signed out from
     the start, which has none, the question prompt is turned away once, saying to make the same call
     again if Loopback's tools aren't there: the same call within ten minutes reaches the terminal's
-    prompt. A turn that ends with a question is sent back once, saying to stop again then.
+    prompt. A turn that ends with a question is sent back once, saying to stop again then. Either way,
+    the agent's coming back says Loopback isn't there, and the plugin steps aside from then on, until
+    a call goes through: no later question or turn in that session is sent to it.
   - **Signed out, Claude Code still shows a line** such as "Stop hook failed" for a hook that calls
     Loopback itself, such as the one that closes the asks the terminal answered as a turn ends. The
     call never reaches Loopback, so neither the plugin nor Loopback's server can take the line away:
     sign in again with `/mcp` to end it.
   - **What it keeps.** After each call of Loopback's tools, a hook keeps whether Loopback took it, on
     this machine alone: one word in a file of the session's, in the plugin's data folder. It sends
-    nothing, never fails the call and prints nothing. A session's file a day old is removed as a
-    session starts; a younger one may be a session still running.
+    nothing, never fails the call and prints nothing. Before the first such call, the folder also
+    holds the last question prompt that was turned away, and that a turn was sent back. A session's
+    files a day old are removed as a session starts; a younger one may be a session still running.
 - **Plan mode.** When the agent would leave plan mode, its plan comes to you as a review, through
   `review_plan`:
   - **Approve it**, and the agent goes ahead with the plan as you approved it. Your comment and notes

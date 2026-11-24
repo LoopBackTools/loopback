@@ -5,11 +5,15 @@
 # one of:
 #
 #   out      the session's last call failed as one does when Loopback can't take it: refused,
-#            signed out, unreachable or timed out (track-loopback.sh says how each is told);
+#            signed out, unreachable or timed out (track-loopback.sh says how each is told), or it has
+#            made none, and its agent came back after it was turned to Loopback;
 #   working  its last call went through.
 #
 # A session with no file is `unknown`: it has called none of them yet, as one signed out from the
-# start, which has none, never does. Sourced; each function reads the hook's JSON input from $1.
+# start, which has none, never does. Such a session is turned to Loopback once, by its question prompt
+# or by the end of a turn. Its agent coming back, with the same question or by ending the turn again,
+# says Loopback isn't there, so it is out from then on. Sourced; each function reads the hook's JSON
+# input from $1.
 
 # The folder the states are kept in, or a failure when Claude Code gives the plugin no data folder.
 states_folder() {

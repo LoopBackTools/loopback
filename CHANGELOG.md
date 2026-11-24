@@ -151,7 +151,8 @@ The Claude Code plugin is 0.6.2. Plan mode and permission prompts come to the in
 - **When Loopback can't take a call** (refused, signed out, unreachable or timed out), the plugin
   steps aside until a call goes through again: Claude Code's question prompt and a turn that ends
   with a question stay in the terminal, as without the plugin. A session that hasn't called Loopback
-  yet is sent to it once, and asks in the terminal when the agent makes the same call again.
+  yet is sent to it once. When the agent comes back, with the same call or by ending its turn again,
+  the plugin steps aside for the rest of the session, until a call goes through.
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
   it back to revise.
