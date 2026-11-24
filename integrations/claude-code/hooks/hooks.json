@@ -22,6 +22,16 @@
 						"shell": "bash"
 					}
 				]
+			},
+			{
+				"matcher": "^mcp__loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh\"",
+						"shell": "bash"
+					}
+				]
 			}
 		],
 		"PermissionRequest": [
@@ -68,6 +78,23 @@
 						"type": "command",
 						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh\"",
 						"shell": "bash"
+					}
+				]
+			}
+		],
+		"PermissionDenied": [
+			{
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "loopback",
+						"tool": "send_update",
+						"timeout": 10,
+						"input": {
+							"title": "Auto mode blocked: ${tool_name}",
+							"body": "```json\n${tool_input}\n```\n\n${reason}",
+							"project": "${cwd}"
+						}
 					}
 				]
 			}

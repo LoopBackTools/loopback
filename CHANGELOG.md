@@ -146,7 +146,7 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.6.0. Plan mode and permission prompts come to the inbox:
+The Claude Code plugin is 0.6.1. Plan mode and permission prompts come to the inbox:
 
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
@@ -159,6 +159,12 @@ The Claude Code plugin is 0.6.0. Plan mode and permission prompts come to the in
   are not. In plan
   mode, where Claude Code asks permission for every call that isn't read-only, an agent's question
   reaches them as a question, not first as a permission ask.
+- **Auto mode.** The same tools are allowed before Claude Code's own check (PreToolUse), so auto
+  mode's classifier no longer blocks them, as it blocked an agent's update as unsanctioned
+  communication. A call it does block comes to you as an update through `send_update` (on
+  PermissionDenied), "Auto mode blocked: <tool>", with the call's input and the classifier's
+  reason. It asks nothing, and the block stands. Its project is the session's whole working
+  directory until the server takes one for it.
 - **How they wait.** Both wait up to an hour alongside the terminal's own prompt, and the first
   answer wins.
 - **Answered in the terminal first.** The ask closes in the inbox through `terminal_answered`. A
@@ -186,13 +192,14 @@ The Claude Code plugin is 0.6.0. Plan mode and permission prompts come to the in
     `cwd`;
   - PermissionRequest on every other tool, to `ask_permission`: `tool`, `input`, `session`, `agent`
     and `cwd`;
+  - PermissionDenied, to `send_update`: `title`, `body` and `project`;
   - PostToolUse on ExitPlanMode, to `terminal_answered`: `{ event: "plan", session, agent, plan }`;
   - Stop, to `terminal_answered`: `{ event: "turn", session }`;
   - SubagentStop, StopFailure and TeammateIdle, to `terminal_answered`: `{ event: "subagent_turn",
     session, agent }`.
-- **The server's name.** Every hook that calls Loopback, on PermissionRequest, PostToolUse, Stop,
-  StopFailure, SubagentStop and TeammateIdle, calls the MCP server named `loopback`, so add Loopback
-  under that name.
+- **The server's name.** Every hook that calls Loopback, on PermissionRequest, PermissionDenied,
+  PostToolUse, Stop, StopFailure, SubagentStop and TeammateIdle, calls the MCP server named
+  `loopback`, so add Loopback under that name.
 - **The other hooks.**
   - The session's opening note says only three things: that you answer from the inbox, to reach you
     through Loopback's tools with the project, and how to tell when Loopback isn't connected.

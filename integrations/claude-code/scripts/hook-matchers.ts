@@ -1,7 +1,9 @@
 /**
- * The two matchers of hooks.json that name Loopback's own tools, generated from the server the
+ * The three matchers of hooks.json that name Loopback's own tools, generated from the server the
  * plugin is tested against: its agent operations, less the tools that only the plugin's own hooks
- * call. Run after a re-vendor of the server:
+ * call. allow-loopback.sh allows them before Claude Code's own check and on the prompt it still
+ * shows, from the one list; ask_permission asks for every other tool. Run after a re-vendor of the
+ * server:
  *
  *     pnpm hooks:sync
  *
@@ -9,7 +11,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
+import { AGENT_OPERATIONS, TASK_OPERATIONS } from "@loopbacktools/server/edge";
 
 interface Entry {
 	matcher: string;
@@ -27,9 +29,11 @@ const parse = (text: string): Config => {
 };
 
 /**
- * The tools only the plugin's hooks call: every tool an `mcp_tool` hook of hooks.json names. The
- * agent never calls them, so nothing allows them unasked. Read from the file, so a tool the
- * server renames is renamed in one place.
+ * The tools only the plugin's hooks call: every tool an `mcp_tool` hook of hooks.json names, but an
+ * agent's own ask, as the server lists those (`TASK_OPERATIONS`). The agent never calls them, so
+ * nothing allows them unasked. A hook may also send what an agent would, as PermissionDenied's sends
+ * an update with `send_update`, which stays the agent's. Read from the file, so a tool the server
+ * renames is renamed in one place.
  */
 export const hookOnlyTools = (text: string): ReadonlyArray<string> =>
 	Array.from(
@@ -38,7 +42,11 @@ export const hookOnlyTools = (text: string): ReadonlyArray<string> =>
 				.flat()
 				.flatMap((entry) => entry.hooks)
 				.flatMap((hook) =>
-					hook.type === "mcp_tool" && hook.tool !== undefined ? [hook.tool] : [],
+					hook.type === "mcp_tool" &&
+					hook.tool !== undefined &&
+					!TASK_OPERATIONS.some((operation) => operation === hook.tool)
+						? [hook.tool]
+						: [],
 				),
 		),
 	);
@@ -59,14 +67,24 @@ export const allowMatcher = (text: string) => `^${own(text)}`;
 /** Matches every tool but the two the plugin handles itself and Loopback's agent tools. */
 export const askMatcher = (text: string) => `^(?!(ExitPlanMode|AskUserQuestion)$|${own(text)})`;
 
-/** hooks.json's text with both matchers as this script prints them; the file's own if they are. */
+/** Whether an entry runs allow-loopback.sh, which allows Loopback's agent tools. */
+const allows = (entry: Entry) =>
+	entry.hooks.some((hook) => hook.command?.endsWith('/allow-loopback.sh"') === true);
+
+/** hooks.json's text with its three matchers as this script prints them; the file's own if they are. */
 export const syncMatchers = (text: string): string => {
 	const config = parse(text);
+
+	for (const entry of config.hooks["PreToolUse"] ?? []) {
+		if (allows(entry)) {
+			entry.matcher = allowMatcher(text);
+		}
+	}
 
 	for (const entry of config.hooks["PermissionRequest"] ?? []) {
 		if (entry.hooks.some((hook) => hook.tool === "ask_permission")) {
 			entry.matcher = askMatcher(text);
-		} else if (entry.hooks.some((hook) => hook.command?.endsWith('/allow-loopback.sh"') === true)) {
+		} else if (allows(entry)) {
 			entry.matcher = allowMatcher(text);
 		}
 	}

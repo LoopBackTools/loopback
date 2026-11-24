@@ -34,10 +34,19 @@ once, named `loopback`.
 - **Loopback's own agent tools are allowed** without asking you. They only reach you, so asking your
   permission for one would only ask you twice. The three tools only the hooks call (`review_plan`,
   `ask_permission` and `terminal_answered`) are not: the agent never calls them, and a call of one
-  asks like any other. In plan mode, Claude Code asks permission for every
-  call that isn't read-only, even one you've allowed, so without this an agent's question would reach
-  you first as a permission ask. A command a Loopback tool hands back, such as the upload
-  `create_upload` gives, is a call of its own, and asks like any other.
+  asks like any other. So does a command a Loopback tool hands back, such as the upload
+  `create_upload` gives. One hook allows the agent tools twice, from one list:
+  - **Before Claude Code's own check** (PreToolUse), so in auto mode its classifier never judges
+    one. Without this, it blocks an agent's update to you as unsanctioned communication.
+  - **On the prompt Claude Code still shows** after that (PermissionRequest): in plan mode, which
+    asks permission for every call that isn't read-only, and for a tool an `ask` rule of yours
+    names. Without this, an agent's question would reach you first as a permission ask.
+- **When auto mode's classifier blocks a call** (PermissionDenied), you're told in an update through
+  `send_update`, "Auto mode blocked: <tool>", with the call's input and the classifier's reason. It
+  asks nothing, and the block stands: Claude Code isn't asked to retry the call, and the agent
+  carries on as it would. Its project is the session's whole working directory, until Loopback's
+  server takes one for it (see "The project an ask names"). If the update can't be sent, the hook
+  fails quietly, and nothing reaches the agent.
 - **When you answer in the terminal first,** the ask in your inbox closes, through
   `terminal_answered`:
   - **A plan you approved there** closes its review at once, as "Approved in the terminal.": the
@@ -70,14 +79,16 @@ answer wins. A plan review or permission ask you dismiss gives no decision, so t
 decides. Either hook waits up to an hour. A deployment's own limit on a wait can end it sooner; then
 the agent calls again and rejoins the same ask.
 
-**What the hooks send Loopback.** Nothing beyond what you're asked about. Each hook that calls
-Loopback sends exactly these fields, which Claude Code fills in from the event: the plan hook to
-`review_plan`, the permission hook to `ask_permission`, and the rest to `terminal_answered`.
+**What the hooks send Loopback.** Nothing beyond what you're asked about or told. Each hook that
+calls Loopback sends exactly these fields, which Claude Code fills in from the event: the plan hook
+to `review_plan`, the permission hook to `ask_permission`, the hook on a blocked call to
+`send_update`, and the rest to `terminal_answered`.
 
 | Hook                                    | Sends                                        |
 | --------------------------------------- | -------------------------------------------- |
 | PermissionRequest on ExitPlanMode       | `{ plan, planFile, session, agent, cwd }`    |
 | PermissionRequest on other tools        | `{ tool, input, session, agent, cwd }`       |
+| PermissionDenied                        | `{ title, body, project }`                   |
 | PostToolUse on ExitPlanMode             | `{ event: "plan", session, agent, plan }`    |
 | Stop                                    | `{ event: "turn", session }`                 |
 | SubagentStop, StopFailure, TeammateIdle | `{ event: "subagent_turn", session, agent }` |
@@ -86,6 +97,9 @@ Loopback sends exactly these fields, which Claude Code fills in from the event: 
   and `planFile` its file (`${tool_input.planFilePath}`). `tool` is the tool's name
   (`${tool_name}`), and `input` its whole input (`${tool_input}`). These are what the inbox shows
   you.
+- A blocked call's update is titled `Auto mode blocked: ${tool_name}`. Its `body` is the call's
+  whole input as a JSON block (`${tool_input}`), then the classifier's reason (`${reason}`), and its
+  `project` the working directory, whole (`${cwd}`).
 - A plan review's answer names the file as the call's own `planFile`, never one stored with the
   ask. A sharee is view-only on a hook's ask: someone a permission prompt or a plan is shared with
   who answers it is refused with 403 `ask.denied`. The owner keeps answering.
@@ -104,7 +118,10 @@ can't name its call's project that way, as Claude Code fills a hook's call in fr
 so a plan review or a permission prompt names the project Loopback's server reads from `cwd`: its
 last folder. At the top of a main checkout the two agree. In a worktree, or in a subfolder, a plan
 review or a permission prompt can appear in your inbox under another project than the agent's own
-asks, until Claude Code can pass a hook a project worked out for it.
+asks, until Claude Code can pass a hook a project worked out for it. A blocked call's update is
+further off: `send_update` takes a project's name, not a directory, and a hook has only `${cwd}`, so
+its project is the whole working directory, a path, apart from every other ask, until Loopback's
+server takes a working directory for it.
 
 ## The tools
 
@@ -114,7 +131,7 @@ The plugin and the agent use these tools of Loopback's:
   `close_ask`, `search_asks`, `read_ask`, `create_upload` and `open_inbox`. Each tool's description
   says when to use it.
 - **For the hooks:** `review_plan`, `ask_permission` and `terminal_answered`. Agents don't call
-  these.
+  these. The hook on a blocked call sends its update with the agent's `send_update`.
 
 ## Install
 
@@ -131,8 +148,9 @@ claude mcp add --scope user --transport http loopback https://<your-deployment>/
 claude plugin install loopback --marketplace LoopBackTools/loopback
 ```
 
-**Name the server `loopback`.** Every hook that calls Loopback, on PermissionRequest, PostToolUse,
-Stop, StopFailure, SubagentStop and TeammateIdle, calls it on the server of that name, and only its
+**Name the server `loopback`.** Every hook that calls Loopback, on PermissionRequest,
+PermissionDenied, PostToolUse, Stop, StopFailure, SubagentStop and TeammateIdle, calls it on the
+server of that name, and only its
 tools are allowed without asking. Under any other name those hooks quietly do nothing: Claude Code's
 own prompts decide, and an ask the terminal answered first stays open in your inbox for the hour.
 The other hooks name the tools as `mcp__loopback__*`, and recognise a waiting ask by its tool's
@@ -163,4 +181,6 @@ its own plan or allow its own tool call.
 repositories and worktrees. It reads `hooks.json` as Claude Code matches it, to check which tools
 each permission hook covers. What the hooks that tell Loopback the terminal answered first send is
 filled in as Claude Code fills it, from each event's JSON as it fires in the main agent, a subagent
-and a teammate, and checked against the server's rules for that event.
+and a teammate, and checked against the server's rules for that event. So is the update a blocked
+call sends, from PermissionDenied's JSON for a command, another server's tool, Loopback's own and a
+subagent's call, against the server's rules for `send_update`.

@@ -1,7 +1,7 @@
 {
 	"name": "loopback",
-	"description": "Puts everything the agent needs from you in your Loopback inbox, with no prompting: the session is told to reach you through Loopback, Claude Code's built-in question prompt is redirected there, a turn that ends with a question in the conversation is sent back to ask it through Loopback, the plan that would leave plan mode and every permission prompt are decided there, a permission prompt the terminal answered first closing in the inbox when its turn ends and a plan when the terminal approves it, and Loopback's own tools are allowed without asking. It holds only hooks: add Loopback's MCP server, named loopback, as your deployment's /llms.txt says.",
-	"version": "0.6.0",
+	"description": "Puts everything the agent needs from you in your Loopback inbox, with no prompting: the session is told to reach you through Loopback, Claude Code's built-in question prompt is redirected there, a turn that ends with a question in the conversation is sent back to ask it through Loopback, the plan that would leave plan mode and every permission prompt are decided there, a permission prompt the terminal answered first closing in the inbox when its turn ends and a plan when the terminal approves it, a call auto mode blocks comes as an update, and Loopback's own tools are allowed without asking. It holds only hooks: add Loopback's MCP server, named loopback, as your deployment's /llms.txt says.",
+	"version": "0.6.1",
 	"license": "MIT",
 	"keywords": ["human-in-the-loop", "mcp", "questions", "review", "plan-mode", "permissions"]
 }

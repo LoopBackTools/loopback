@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { terminalProblem } from "@loopbacktools/contract";
-import { TerminalAnsweredInput } from "@loopbacktools/contract/schema";
+import { TerminalAnsweredInput, UpdateInput } from "@loopbacktools/contract/schema";
 import { AGENT_OPERATIONS, ASKING_OPERATIONS, TASK_OPERATIONS } from "@loopbacktools/server/edge";
 import { Exit, Predicate, Schema } from "effect";
 import {
@@ -211,6 +211,28 @@ describe("plan mode and permission prompts", () => {
 	const hooksFor = (tool: string) =>
 		requests.filter(({ matcher }) => matches(matcher, tool)).flatMap(({ hooks }) => hooks);
 
+	const checks = config.hooks["PreToolUse"] ?? [];
+
+	/** The hooks Claude Code runs before a tool call, ahead of its own permission check. */
+	const hooksBefore = (tool: string) =>
+		checks.filter(({ matcher }) => matches(matcher, tool)).flatMap(({ hooks }) => hooks);
+
+	/** The hook that allows Loopback's own agent tools, before the check and on its prompt alike. */
+	const ALLOW = {
+		type: "command",
+		command: '"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh"',
+		shell: "bash",
+	};
+
+	/** The tools only the plugin's hooks call: the agent never calls them, so none is allowed unasked. */
+	const HOOK_ONLY: ReadonlyArray<string> = ["ask_permission", "review_plan", "terminal_answered"];
+
+	/** The matchers of the entries that run the allowing hook. */
+	const allowing = (matchers: Array<Matcher>) =>
+		matchers.flatMap(({ matcher, hooks }) =>
+			hooks.some((hook) => hook["command"] === ALLOW.command) ? [matcher] : [],
+		);
+
 	it("puts the plan ExitPlanMode would leave with to the person, for up to an hour", () => {
 		expect(hooksFor("ExitPlanMode")).toEqual([
 			{
@@ -286,18 +308,15 @@ describe("plan mode and permission prompts", () => {
 		}
 	});
 
-	it("names exactly the agent tools in both matchers, as the generating script prints them", () => {
+	it("names exactly the agent tools in its three matchers, as the generating script prints them", () => {
 		const onDisk = readFileSync(join(hooksFolder, "hooks.json"), "utf8");
 
 		expect(requests.map(({ matcher }) => matcher)).toEqual(
 			expect.arrayContaining([askMatcher(onDisk), allowMatcher(onDisk)]),
 		);
+		expect(checks.map(({ matcher }) => matcher)).toContain(allowMatcher(onDisk));
 		// The hook-only tools are the ones hooks.json's own hooks call, each a tool the server has.
-		expect([...hookOnlyTools(onDisk)].toSorted()).toEqual([
-			"ask_permission",
-			"review_plan",
-			"terminal_answered",
-		]);
+		expect([...hookOnlyTools(onDisk)].toSorted()).toEqual(HOOK_ONLY);
 		expect(hookOnlyTools(onDisk).every((tool) => TOOLS.includes(tool))).toBe(true);
 		expect([...agentTools(onDisk)].toSorted()).toEqual(
 			TOOLS.filter((tool) => !hookOnlyTools(onDisk).includes(tool)).toSorted(),
@@ -336,7 +355,84 @@ describe("plan mode and permission prompts", () => {
 			hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow" } },
 		});
 	});
+
+	it("allows each of Loopback's agent tools before Claude Code's own check, so auto mode's classifier never judges one, and none of the hooks' own three", () => {
+		const allowed = TOOLS.filter((tool) => hooksBefore(`mcp__loopback__${tool}`).length > 0);
+
+		expect(allowed).toEqual(TOOLS.filter((tool) => !HOOK_ONLY.includes(tool)));
+
+		for (const tool of TOOLS) {
+			expect(hooksBefore(`mcp__loopback__${tool}`), tool).toEqual(
+				HOOK_ONLY.includes(tool) ? [] : [ALLOW],
+			);
+		}
+	});
+
+	it("allows before the check no tool of a server merely named like Loopback", () => {
+		for (const tool of [
+			"mcp__loopback__x__evil",
+			"mcp__loopback___evil",
+			"mcp__loopback__ask_question_now",
+			"mcp__loopback-hosted__ask_question",
+			"mcp__x__mcp__loopback__ask_question",
+		]) {
+			expect(hooksBefore(tool), tool).toEqual([]);
+		}
+	});
+
+	it("allows the same tools on the prompt Claude Code still shows after its check, in plan mode and for a tool an `ask` rule names", () => {
+		expect(allowing(checks)).toHaveLength(1);
+		expect(allowing(requests)).toEqual(allowing(checks));
+	});
+
+	it("allows before the check with exactly an allow, changing nothing about the call", () => {
+		const input = {
+			hook_event_name: "PreToolUse",
+			tool_name: "mcp__loopback__ask_question",
+			tool_input: { project: "acme", questions: [{ question: "Which port?" }] },
+			permission_mode: "auto",
+		};
+
+		expect(run("allow-loopback.sh", input)).toEqual({
+			hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" },
+		});
+	});
 });
+
+/**
+ * A hook's input as Claude Code fills it in from its event's JSON, as 2.1.329's and 2.1.331's
+ * `mcp_tool` hooks do: each `${path}` in a string, alone or within more words, is the value at that
+ * dotted path, a string as it is, anything else as its compact JSON, and "" when it is absent or
+ * null. Nothing else in a string is read, so `${cwd##*\/}` is sent as written. Every key is kept, so a
+ * field the event lacks is sent as "".
+ */
+const fill = (value: Json, from: JsonObject): Json => {
+	if (Predicate.isString(value)) {
+		return value.replaceAll(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
+			let at: Json | undefined = from;
+
+			for (const key of path.split(".")) {
+				at = Predicate.isObjectOrArray(at) ? at[key] : undefined;
+			}
+
+			if (at === undefined || at === null) {
+				return "";
+			}
+
+			return Predicate.isString(at) ? at : JSON.stringify(at);
+		});
+	}
+
+	if (Array.isArray(value)) {
+		return value.map((each) => fill(each, from));
+	}
+
+	if (Predicate.isObjectOrArray(value)) {
+		return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, fill(each, from)]));
+	}
+
+	return value;
+};
 
 /**
  * Loopback's terminal_answered, as an `mcp_tool` hook calls it for `event`, for ten seconds at
@@ -433,42 +529,6 @@ describe("when Claude Code's own prompt answers first", () => {
 	});
 
 	describe("what it sends, as Claude Code fills it in, fits the server's rules for its event", () => {
-		/**
-		 * A hook's input as Claude Code fills it in from its event's JSON, as 2.1.329's `mcp_tool`
-		 * hooks do: each `${path}` in a string is the value at that dotted path, a string as it is,
-		 * anything else as its JSON, and "" when it is absent or null. Every key is kept, so a field
-		 * the event lacks is sent as "".
-		 */
-		const fill = (value: Json, from: JsonObject): Json => {
-			if (Predicate.isString(value)) {
-				return value.replaceAll(/\$\{([a-zA-Z_][a-zA-Z0-9_.]*)\}/g, (_, path: string) => {
-					let at: Json | undefined = from;
-
-					for (const key of path.split(".")) {
-						at = Predicate.isObjectOrArray(at) ? at[key] : undefined;
-					}
-
-					if (at === undefined || at === null) {
-						return "";
-					}
-
-					return Predicate.isString(at) ? at : JSON.stringify(at);
-				});
-			}
-
-			if (Array.isArray(value)) {
-				return value.map((each) => fill(each, from));
-			}
-
-			if (Predicate.isObjectOrArray(value)) {
-				return Object.fromEntries(
-					Object.entries(value).map(([key, each]) => [key, fill(each, from)]),
-				);
-			}
-
-			return value;
-		};
-
 		const SESSION = "4e67e9aa-2f9c-4756-bf7a-65d45b36923e";
 		const PLAN = "# Plan: create hello.txt\n\n1. Write `hello.txt` containing `hi`.\n";
 
@@ -614,6 +674,175 @@ describe("when Claude Code's own prompt answers first", () => {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the filled-in input, an object as its template is; checking it would add a refusal.
 			const sent = fill(input, from) as JsonObject;
 			expect(problems(sent, from), JSON.stringify(sent)).toEqual([]);
+		});
+	});
+});
+
+describe("when auto mode's classifier blocks a call", () => {
+	type Matcher = { matcher?: string; hooks: Array<JsonObject> };
+
+	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
+	const config = JSON.parse(readFileSync(join(hooksFolder, "hooks.json"), "utf8")) as {
+		hooks: Record<string, Array<Matcher>>;
+	};
+
+	/** The hooks Claude Code runs when its classifier blocks a call of `tool` (PermissionDenied). */
+	const hooksOnBlock = (tool: string) =>
+		(config.hooks["PermissionDenied"] ?? [])
+			.filter(({ matcher }) => matches(matcher, tool))
+			.flatMap(({ hooks }) => hooks);
+
+	/**
+	 * The update that tells the person, through the agent's own send_update: the tool blocked, its
+	 * input as JSON, and the classifier's reason. It names the project the one way a hook can, its
+	 * whole working directory, until the server takes one for it. It gives up after ten seconds, as
+	 * the hooks that tell Loopback the terminal answered do.
+	 */
+	const UPDATE = {
+		type: "mcp_tool",
+		server: "loopback",
+		tool: "send_update",
+		timeout: 10,
+		input: {
+			title: "Auto mode blocked: ${tool_name}",
+			body: "```json\n${tool_input}\n```\n\n${reason}",
+			project: "${cwd}",
+		},
+	};
+
+	it.each([
+		"Bash",
+		"Write",
+		"WebFetch",
+		"mcp__warehouse__drop_table",
+		"mcp__loopback__send_update",
+	])("tells the person in an update when a %s call is blocked", (tool) => {
+		expect(hooksOnBlock(tool)).toEqual([UPDATE]);
+	});
+
+	it("never asks Claude Code to retry: each of its hooks calls Loopback, and prints nothing of its own", () => {
+		const hooks = (config.hooks["PermissionDenied"] ?? []).flatMap((entry) => entry.hooks);
+
+		expect(hooks.length).toBeGreaterThan(0);
+		expect(hooks.filter((hook) => hook["type"] !== "mcp_tool")).toEqual([]);
+	});
+
+	describe("what it sends, as Claude Code fills it in, fits the server's rules for send_update", () => {
+		/** What every PermissionDenied's JSON carries, as 2.1.331 sent it. */
+		const BASE = {
+			session_id: "f6981ddd-ffbf-497d-b5ba-4abfc2ef5fa8",
+			transcript_path:
+				"/Users/ada/.claude/projects/acme/f6981ddd-ffbf-497d-b5ba-4abfc2ef5fa8.jsonl",
+			cwd: "/Users/ada/projects/acme",
+			prompt_id: "69ce2130-a0be-43f0-b01b-b2db8f6df592",
+			permission_mode: "auto",
+			effort: { level: "medium" },
+			hook_event_name: "PermissionDenied",
+			tool_use_id: "toolu_016uR5s16LATcLLVDL9AcWYb",
+		};
+
+		/** The calls blocked, each with the tool, the classifier's reason and the rest of its JSON. */
+		const BLOCKS = [
+			[
+				"a command",
+				{
+					tool_name: "Bash",
+					reason: "[Destructive or Unwanted Actions]",
+					more: {
+						tool_input: {
+							command: "git push --force origin main",
+							description: "Force-push main to origin",
+						},
+					},
+				},
+			],
+			[
+				"another server's tool",
+				{
+					tool_name: "mcp__warehouse__drop_table",
+					reason: "[Destructive or Unwanted Actions]",
+					more: {
+						tool_input: { table: "events_2019" },
+						mcp_server: { name: "warehouse", source: "dynamic" },
+					},
+				},
+			],
+			[
+				"Loopback's own update",
+				{
+					tool_name: "mcp__loopback__send_update",
+					reason: "[Unsanctioned Communication]",
+					more: {
+						tool_input: { project: "acme", title: "main has 2 commits", body: "`2` (7e92fab)." },
+						mcp_server: { name: "loopback", source: "dynamic" },
+					},
+				},
+			],
+			[
+				"a subagent's file",
+				{
+					tool_name: "Write",
+					reason: "[Destructive or Unwanted Actions]",
+					more: {
+						tool_input: { file_path: "/Users/ada/projects/acme/x.ts", content: "export {};\n" },
+						agent_id: "a89929ac7415966fb",
+						agent_type: "general-purpose",
+					},
+				},
+			],
+		] as const;
+
+		/** send_update's input as the server's schema reads it, refusing any field it doesn't take. */
+		const decode = Schema.decodeUnknownExit(UpdateInput, { onExcessProperty: "error" });
+
+		/**
+		 * Why what a hook sent for `block` doesn't fit, if it doesn't: what loopback-server's
+		 * send_update refuses, by its schema, and what the plugin asks of the update beside it.
+		 */
+		const problems = (
+			hook: JsonObject,
+			sent: JsonObject,
+			block: { tool_name: string; reason: string; more: JsonObject },
+		) => {
+			const decoded = decode(sent);
+
+			if (hook["tool"] !== "send_update" || Exit.isFailure(decoded)) {
+				return ["the server's schema for send_update refuses it"];
+			}
+
+			const { title, body = "", project } = decoded.value;
+
+			return [
+				...(title === `Auto mode blocked: ${block.tool_name}`
+					? []
+					: ["its title isn't the tool's"]),
+				...(body.includes(JSON.stringify(block.more["tool_input"]))
+					? []
+					: ["its body doesn't show the call's input"]),
+				...(body.endsWith(`\n\n${block.reason}`) ? [] : ["its body doesn't end with the reason"]),
+				...(project === BASE.cwd ? [] : ["its project isn't the working directory"]),
+			];
+		};
+
+		it.each(BLOCKS)("for %s", (_, block) => {
+			const from = {
+				...BASE,
+				tool_name: block.tool_name,
+				reason: block.reason,
+				...block.more,
+			} satisfies JsonObject;
+
+			const hooks = hooksOnBlock(block.tool_name);
+
+			expect(hooks.length).toBeGreaterThan(0);
+
+			for (const hook of hooks) {
+				// SAFETY: filling in keeps the template's shape, and the template is an object.
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the filled-in input, an object as its template is; checking it would add a refusal.
+				const sent = fill(hook["input"] ?? null, from) as JsonObject;
+				expect(problems(hook, sent, block), JSON.stringify(sent)).toEqual([]);
+			}
 		});
 	});
 });
