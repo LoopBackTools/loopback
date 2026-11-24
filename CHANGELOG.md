@@ -43,7 +43,7 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   an update that needs no answer (`send_update`), make their next move on an ask (`update_ask`),
   close one (`close_ask`), search and read the person's asks (`search_asks`, `read_ask`), upload an
   image or a video to show in an ask (`create_upload`), and get the inbox's address (`open_inbox`).
-  `review_plan`, `ask_permission` and `terminal_answered` are for the Claude Code plugin's hooks.
+  `review_plan`, `ask_permission`, `permission_denied` and `terminal_answered` are for the Claude Code plugin.
 - **MCP Tasks.** `ask_question`, `request_review`, `request_action` and `send_update` answer with a
   task when the client declares the Tasks extension (`io.modelcontextprotocol/tasks`), as does
   `update_ask` when its move hands the turn back to the person, so the agent carries on while it
@@ -93,8 +93,8 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  f2079b8 and loopback-ui's at 7e939ee, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.gf2079b8`, `0.8.0-dev.0.r4.g7e939ee`).
+  d2a632c and loopback-ui's at f2c0147, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.gd2a632c`, `0.8.0-dev.0.r4.gf2c0147`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
   when another ask is answered or dismissed meanwhile. The plugin's plan reviews and permission
@@ -123,9 +123,9 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   `Loopback-Revision` is read as written by `String(n)` alone.
 - **The inbox draws no outside image of an agent's.** A markdown image shows as its alt text; the
   content security policy is the second defence.
-- **The three hook tools ask.** `review_plan`, `ask_permission` and `terminal_answered` are the
-  plugin's hooks' alone, so the plugin allows only Loopback's agent tools unasked and a call of one
-  of the three asks like any other.
+- **The four plugin tools ask.** `review_plan`, `ask_permission`, `permission_denied` and
+  `terminal_answered` are the plugin's alone, so the plugin allows only Loopback's agent tools unasked
+  and a call of one of the four asks like any other. All but `terminal_answered` are kept from the model.
 - **The local remover is locked.** The Worker `pnpm remove-person` runs on this machine answers only
   a request carrying the run's secret and no `Origin`, so no other process, and no page in a
   browser, can make it remove a person.
@@ -162,24 +162,16 @@ mode and permission prompts come to the inbox:
   loopback --scope user`), then sign in to the plugin's. While yours is there, Claude Code connects it
   in place of the plugin's wherever both reach the same Loopback, and the hooks reach nothing. A
   session that starts with it there tells you so, with the command, at whichever scope it is.
-- **Commands that can reach outside this machine** are checked by your Loopback server and kept
-  only when they need your answer. A command of `git`, `gh`, `op`, `node`, `wrangler`, `npm`, `pnpm`
-  or `npx`, or a shell, `env` or `command` running one, is sent to the server before Claude Code's
-  own check (PreToolUse), one hook per program from one list in `scripts/hook-matchers.ts`. The
-  server asks you only about a push, an `op` secret read, the deploy script, a `wrangler` deploy or
-  secret, an npm or pnpm publish, or a pull request or release through `gh`, in every mode, past auto
-  mode's classifier; every other command gets no opinion and is kept nowhere. Allow runs it, Deny
-  refuses it with your words, and an ask you dismiss falls to the terminal's prompt. They take the
-  place of the `ask` rules Loopback's own accounts carried, and need a server whose `ask_permission`
-  takes `event`.
-- **Five seconds at most before a checked command.** Its hooks give up after five seconds, as the
-  server answers them at once: an outward command is refused naming its ask, and the agent waits for
-  you with `read_ask`, then runs it again. When Loopback is down or slow, commands get Claude Code's
-  own judgement, as without the plugin.
-- **When Loopback can't take a call** (refused, signed out, unreachable or timed out), the plugin
-  steps aside until a call goes through again: Claude Code's question prompt and a turn that ends
-  with a question stay in the terminal, as without the plugin. A session that hasn't called Loopback
-  yet is sent to it once, and asks in the terminal when the agent makes the same call again.
+- **A mod, beside the hooks.** The plugin needs Claude Code 2.1.287 or later, and runs a hooks module
+  inside it, in place of the hooks before questions and after turns. A plan and a permission prompt still
+  wait in settings hooks. Its state files and its reading of error sentences are gone.
+- **When Loopback can't take a call, it says so and never blocks.** Not signed in, not connected, out
+  of asks, no answer, or a call it couldn't take: one line, once in a session for each, and Claude Code
+  asks in the terminal. A refusal is told by its code; a plan's is printed in its own words. Every call
+  the mod makes is bounded, three seconds before a question and ten for the rest. "Stop hook failed" no
+  longer shows after a turn.
+- **Its calls carry a version** (`v`), and need a server that takes it: against an older one, plans and
+  permission prompts stay in the terminal, and the plugin says once to update the server.
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
   it back to revise.
@@ -187,60 +179,46 @@ mode and permission prompts come to the inbox:
   Allow and Deny through `ask_permission`, except `ExitPlanMode`, `AskUserQuestion` and Loopback's
   own agent tools.
 - **Loopback's own agent tools are allowed** without asking, since they only reach the person. The
-  three tools only the plugin's hooks call (`review_plan`, `ask_permission`, `terminal_answered`)
-  are not. In plan
+  four tools only the plugin calls (`review_plan`, `ask_permission`, `permission_denied`,
+  `terminal_answered`) are not. In plan
   mode, where Claude Code asks permission for every call that isn't read-only, an agent's question
   reaches them as a question, not first as a permission ask.
 - **Auto mode.** The same tools are allowed before Claude Code's own check (PreToolUse), so auto
   mode's classifier no longer blocks them, as it blocked an agent's update as unsanctioned
-  communication. A call it does block comes to you as an update through `send_update` (on
-  PermissionDenied), "Auto mode blocked: <tool>", with the call's input and the classifier's
-  reason. It asks nothing, and the block stands. Its project is the session's whole working
-  directory until the server takes one for it.
+  communication. A call it does block comes to you as an update through `permission_denied`, "Auto mode
+  blocked: <tool>", with the call's input and the classifier's reason. It asks nothing, and the block
+  stands.
 - **How they wait.** Both wait up to an hour alongside the terminal's own prompt, and the first
   answer wins.
 - **Answered in the terminal first.** The ask closes in the inbox through `terminal_answered`. A
-  plan approved there closes at once, "Approved in the terminal.", from the plan ExitPlanMode went
-  ahead with (PostToolUse). A permission prompt answered there closes when the agent's turn ends,
-  "Closed when the agent's turn ended.": Stop for the main agent, SubagentStop for a subagent, or
-  StopFailure when its turn ends on an API error, and TeammateIdle for a teammate, each naming only
-  its own agent. Until then an Allow in the inbox reaches the next identical call in that turn, from
-  the same directory. An ask closed so reaches nothing, and the same call again asks afresh. The
-  plan and permission hooks pass the subagent they fire in (`${agent_id}`).
-- **A turn that ends on an API error, or is interrupted.** StopFailure runs instead of Stop or
-  SubagentStop, in a subagent as in the main agent, and is sent as a subagent's turn, naming the
-  agent it ran in: a subagent's prompts close, and the main agent's, which names none, closes
-  nothing. After the main agent's API error, or an Esc interrupt, which runs no hook, its prompts
-  close when its next turn ends, or after the hour.
+  plan approved there closes at once, "Approved in the terminal.". A permission prompt answered there
+  closes when the agent's turn ends, "Closed when the agent's turn ended.", an interrupt and an API error
+  among its ends: the main agent's, or a subagent's when its own does. Until then an Allow in the inbox
+  reaches the next identical call in that turn, from the same directory. An ask closed so reaches
+  nothing, and the same call again asks afresh. The plan and permission hooks pass the subagent they fire
+  in (`${agent_id}`).
 - **What leaves the machine.** Only what you're asked about. The inbox shows the plan and the tool
   call. Loopback names the project from `cwd`, its last folder, and it keeps a permission prompt
   apart from the same call in another directory. An agent names its own asks' project from the main
   checkout, so in a worktree or a subfolder a plan review or a permission prompt can land under
   another project than the agent's asks, until Claude Code can pass a hook a project worked out for
   it. The session and agent ids only keep each agent's asks apart, and the inbox shows
-  neither. No tool's input is sent after it runs. A command of git, gh, op, node, wrangler, npm,
-  pnpm, npx, bash, sh, env or command is sent before it runs, and Loopback keeps it only when it
-  reaches outside the machine and needs your answer; the hook gives up after five seconds. Each
-  hook sends exactly these fields:
-  - PreToolUse on Bash, for those programs' commands, to `ask_permission`: `tool`, `input`,
-    `session`, `agent`, `cwd` and `event`;
+  neither. No tool's input is sent after it runs. Each call sends `v` and exactly these fields:
   - PermissionRequest on ExitPlanMode, to `review_plan`: `plan`, `planFile`, `session`, `agent` and
     `cwd`;
-  - PermissionRequest on every other tool, to `ask_permission`: `tool`, `input`, `session`, `agent`
-    and `cwd`;
-  - PermissionDenied, to `send_update`: `title`, `body` and `project`;
-  - PostToolUse on ExitPlanMode, to `terminal_answered`: `{ event: "plan", session, agent, plan }`;
-  - Stop, to `terminal_answered`: `{ event: "turn", session }`;
-  - SubagentStop, StopFailure and TeammateIdle, to `terminal_answered`: `{ event: "subagent_turn",
-    session, agent }`.
-- **The other hooks.**
+  - PermissionRequest on every other tool but AskUserQuestion, to `ask_permission`: `tool`, `input`,
+    `session`, `agent` and `cwd`;
+  - PermissionDenied, to `permission_denied`: `tool`, `input`, `session`, `agent`, `cwd` and `reason`;
+  - a plan approved in the terminal, to `terminal_answered`: `{ event: "plan", session, agent, plan }`;
+  - the main agent's turn ended, to `terminal_answered`: `{ event: "turn", session }`;
+  - a subagent's turn ended, to `terminal_answered`: `{ event: "subagent_turn", session, agent }`.
+- **The rest.**
   - The session's opening note says only three things: that you answer from the inbox, to reach you
     through Loopback's tools with the project, and how to tell when Loopback isn't connected.
-  - The built-in question prompt is turned to `ask_question` with the same `questions`.
+  - The built-in question prompt is turned to `ask_question`, which takes the same `questions`, while
+    Loopback takes asks, once in an agent's turn: any it asks after that is the terminal's.
   - A turn that ends with a question in the conversation is sent back once to ask it through
-    Loopback, unless an ask already waits on you in the background: an `ask_question`,
-    `request_review`, `request_action` or `update_ask`, as the server lists the tools whose task
-    waits on you. An update in the background asks nothing, so it doesn't count.
+    Loopback, while Loopback takes asks and unless the turn put a question to you already.
 - **Self-hosting.** A deployment behind a login installs the plugin with its own `mcp_url`. One
   behind tokens adds Loopback's MCP server with the agents token, without the plugin, until it can
   sign agents in with OAuth.

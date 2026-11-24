@@ -1,4 +1,5 @@
 {
+	"modules": ["./register.ts"],
 	"hooks": {
 		"SessionStart": [
 			{
@@ -14,207 +15,12 @@
 		],
 		"PreToolUse": [
 			{
-				"matcher": "AskUserQuestion",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/ask-through-loopback.sh\"",
-						"shell": "bash"
-					}
-				]
-			},
-			{
 				"matcher": "^mcp__plugin_loopback_loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
 				"hooks": [
 					{
 						"type": "command",
 						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh\"",
 						"shell": "bash"
-					}
-				]
-			},
-			{
-				"matcher": "Bash",
-				"hooks": [
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(git *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(gh *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(op *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(node *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(wrangler *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(npm *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(pnpm *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(npx *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(bash *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(sh *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(env *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 5,
-						"if": "Bash(command *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
 					}
 				]
 			}
@@ -229,6 +35,7 @@
 						"tool": "review_plan",
 						"timeout": 3600,
 						"input": {
+							"v": 1,
 							"plan": "${tool_input.plan}",
 							"planFile": "${tool_input.planFilePath}",
 							"session": "${session_id}",
@@ -247,6 +54,7 @@
 						"tool": "ask_permission",
 						"timeout": 3600,
 						"input": {
+							"v": 1,
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
 							"session": "${session_id}",
@@ -273,125 +81,16 @@
 					{
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
-						"tool": "send_update",
+						"tool": "permission_denied",
 						"timeout": 10,
 						"input": {
-							"title": "Auto mode blocked: ${tool_name}",
-							"body": "```json\n${tool_input}\n```\n\n${reason}",
-							"project": "${cwd}"
-						}
-					}
-				]
-			}
-		],
-		"PostToolUse": [
-			{
-				"matcher": "ExitPlanMode",
-				"hooks": [
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "terminal_answered",
-						"timeout": 10,
-						"input": {
-							"event": "plan",
+							"v": 1,
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
 							"session": "${session_id}",
 							"agent": "${agent_id}",
-							"plan": "${tool_response.plan}"
-						}
-					}
-				]
-			},
-			{
-				"matcher": "^(mcp__plugin_loopback_loopback__|mcp__loopback__)(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/track-loopback.sh\"",
-						"shell": "bash"
-					}
-				]
-			}
-		],
-		"PostToolUseFailure": [
-			{
-				"matcher": "^(mcp__plugin_loopback_loopback__|mcp__loopback__)(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/track-loopback.sh\"",
-						"shell": "bash"
-					}
-				]
-			}
-		],
-		"Stop": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/stop-if-asking.sh\"",
-						"shell": "bash"
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "terminal_answered",
-						"timeout": 10,
-						"input": {
-							"event": "turn",
-							"session": "${session_id}"
-						}
-					}
-				]
-			}
-		],
-		"StopFailure": [
-			{
-				"hooks": [
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "terminal_answered",
-						"timeout": 10,
-						"input": {
-							"event": "subagent_turn",
-							"session": "${session_id}",
-							"agent": "${agent_id}"
-						}
-					}
-				]
-			}
-		],
-		"SubagentStop": [
-			{
-				"hooks": [
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "terminal_answered",
-						"timeout": 10,
-						"input": {
-							"event": "subagent_turn",
-							"session": "${session_id}",
-							"agent": "${agent_id}"
-						}
-					}
-				]
-			}
-		],
-		"TeammateIdle": [
-			{
-				"hooks": [
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "terminal_answered",
-						"timeout": 10,
-						"input": {
-							"event": "subagent_turn",
-							"session": "${session_id}",
-							"agent": "${agent_id}"
+							"cwd": "${cwd}",
+							"reason": "${reason}"
 						}
 					}
 				]

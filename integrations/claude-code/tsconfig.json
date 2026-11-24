@@ -2,7 +2,9 @@
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		// The tests run the hooks as Claude Code does, as processes in real repositories.
-		"types": ["node"]
+		"types": ["node"],
+		// Claude Code gives a mod its types as it loads it, by this name, and publishes them nowhere else.
+		"paths": { "claude-code": ["./test/claude-code.d.ts"] }
 	},
-	"include": ["test", "scripts"]
+	"include": ["hooks", "test", "scripts"]
 }

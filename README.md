@@ -60,9 +60,10 @@ own.
 | `create_upload`  | Hands out a one-time upload command for an image or a video to show you.                |
 | `open_inbox`     | Gives the address of your inbox, or of one ask in it, so the agent can open it for you. |
 
-Three more are for the Claude Code plugin's hooks: `review_plan` and `ask_permission` put plan
-mode's plan and Claude Code's permission prompts to you in the inbox, and `terminal_answered` closes
-their asks once Claude Code's own prompt was answered first. Loopback tells agents when to
+Four more are for the Claude Code plugin: `review_plan` and `ask_permission` put plan mode's plan and
+Claude Code's permission prompts to you in the inbox, `terminal_answered` closes their asks once
+Claude Code's own prompt was answered first, and `permission_denied` tells you of a call auto mode
+blocked. Loopback tells agents when to
 use each tool, so asking an agent to "show me the copy" or "check with me before you pick" is
 enough.
 
@@ -288,7 +289,7 @@ A client that declares MCP's Tasks extension (`io.modelcontextprotocol/tasks`) n
 `ask_question`, `request_review` and `request_action` answer it at once with a task, which it polls
 until you reply, so the agent carries on meanwhile; so does `update_ask` when its move hands the
 turn back to you, and `send_update`, whose task ends with your first reply to the update, if any.
-The other tools answer at once.
+So does `read_ask` of a permission prompt the plugin put to you. The other tools answer at once.
 
 Every tool answers in text, with no `outputSchema` and no `structuredContent`: a reply is what you
 said, in words, naming the ask; `create_upload` is the command that uploads the file; `open_inbox`

@@ -7,11 +7,11 @@ packages:
 # Our packages, as their repos packed them for release, vendored until they are on npm (see
 # vendor/SOURCE). test/release.test.ts holds the install to both releases.
 overrides:
-  "@loopbacktools/contract": file:./vendor/loopbacktools-contract-0.8.0-dev.0.r4.gf2079b8.tgz
-  "@loopbacktools/server": file:./vendor/loopbacktools-server-0.8.0-dev.0.r4.gf2079b8.tgz
-  "@loopbacktools/client": file:./vendor/loopbacktools-client-0.8.0-dev.0.r4.gf2079b8.tgz
-  "@loopbacktools/inbox": file:./vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g7e939ee.tgz
-  "@loopbacktools/app": file:./vendor/loopbacktools-app-0.8.0-dev.0.r4.g7e939ee.tgz
+  "@loopbacktools/contract": file:./vendor/loopbacktools-contract-0.8.0-dev.0.r4.gd2a632c.tgz
+  "@loopbacktools/server": file:./vendor/loopbacktools-server-0.8.0-dev.0.r4.gd2a632c.tgz
+  "@loopbacktools/client": file:./vendor/loopbacktools-client-0.8.0-dev.0.r4.gd2a632c.tgz
+  "@loopbacktools/inbox": file:./vendor/loopbacktools-inbox-0.8.0-dev.0.r4.gf2c0147.tgz
+  "@loopbacktools/app": file:./vendor/loopbacktools-app-0.8.0-dev.0.r4.gf2c0147.tgz
 
 # A release must be two weeks old (in minutes) before a resolution may pick it.
 minimumReleaseAge: 20160

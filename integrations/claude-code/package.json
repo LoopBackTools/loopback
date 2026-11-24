@@ -3,7 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"hooks:sync": "node scripts/hook-matchers.ts",
+		"hooks:sync": "node scripts/hook-matchers.ts && oxfmt hooks/hooks.json",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
 	},
