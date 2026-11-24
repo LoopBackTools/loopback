@@ -32,6 +32,251 @@
 						"shell": "bash"
 					}
 				]
+			},
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(git push *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(op read *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(op item *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(op run *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(node scripts/deploy.ts *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(wrangler deploy *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(npx wrangler deploy *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(pnpm wrangler deploy *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(wrangler secret *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(npx wrangler secret *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(pnpm wrangler secret *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(npm publish *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(pnpm publish *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(gh pr create *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(gh pr merge *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					},
+					{
+						"type": "mcp_tool",
+						"server": "plugin:loopback:loopback",
+						"tool": "ask_permission",
+						"timeout": 3600,
+						"if": "Bash(gh release create *)",
+						"input": {
+							"tool": "${tool_name}",
+							"input": "${tool_input}",
+							"session": "${session_id}",
+							"agent": "${agent_id}",
+							"cwd": "${cwd}",
+							"event": "${hook_event_name}"
+						}
+					}
+				]
 			}
 		],
 		"PermissionRequest": [

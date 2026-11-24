@@ -31,6 +31,44 @@ Installing it is all there is to do.
   a fetch or another MCP server's tool. Only Allow allows: words without it deny, and the agent reads
   them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above, and Loopback's own agent tools to
   the next.
+- **Commands that reach outside this machine** are put to you in your inbox before they run,
+  through `ask_permission`, before Claude Code's own check (PreToolUse). So they are asked in every
+  mode, auto mode's included, where the classifier never decides one, and an `allow` rule of yours
+  doesn't skip them. Each has a hook of its own whose `if` is the command as a permission rule, such
+  as `Bash(git push *)`, so Claude Code's own reading of a command line decides which commands it
+  runs: each command of a compound one counts (`cd app && git push`, a push on a line of its own,
+  `FOO=1 git push`, `(git push)`), and so does one inside `$()` or backticks:
+  - `git push`
+  - `op read`
+  - `op item`
+  - `op run`
+  - `node scripts/deploy.ts`
+  - `wrangler deploy`
+  - `npx wrangler deploy`
+  - `pnpm wrangler deploy`
+  - `wrangler secret`
+  - `npx wrangler secret`
+  - `pnpm wrangler secret`
+  - `npm publish`
+  - `pnpm publish`
+  - `gh pr create`
+  - `gh pr merge`
+  - `gh release create`
+
+  Allow runs it. Deny refuses it, and the agent reads your words. An ask you dismiss gives no
+  decision, and Claude Code then asks in the terminal, which only you can answer there: never auto
+  mode's classifier, and a session with no terminal (`claude -p`) refuses the command. While the
+  inbox asks, the terminal doesn't. With an `ask` rule of your own for the same command, Claude Code's
+  prompt still follows your Allow, and its permission hook takes the same Allow, so you're asked once.
+  It needs a Loopback server that answers a hook before the check in that hook's own shape
+  (`ask_permission`'s `event`).
+
+  Claude Code's reading errs both ways. A command line with `$()`, backticks or a quoted `$VAR` runs
+  every one of these hooks, whatever it runs, so `echo "$PWD"` is put to you too, as one ask. And it
+  doesn't see through what dresses a command: git's options before its subcommand
+  (`git -C app push`), a path to the program (`/usr/bin/git push`), or a shell handed it
+  (`bash -c "git push"`). Those go to Claude Code's own check, as any other command does.
+
 - **Loopback's own agent tools are allowed** without asking you. They only reach you, so asking your
   permission for one would only ask you twice. The three tools only the hooks call (`review_plan`,
   `ask_permission` and `terminal_answered`) are not: the agent never calls them, and a call of one

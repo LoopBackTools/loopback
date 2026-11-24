@@ -1,6 +1,8 @@
 /**
  * What hooks.json says of Loopback's server and its tools, generated: the server every `mcp_tool`
- * hook calls, which is the one the plugin brings, and the three matchers that name its tools, from
+ * hook calls, which is the one the plugin brings, the hooks that ask before a command that reaches
+ * outside the machine runs, one for each of `OUTWARD_COMMANDS`, and the three matchers that name its
+ * tools, from
  * the server the plugin is tested against: its agent operations, less the tools that only the
  * plugin's own hooks call. allow-loopback.sh allows them before Claude Code's own check and on the
  * prompt it still shows, from the one list; ask_permission asks for every other tool. Run after a
@@ -28,6 +30,54 @@ export const SERVER = "plugin:loopback:loopback";
 
 /** The start of the names Claude Code gives its tools: `mcp__plugin_<plugin>_<server>__`. */
 export const TOOL_PREFIX = "mcp__plugin_loopback_loopback__";
+
+/**
+ * The commands that reach outside the machine, which Loopback puts to the person before they run,
+ * whatever the session's permissions would have decided: a push, a secret read, a deploy, a publish,
+ * a pull request or a release. Each is the words a command starts with. hooks.json asks about each in
+ * a hook of its own, before Claude Code's own check (PreToolUse), whose `if` is the command as a
+ * permission rule, so Claude Code's own reading of a command line decides which commands it runs.
+ */
+export const OUTWARD_COMMANDS = [
+	"git push",
+	"op read",
+	"op item",
+	"op run",
+	"node scripts/deploy.ts",
+	"wrangler deploy",
+	"npx wrangler deploy",
+	"pnpm wrangler deploy",
+	"wrangler secret",
+	"npx wrangler secret",
+	"pnpm wrangler secret",
+	"npm publish",
+	"pnpm publish",
+	"gh pr create",
+	"gh pr merge",
+	"gh release create",
+] as const;
+
+/**
+ * The hook that puts `command` to the person through ask_permission before it runs, waiting up to an
+ * hour as the permission hook does. It names its event, so Loopback answers in PreToolUse's shape:
+ * allow, deny with the person's words, or, with no decision, ask, which falls to the terminal's own
+ * prompt and never to auto mode's classifier.
+ */
+export const askBefore = (command: string) => ({
+	type: "mcp_tool",
+	server: SERVER,
+	tool: "ask_permission",
+	timeout: 3600,
+	if: `Bash(${command} *)`,
+	input: {
+		tool: "${tool_name}",
+		input: "${tool_input}",
+		session: "${session_id}",
+		agent: "${agent_id}",
+		cwd: "${cwd}",
+		event: "${hook_event_name}",
+	},
+});
 
 interface Config {
 	hooks: Record<string, Array<Entry>>;
@@ -86,8 +136,8 @@ const allows = (entry: Entry) =>
 	entry.hooks.some((hook) => hook.command?.endsWith('/allow-loopback.sh"') === true);
 
 /**
- * hooks.json's text with its server and its three matchers as this script prints them; the file's
- * own if they are.
+ * hooks.json's text with its server, its hooks before a command that reaches outside the machine and
+ * its three matchers as this script prints them; the file's own if they are.
  */
 export const syncMatchers = (text: string): string => {
 	const config = parse(text);
@@ -103,6 +153,8 @@ export const syncMatchers = (text: string): string => {
 	for (const entry of config.hooks["PreToolUse"] ?? []) {
 		if (allows(entry)) {
 			entry.matcher = allowMatcher(text);
+		} else if (entry.matcher === "Bash") {
+			entry.hooks = OUTWARD_COMMANDS.map(askBefore);
 		}
 	}
 

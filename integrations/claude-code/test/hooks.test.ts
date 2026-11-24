@@ -11,6 +11,7 @@ import {
 	allowMatcher,
 	askMatcher,
 	hookOnlyTools,
+	OUTWARD_COMMANDS,
 	SERVER,
 	syncMatchers,
 	TOOL_PREFIX,
@@ -1026,6 +1027,127 @@ describe("when auto mode's classifier blocks a call", () => {
 				expect(problems(hook, sent, block), JSON.stringify(sent)).toEqual([]);
 			}
 		});
+	});
+});
+
+/**
+ * The commands that reach outside the machine, as the `ask` rules our own accounts carried before
+ * 0.8.0 named them, each as the words it starts with.
+ */
+const OUTWARD = [
+	"git push",
+	"op read",
+	"op item",
+	"op run",
+	"node scripts/deploy.ts",
+	"wrangler deploy",
+	"npx wrangler deploy",
+	"pnpm wrangler deploy",
+	"wrangler secret",
+	"npx wrangler secret",
+	"pnpm wrangler secret",
+	"npm publish",
+	"pnpm publish",
+	"gh pr create",
+	"gh pr merge",
+	"gh release create",
+];
+
+describe("a command that reaches outside the machine", () => {
+	type Matcher = { matcher?: string; hooks: Array<JsonObject> };
+
+	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
+	const config = JSON.parse(readFileSync(join(hooksFolder, "hooks.json"), "utf8")) as {
+		hooks: Record<string, Array<Matcher>>;
+	};
+
+	/** The hooks that ask the person through Loopback before a call of `tool`, on Claude Code's check. */
+	const asking = (tool: string) =>
+		(config.hooks["PreToolUse"] ?? [])
+			.filter(({ matcher }) => matches(matcher, tool))
+			.flatMap(({ hooks }) => hooks)
+			.filter((hook) => hook["tool"] === "ask_permission");
+
+	it("is one of the sixteen the script lists, which hooks.json is generated from", () => {
+		expect([...OUTWARD_COMMANDS]).toEqual(OUTWARD);
+	});
+
+	it("is listed in the README as the script lists it", () => {
+		const readme = readFileSync(join(pluginFolder, "README.md"), "utf8");
+		const heading = "\n- **Commands that reach outside this machine**";
+		const rest = readme.slice(readme.indexOf(heading) + heading.length);
+		// The bullet runs to the next one, or to the next heading.
+		const bullet = rest.slice(0, rest.search(/\n(- |#)/));
+		const listed = bullet.split("\n").flatMap((line) => /^ {2}- `([^`]+)`$/.exec(line)?.[1] ?? []);
+
+		expect(readme).toContain(heading);
+		expect(listed).toEqual(OUTWARD);
+	});
+
+	it("is put to the person in their inbox before Claude Code's own check, by a hook for each that only its own command reaches", () => {
+		expect(asking("Bash")).toEqual(
+			OUTWARD.map((command) => ({
+				type: "mcp_tool",
+				server: BUNDLED,
+				tool: "ask_permission",
+				timeout: 3600,
+				if: `Bash(${command} *)`,
+				input: {
+					tool: "${tool_name}",
+					input: "${tool_input}",
+					session: "${session_id}",
+					agent: "${agent_id}",
+					cwd: "${cwd}",
+					event: "${hook_event_name}",
+				},
+			})),
+		);
+	});
+
+	it.each([
+		"Edit",
+		"Write",
+		"WebFetch",
+		"PowerShell",
+		`${OWN}ask_question`,
+		"mcp__github__create_pull_request",
+	])("asks nothing before a %s call", (tool) => {
+		expect(asking(tool)).toEqual([]);
+	});
+
+	it("tells Loopback it asks before the check, so the answer comes in PreToolUse's shape", () => {
+		const event = {
+			session_id: "f6981ddd-ffbf-497d-b5ba-4abfc2ef5fa8",
+			cwd: "/Users/ada/projects/acme",
+			permission_mode: "auto",
+			hook_event_name: "PreToolUse",
+			tool_name: "Bash",
+			tool_input: { command: "cd app && git push origin main", description: "Push main" },
+			tool_use_id: "toolu_016uR5s16LATcLLVDL9AcWYb",
+		} satisfies JsonObject;
+
+		expect(asking("Bash")).toHaveLength(OUTWARD.length);
+
+		for (const hook of asking("Bash")) {
+			expect(fill(hook["input"] ?? null, event)).toEqual({
+				tool: "Bash",
+				input: JSON.stringify(event.tool_input),
+				session: event.session_id,
+				agent: "",
+				cwd: event.cwd,
+				event: "PreToolUse",
+			});
+		}
+	});
+
+	it("leaves the permission prompt's own hook naming no event, which Loopback answers as PermissionRequest", () => {
+		const prompting = (config.hooks["PermissionRequest"] ?? [])
+			.filter(({ matcher }) => matches(matcher, "Bash"))
+			.flatMap(({ hooks }) => hooks);
+
+		expect(prompting.map((hook) => hook["tool"])).toEqual(["ask_permission"]);
+		expect(prompting[0]?.["input"]).not.toHaveProperty("event");
 	});
 });
 
