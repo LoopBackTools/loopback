@@ -172,6 +172,10 @@ mode and permission prompts come to the inbox:
   refuses it with your words, and an ask you dismiss falls to the terminal's prompt. They take the
   place of the `ask` rules Loopback's own accounts carried, and need a server whose `ask_permission`
   takes `event`.
+- **Five seconds at most before a checked command.** Its hooks give up after five seconds, as the
+  server answers them at once: an outward command is refused naming its ask, and the agent waits for
+  you with `read_ask`, then runs it again. When Loopback is down or slow, commands get Claude Code's
+  own judgement, as without the plugin.
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
   it back to revise.

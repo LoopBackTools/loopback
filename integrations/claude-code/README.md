@@ -31,10 +31,13 @@ Installing it is all there is to do.
   a fetch or another MCP server's tool. Only Allow allows: words without it deny, and the agent reads
   them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above, and Loopback's own agent tools to
   the next.
-- **Commands that can reach outside this machine** are checked by your Loopback server and kept
-  only when they need your answer. A command of one of these programs, alone or within a compound
-  line, is sent to the server through `ask_permission` before Claude Code's own check (PreToolUse),
-  by a hook for each program whose `if` names it, such as `Bash(git *)`:
+- **Commands that can reach outside this machine** are put to you in your inbox before they run, in
+  every mode: `git push`; `op read`, `op item` and `op run`; `node scripts/deploy.ts`;
+  `wrangler deploy` and `wrangler secret`, also through `npx` or `pnpm`; `npm publish` and
+  `pnpm publish`; and `gh pr create`, `gh pr merge` and `gh release create`. Your Loopback server
+  holds that list. A command of one of the programs below, alone or within a compound line, is sent
+  to the server through `ask_permission` before Claude Code's own check (PreToolUse), by a hook for
+  each program whose `if` names it, such as `Bash(git *)`:
   - `git`
   - `gh`
   - `op`
@@ -48,20 +51,30 @@ Installing it is all there is to do.
   - `env`
   - `command`
 
-  The server reads the line as a shell would, through `&&`, `;`, pipes, new lines, variables set
-  before a command, a path to its program, git's own options and a shell's `-c`, and asks you, in
-  your inbox, only about a command that reaches outside this machine: a push, an `op` secret read, the
-  deploy script, a `wrangler` deploy or secret, an npm or pnpm publish, or a pull request or release
-  through `gh`. It keeps nothing of any other command, and answers it with no opinion, so Claude Code
-  decides it as it would have. One it asks about is asked in every mode, before auto mode's
-  classifier and past an `allow` rule of yours. Allow runs it. Deny refuses it, and the agent reads
-  your words. An ask you dismiss gives no decision, and Claude Code then asks in the terminal, which
-  only you can answer there: never auto mode's classifier, and a session with no terminal
-  (`claude -p`) refuses the command. While the inbox asks, the terminal doesn't. With an `ask` rule of
-  your own for the same command, Claude Code's prompt still follows your Allow, and its permission
-  hook takes the same Allow, so you're asked once. A line holding a quoted `$VAR` is sent whatever it
-  runs, as Claude Code can't tell its program, and gets no opinion unless it reaches out. It needs a
-  Loopback server that checks a command before the check (`ask_permission`'s `event`).
+  Commands of these programs are checked by your Loopback server and kept only when they need your
+  answer. The server reads the line as a shell would, through `&&`, `;`, pipes, new lines, variables
+  set before a command, a path to its program, git's own options and a shell's `-c`, and answers at
+  once. It keeps nothing of a command that stays on this machine, and answers it with no opinion, so
+  Claude Code decides it as it would have. A line holding a quoted `$VAR` is sent whatever it runs,
+  as Claude Code can't tell its program, and gets no opinion unless it reaches out.
+
+  A command that reaches out is put to you, before auto mode's classifier and past an `allow` rule
+  of yours, and refused until you decide, naming the ask: the agent is told to wait for your answer
+  with Loopback's `read_ask`, then run the same command again, which takes your decision. Allow runs
+  it, once: the same command run later asks you afresh. Deny refuses it, and the agent reads your
+  words, each time it runs the command until its turn ends. A decision holds for ten minutes from
+  your answer, and a run after that asks you afresh. An ask you dismiss gives no decision, and
+  Claude Code then asks in the terminal, which only you can answer there: never auto mode's
+  classifier, and a session with no terminal (`claude -p`) refuses the command. While the inbox
+  asks, the terminal doesn't. With an `ask` rule of your own for the same command, Claude Code's
+  prompt still follows your Allow, and its permission hook takes the same Allow, so you're asked
+  once.
+
+  When Loopback is down or slow, commands get Claude Code's own judgement, as without the plugin.
+  Each of these hooks gives up after five seconds, and a hook that fails or gives up never stops the
+  command, so a server that answers nothing holds a command five seconds at most. They need a
+  Loopback server that answers them at once (`ask_permission`'s `event`, and its hand-off to
+  `read_ask`).
 
 - **Loopback's own agent tools are allowed** without asking you. They only reach you, so asking your
   permission for one would only ask you twice. The three tools only the hooks call (`review_plan`,
@@ -106,10 +119,11 @@ Installing it is all there is to do.
     permission prompt never is, as its call ended with its turn. One the hooks never close closes an
     hour after anything last waited on it.
 
-Claude Code's own prompt still shows in the terminal while you're asked in the inbox, and the first
-answer wins. A plan review or permission ask you dismiss gives no decision, so the terminal's prompt
-decides. Either hook waits up to an hour. A deployment's own limit on a wait can end it sooner; then
-the agent calls again and rejoins the same ask.
+For a plan or a permission prompt, Claude Code's own prompt still shows in the terminal while you're
+asked in the inbox, and the first answer wins. A plan review or permission ask you dismiss gives no
+decision, so the terminal's prompt decides. The plan and permission hooks wait up to an hour. A
+deployment's own limit on a wait can end it sooner; then the agent calls again and rejoins the same
+ask.
 
 **What the hooks send Loopback.** Nothing beyond what you're asked about or told. Each hook that
 calls Loopback sends exactly these fields, which Claude Code fills in from the event: the plan hook
@@ -143,10 +157,9 @@ to `review_plan`, the permission hook to `ask_permission`, the hook on a blocked
   it, its last folder, and shows a path inside it from there. A permission prompt is told apart by it
   too, so the same call from another directory asks you afresh.
 - No tool's input is sent after it runs. A command of a checked program waits on Loopback before it
-  runs, for the server's answer: at once for a command that stays on this machine, and for you for
-  one that doesn't. Each hook that calls Loopback gives up after ten seconds, except the plan and
-  permission hooks and those, which wait up to an hour. A server that answers nothing holds each such
-  command until Claude Code gives up on it, a minute in 2.1.331.
+  runs, for the server's answer, which comes at once, and its hook gives up after five seconds. The
+  plan and permission hooks wait up to an hour, and every other hook that calls Loopback gives up
+  after ten seconds.
 
 **The project an ask names.** An agent names its own asks' project as Loopback's instructions say:
 the folder the session's repository is checked out in, the main checkout's from a worktree. A hook
@@ -218,9 +231,10 @@ A session that starts with it there tells you so, and the agent too.
 ## Tests
 
 `pnpm test` checks the server the plugin brings, its name and its `mcp_url` option, and runs each
-hook as Claude Code does, with the event's JSON on stdin, in real repositories and worktrees. It reads `hooks.json` as Claude Code matches it, to check which tools
-each permission hook covers. What the hooks that tell Loopback the terminal answered first send is
-filled in as Claude Code fills it, from each event's JSON as it fires in the main agent, a subagent
-and a teammate, and checked against the server's rules for that event. So is the update a blocked
-call sends, from PermissionDenied's JSON for a command, another server's tool, Loopback's own and a
-subagent's call, against the server's rules for `send_update`.
+hook as Claude Code does, with the event's JSON on stdin, in real repositories and worktrees. It
+reads `hooks.json` as Claude Code matches it, to check which tools each permission hook covers and
+how long each hook waits on Loopback. What the hooks that tell Loopback the terminal answered first
+send is filled in as Claude Code fills it, from each event's JSON as it fires in the main agent, a
+subagent and a teammate, and checked against the server's rules for that event. So is the update a
+blocked call sends, from PermissionDenied's JSON for a command, another server's tool, Loopback's
+own and a subagent's call, against the server's rules for `send_update`.

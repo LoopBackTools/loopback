@@ -40,7 +40,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(git *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -55,7 +55,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(gh *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -70,7 +70,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(op *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -85,7 +85,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(node *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -100,7 +100,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(wrangler *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -115,7 +115,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(npm *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -130,7 +130,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(pnpm *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -145,7 +145,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(npx *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -160,7 +160,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(bash *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -175,7 +175,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(sh *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -190,7 +190,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(env *)",
 						"input": {
 							"tool": "${tool_name}",
@@ -205,7 +205,7 @@
 						"type": "mcp_tool",
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
-						"timeout": 3600,
+						"timeout": 5,
 						"if": "Bash(command *)",
 						"input": {
 							"tool": "${tool_name}",

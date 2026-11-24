@@ -1082,13 +1082,13 @@ describe("a command of a program that can reach outside the machine", () => {
 		expect(listed).toEqual(CHECKED);
 	});
 
-	it("is sent to Loopback's server before Claude Code's own check, by a hook for each program, which waits up to an hour for the server's answer", () => {
+	it("is sent to Loopback's server before Claude Code's own check, by a hook for each program, which gives up after five seconds", () => {
 		expect(asking("Bash")).toEqual(
 			CHECKED.map((program) => ({
 				type: "mcp_tool",
 				server: BUNDLED,
 				tool: "ask_permission",
-				timeout: 3600,
+				timeout: 5,
 				if: `Bash(${program} *)`,
 				input: {
 					tool: "${tool_name}",
@@ -1100,6 +1100,69 @@ describe("a command of a program that can reach outside the machine", () => {
 				},
 			})),
 		);
+	});
+
+	/**
+	 * Claude Code runs a call's matching hooks side by side, so the longest of them bounds how long
+	 * they hold a command. An `mcp_tool` hook that fails or gives up is a hook error, never a decision,
+	 * and the command goes on through Claude Code's own flow; a command hook could block it with exit
+	 * code 2. Measured in 2.1.331 (HANDOFF-REPORT.md, MT-1 (b)), `git status --short` against a
+	 * stand-in server, from the hook's call to the Bash call's start, in default mode, then auto mode:
+	 *
+	 * - no opinion (""): 14 ms and 22 ms, ran;
+	 * - HTTP 429 `plan.limit`: a hook error, 11 ms and 15 ms, ran;
+	 * - HTTP 503 `core.retry_later`: a hook error, 11 ms and 113 ms, ran;
+	 * - a tool error: a hook error, 11 ms and 16 ms, ran;
+	 * - an answer after 8 s: cancelled at 5.01 s in both, ran.
+	 *
+	 * At a timeout of 3600, a server stalled on the call held each `git status` 60.0 s.
+	 */
+	it("holds a command five seconds at most when Loopback is down or slow, then leaves it to Claude Code's own judgement", () => {
+		const before = (config.hooks["PreToolUse"] ?? [])
+			.filter(({ matcher }) => matches(matcher, "Bash"))
+			.flatMap(({ hooks }) => hooks);
+
+		expect(before).toHaveLength(CHECKED.length);
+		expect(before.filter((hook) => hook["type"] !== "mcp_tool")).toEqual([]);
+		expect(
+			Math.max(
+				...before.map((hook) =>
+					Predicate.isNumber(hook["timeout"]) ? hook["timeout"] : Number.POSITIVE_INFINITY,
+				),
+			),
+		).toBe(5);
+	});
+
+	it("leaves every other hook the time it had: an hour for a plan or a permission prompt, ten seconds for what tells Loopback, and Claude Code's own for a command hook", () => {
+		const others = Object.entries(config.hooks).flatMap(([event, matchers]) =>
+			matchers
+				.filter(({ matcher }) => !(event === "PreToolUse" && matcher === "Bash"))
+				.flatMap(({ hooks }) => hooks)
+				.map((hook) => [
+					event,
+					hook["tool"] ??
+						(Predicate.isString(hook["command"])
+							? /\/hooks\/([\w-]+\.sh)"$/.exec(hook["command"])?.[1]
+							: undefined),
+					hook["timeout"],
+				]),
+		);
+
+		expect(others).toEqual([
+			["SessionStart", "session-context.sh", undefined],
+			["PreToolUse", "ask-through-loopback.sh", undefined],
+			["PreToolUse", "allow-loopback.sh", undefined],
+			["PermissionRequest", "review_plan", 3600],
+			["PermissionRequest", "ask_permission", 3600],
+			["PermissionRequest", "allow-loopback.sh", undefined],
+			["PermissionDenied", "send_update", 10],
+			["PostToolUse", "terminal_answered", 10],
+			["Stop", "stop-if-asking.sh", undefined],
+			["Stop", "terminal_answered", 10],
+			["StopFailure", "terminal_answered", 10],
+			["SubagentStop", "terminal_answered", 10],
+			["TeammateIdle", "terminal_answered", 10],
+		]);
 	});
 
 	it.each([

@@ -57,16 +57,19 @@ export const CHECKED_PROGRAMS = [
 
 /**
  * The hook that sends a command of `program` to Loopback's server through ask_permission before it
- * runs, waiting up to an hour, as the permission hook does, for an answer the person may give. It
- * names its event, so Loopback answers in PreToolUse's shape: no opinion for a command that stays on
- * the machine; for one that doesn't, allow, deny with the person's words or, with no decision, ask,
- * which falls to the terminal's own prompt and never to auto mode's classifier.
+ * runs. It names its event, so Loopback answers in PreToolUse's shape, and at once: no opinion for a
+ * command that stays on the machine. One that doesn't it puts to the person, and denies until they
+ * decide, naming the ask, so the agent waits for them with read_ask and makes the same call again,
+ * which takes their decision: allow, deny with their words or, with none, ask, which falls to the
+ * terminal's own prompt and never to auto mode's classifier. So the hook gives up after five seconds,
+ * and a server that is down or slow costs a command no more than that: a hook that fails or gives up
+ * leaves it to Claude Code's own judgement, as without the plugin.
  */
 export const askBefore = (program: string) => ({
 	type: "mcp_tool",
 	server: SERVER,
 	tool: "ask_permission",
-	timeout: 3600,
+	timeout: 5,
 	if: `Bash(${program} *)`,
 	input: {
 		tool: "${tool_name}",
