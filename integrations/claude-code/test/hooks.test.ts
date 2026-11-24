@@ -1937,6 +1937,16 @@ describe("as a session starts, the states of sessions that have ended", () => {
 		expect(message).toBeUndefined();
 	});
 
+	it("are kept for a session still running, however long, as its hooks read its own", () => {
+		const data = dataFolder();
+		failed(data, WALL);
+		age(join(statesIn(data), SESSION), 3 * 24 * 60);
+
+		expect(asking(data)).toBeUndefined();
+		starting(checkout, account(undefined), { CLAUDE_PLUGIN_DATA: data });
+		expect(stateIn(data)).toBe("out");
+	});
+
 	it("start as before when none is kept yet, or there is no data folder", () => {
 		const notAFolder = join(dataFolder(), "a-file");
 		writeFileSync(notAFolder, "");
