@@ -162,14 +162,16 @@ mode and permission prompts come to the inbox:
   loopback --scope user`), then sign in to the plugin's. While yours is there, Claude Code connects it
   in place of the plugin's wherever both reach the same Loopback, and the hooks reach nothing. A
   session that starts with it there tells you so, with the command, at whichever scope it is.
-- **Commands that reach outside this machine** are put to you in your inbox before Claude Code's own
-  check (PreToolUse), in every mode: a push, a secret read through `op`, `node scripts/deploy.ts`, a
-  `wrangler` deploy or secret, an npm or pnpm publish, and a pull request or release through `gh`,
-  sixteen in all, one hook each, from one list in `scripts/hook-matchers.ts`. Each hook's `if` is the
-  command as a permission rule, so Claude Code's own reading of a compound command decides. Allow
-  runs it, Deny refuses it with your words, and an ask you dismiss falls to the terminal's prompt,
-  never auto mode's classifier. They take the place of the `ask` rules Loopback's own accounts
-  carried, and need a server whose `ask_permission` takes `event`.
+- **Commands that can reach outside this machine** are checked by your Loopback server and kept
+  only when they need your answer. A command of `git`, `gh`, `op`, `node`, `wrangler`, `npm`, `pnpm`
+  or `npx`, or a shell, `env` or `command` running one, is sent to the server before Claude Code's
+  own check (PreToolUse), one hook per program from one list in `scripts/hook-matchers.ts`. The
+  server asks you only about a push, an `op` secret read, the deploy script, a `wrangler` deploy or
+  secret, an npm or pnpm publish, or a pull request or release through `gh`, in every mode, past auto
+  mode's classifier; every other command gets no opinion and is kept nowhere. Allow runs it, Deny
+  refuses it with your words, and an ask you dismiss falls to the terminal's prompt. They take the
+  place of the `ask` rules Loopback's own accounts carried, and need a server whose `ask_permission`
+  takes `event`.
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
   it back to revise.

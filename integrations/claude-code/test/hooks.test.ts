@@ -11,7 +11,7 @@ import {
 	allowMatcher,
 	askMatcher,
 	hookOnlyTools,
-	OUTWARD_COMMANDS,
+	CHECKED_PROGRAMS,
 	SERVER,
 	syncMatchers,
 	TOOL_PREFIX,
@@ -1031,29 +1031,26 @@ describe("when auto mode's classifier blocks a call", () => {
 });
 
 /**
- * The commands that reach outside the machine, as the `ask` rules our own accounts carried before
- * 0.8.0 named them, each as the words it starts with.
+ * The programs whose commands the plugin sends Loopback's server before they run, so the server can
+ * tell a command that reaches outside the machine (a push, a publish, a deploy, a secret read) from
+ * one that doesn't: the outward commands' own programs, and a shell, `env` or `command` that runs one.
  */
-const OUTWARD = [
-	"git push",
-	"op read",
-	"op item",
-	"op run",
-	"node scripts/deploy.ts",
-	"wrangler deploy",
-	"npx wrangler deploy",
-	"pnpm wrangler deploy",
-	"wrangler secret",
-	"npx wrangler secret",
-	"pnpm wrangler secret",
-	"npm publish",
-	"pnpm publish",
-	"gh pr create",
-	"gh pr merge",
-	"gh release create",
+const CHECKED = [
+	"git",
+	"gh",
+	"op",
+	"node",
+	"wrangler",
+	"npm",
+	"pnpm",
+	"npx",
+	"bash",
+	"sh",
+	"env",
+	"command",
 ];
 
-describe("a command that reaches outside the machine", () => {
+describe("a command of a program that can reach outside the machine", () => {
 	type Matcher = { matcher?: string; hooks: Array<JsonObject> };
 
 	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
@@ -1069,30 +1066,30 @@ describe("a command that reaches outside the machine", () => {
 			.flatMap(({ hooks }) => hooks)
 			.filter((hook) => hook["tool"] === "ask_permission");
 
-	it("is one of the sixteen the script lists, which hooks.json is generated from", () => {
-		expect([...OUTWARD_COMMANDS]).toEqual(OUTWARD);
+	it("is one of the programs the script lists, which hooks.json is generated from", () => {
+		expect([...CHECKED_PROGRAMS]).toEqual(CHECKED);
 	});
 
 	it("is listed in the README as the script lists it", () => {
 		const readme = readFileSync(join(pluginFolder, "README.md"), "utf8");
-		const heading = "\n- **Commands that reach outside this machine**";
+		const heading = "\n- **Commands that can reach outside this machine**";
 		const rest = readme.slice(readme.indexOf(heading) + heading.length);
 		// The bullet runs to the next one, or to the next heading.
 		const bullet = rest.slice(0, rest.search(/\n(- |#)/));
 		const listed = bullet.split("\n").flatMap((line) => /^ {2}- `([^`]+)`$/.exec(line)?.[1] ?? []);
 
 		expect(readme).toContain(heading);
-		expect(listed).toEqual(OUTWARD);
+		expect(listed).toEqual(CHECKED);
 	});
 
-	it("is put to the person in their inbox before Claude Code's own check, by a hook for each that only its own command reaches", () => {
+	it("is sent to Loopback's server before Claude Code's own check, by a hook for each program, which waits up to an hour for the server's answer", () => {
 		expect(asking("Bash")).toEqual(
-			OUTWARD.map((command) => ({
+			CHECKED.map((program) => ({
 				type: "mcp_tool",
 				server: BUNDLED,
 				tool: "ask_permission",
 				timeout: 3600,
-				if: `Bash(${command} *)`,
+				if: `Bash(${program} *)`,
 				input: {
 					tool: "${tool_name}",
 					input: "${tool_input}",
@@ -1127,7 +1124,7 @@ describe("a command that reaches outside the machine", () => {
 			tool_use_id: "toolu_016uR5s16LATcLLVDL9AcWYb",
 		} satisfies JsonObject;
 
-		expect(asking("Bash")).toHaveLength(OUTWARD.length);
+		expect(asking("Bash")).toHaveLength(CHECKED.length);
 
 		for (const hook of asking("Bash")) {
 			expect(fill(hook["input"] ?? null, event)).toEqual({

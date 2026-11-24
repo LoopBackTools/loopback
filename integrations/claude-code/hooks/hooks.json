@@ -41,7 +41,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(git push *)",
+						"if": "Bash(git *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -56,7 +56,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(op read *)",
+						"if": "Bash(gh *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -71,7 +71,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(op item *)",
+						"if": "Bash(op *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -86,7 +86,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(op run *)",
+						"if": "Bash(node *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -101,7 +101,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(node scripts/deploy.ts *)",
+						"if": "Bash(wrangler *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -116,7 +116,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(wrangler deploy *)",
+						"if": "Bash(npm *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -131,7 +131,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(npx wrangler deploy *)",
+						"if": "Bash(pnpm *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -146,7 +146,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(pnpm wrangler deploy *)",
+						"if": "Bash(npx *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -161,7 +161,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(wrangler secret *)",
+						"if": "Bash(bash *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -176,7 +176,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(npx wrangler secret *)",
+						"if": "Bash(sh *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -191,7 +191,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(pnpm wrangler secret *)",
+						"if": "Bash(env *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",
@@ -206,67 +206,7 @@
 						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
-						"if": "Bash(npm publish *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 3600,
-						"if": "Bash(pnpm publish *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 3600,
-						"if": "Bash(gh pr create *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 3600,
-						"if": "Bash(gh pr merge *)",
-						"input": {
-							"tool": "${tool_name}",
-							"input": "${tool_input}",
-							"session": "${session_id}",
-							"agent": "${agent_id}",
-							"cwd": "${cwd}",
-							"event": "${hook_event_name}"
-						}
-					},
-					{
-						"type": "mcp_tool",
-						"server": "plugin:loopback:loopback",
-						"tool": "ask_permission",
-						"timeout": 3600,
-						"if": "Bash(gh release create *)",
+						"if": "Bash(command *)",
 						"input": {
 							"tool": "${tool_name}",
 							"input": "${tool_input}",

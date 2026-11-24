@@ -1,7 +1,7 @@
 /**
  * What hooks.json says of Loopback's server and its tools, generated: the server every `mcp_tool`
- * hook calls, which is the one the plugin brings, the hooks that ask before a command that reaches
- * outside the machine runs, one for each of `OUTWARD_COMMANDS`, and the three matchers that name its
+ * hook calls, which is the one the plugin brings, the hooks that send the server a command that may
+ * reach outside the machine, one for each of `CHECKED_PROGRAMS`, and the three matchers that name its
  * tools, from
  * the server the plugin is tested against: its agent operations, less the tools that only the
  * plugin's own hooks call. allow-loopback.sh allows them before Claude Code's own check and on the
@@ -32,43 +32,42 @@ export const SERVER = "plugin:loopback:loopback";
 export const TOOL_PREFIX = "mcp__plugin_loopback_loopback__";
 
 /**
- * The commands that reach outside the machine, which Loopback puts to the person before they run,
- * whatever the session's permissions would have decided: a push, a secret read, a deploy, a publish,
- * a pull request or a release. Each is the words a command starts with. hooks.json asks about each in
- * a hook of its own, before Claude Code's own check (PreToolUse), whose `if` is the command as a
- * permission rule, so Claude Code's own reading of a command line decides which commands it runs.
+ * The programs whose commands the plugin sends Loopback's server before they run (PreToolUse): the
+ * programs of the commands that reach outside the machine (a push, a secret read, a deploy, a
+ * publish, a pull request or a release), and a shell, `env` or `command` that runs one. The server
+ * holds the list of those commands, reads each command line as a shell would, and asks the person
+ * only about one on it. Any other command it answers with no opinion, and keeps nothing of. Each
+ * program is a hook's `if`, as `Bash(git *)`, which names only the program, so Claude Code doesn't run
+ * the hook on every line that holds `$()`, as a rule naming more than a program would.
  */
-export const OUTWARD_COMMANDS = [
-	"git push",
-	"op read",
-	"op item",
-	"op run",
-	"node scripts/deploy.ts",
-	"wrangler deploy",
-	"npx wrangler deploy",
-	"pnpm wrangler deploy",
-	"wrangler secret",
-	"npx wrangler secret",
-	"pnpm wrangler secret",
-	"npm publish",
-	"pnpm publish",
-	"gh pr create",
-	"gh pr merge",
-	"gh release create",
+export const CHECKED_PROGRAMS = [
+	"git",
+	"gh",
+	"op",
+	"node",
+	"wrangler",
+	"npm",
+	"pnpm",
+	"npx",
+	"bash",
+	"sh",
+	"env",
+	"command",
 ] as const;
 
 /**
- * The hook that puts `command` to the person through ask_permission before it runs, waiting up to an
- * hour as the permission hook does. It names its event, so Loopback answers in PreToolUse's shape:
- * allow, deny with the person's words, or, with no decision, ask, which falls to the terminal's own
- * prompt and never to auto mode's classifier.
+ * The hook that sends a command of `program` to Loopback's server through ask_permission before it
+ * runs, waiting up to an hour, as the permission hook does, for an answer the person may give. It
+ * names its event, so Loopback answers in PreToolUse's shape: no opinion for a command that stays on
+ * the machine; for one that doesn't, allow, deny with the person's words or, with no decision, ask,
+ * which falls to the terminal's own prompt and never to auto mode's classifier.
  */
-export const askBefore = (command: string) => ({
+export const askBefore = (program: string) => ({
 	type: "mcp_tool",
 	server: SERVER,
 	tool: "ask_permission",
 	timeout: 3600,
-	if: `Bash(${command} *)`,
+	if: `Bash(${program} *)`,
 	input: {
 		tool: "${tool_name}",
 		input: "${tool_input}",
@@ -136,8 +135,8 @@ const allows = (entry: Entry) =>
 	entry.hooks.some((hook) => hook.command?.endsWith('/allow-loopback.sh"') === true);
 
 /**
- * hooks.json's text with its server, its hooks before a command that reaches outside the machine and
- * its three matchers as this script prints them; the file's own if they are.
+ * hooks.json's text with its server, its hooks before a command of a checked program and its three
+ * matchers as this script prints them; the file's own if they are.
  */
 export const syncMatchers = (text: string): string => {
 	const config = parse(text);
@@ -154,7 +153,7 @@ export const syncMatchers = (text: string): string => {
 		if (allows(entry)) {
 			entry.matcher = allowMatcher(text);
 		} else if (entry.matcher === "Bash") {
-			entry.hooks = OUTWARD_COMMANDS.map(askBefore);
+			entry.hooks = CHECKED_PROGRAMS.map(askBefore);
 		}
 	}
 
