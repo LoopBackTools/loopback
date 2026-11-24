@@ -93,8 +93,8 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  d2a632c and loopback-ui's at f2c0147, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.gd2a632c`, `0.8.0-dev.0.r4.gf2c0147`).
+  442e9e5 and loopback-ui's at 5926587, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.g442e9e5`, `0.8.0-dev.0.r4.g5926587`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
   when another ask is answered or dismissed meanwhile. The plugin's plan reviews and permission
