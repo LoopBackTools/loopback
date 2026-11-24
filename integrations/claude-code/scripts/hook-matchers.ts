@@ -1,12 +1,12 @@
 /**
  * What hooks.json says of Loopback's server and its tools, generated: the server every `mcp_tool`
  * hook calls, which is the one the plugin brings, the hooks that send the server a command that may
- * reach outside the machine, one for each of `CHECKED_PROGRAMS`, and the three matchers that name its
- * tools, from
- * the server the plugin is tested against: its agent operations, less the tools that only the
- * plugin's own hooks call. allow-loopback.sh allows them before Claude Code's own check and on the
- * prompt it still shows, from the one list; ask_permission asks for every other tool. Run after a
- * re-vendor of the server:
+ * reach outside the machine, one for each of `CHECKED_PROGRAMS`, and the matchers that name its
+ * tools, from the server the plugin is tested against: its agent operations, less the tools that only
+ * the plugin's own hooks call. allow-loopback.sh allows them before Claude Code's own check and on
+ * the prompt it still shows, from the one list; ask_permission asks for every other tool; and
+ * track-loopback.sh keeps, after each call of one, whether Loopback took it. Run after a re-vendor of
+ * the server:
  *
  *     pnpm hooks:sync
  *
@@ -30,6 +30,13 @@ export const SERVER = "plugin:loopback:loopback";
 
 /** The start of the names Claude Code gives its tools: `mcp__plugin_<plugin>_<server>__`. */
 export const TOOL_PREFIX = "mcp__plugin_loopback_loopback__";
+
+/**
+ * The start of the names of the tools of a server the person added as `loopback` themselves, before
+ * the plugin brought its own: `mcp__<server>__`. Where both reach the same Loopback, Claude Code
+ * connects theirs in place of the plugin's (session-context.sh), and the agent calls Loopback by these.
+ */
+export const ADDED_TOOL_PREFIX = "mcp__loopback__";
 
 /**
  * The programs whose commands the plugin sends Loopback's server before they run (PreToolUse): the
@@ -133,13 +140,26 @@ export const allowMatcher = (text: string) => `^${own(text)}`;
 /** Matches every tool but the two the plugin handles itself and Loopback's agent tools. */
 export const askMatcher = (text: string) => `^(?!(ExitPlanMode|AskUserQuestion)$|${own(text)})`;
 
+/**
+ * Matches Loopback's agent tools by both names they can have, the plugin's own server's and a server
+ * added as `loopback`, for the hook that keeps whether Loopback took a call of one. Never the hooks'
+ * own three, which the agent doesn't call, nor `authenticate` and `complete_authentication`, which
+ * Claude Code adds to a server that needs a sign-in (2.1.331, measured): a call of those says nothing
+ * of whether Loopback takes a call.
+ */
+export const trackMatcher = (text: string) =>
+	`^(${TOOL_PREFIX}|${ADDED_TOOL_PREFIX})(${agentTools(text).join("|")})$`;
+
+/** Whether an entry runs the hook script `script`. */
+const runs = (entry: Entry, script: string) =>
+	entry.hooks.some((hook) => hook.command?.endsWith(`/${script}"`) === true);
+
 /** Whether an entry runs allow-loopback.sh, which allows Loopback's agent tools. */
-const allows = (entry: Entry) =>
-	entry.hooks.some((hook) => hook.command?.endsWith('/allow-loopback.sh"') === true);
+const allows = (entry: Entry) => runs(entry, "allow-loopback.sh");
 
 /**
- * hooks.json's text with its server, its hooks before a command of a checked program and its three
- * matchers as this script prints them; the file's own if they are.
+ * hooks.json's text with its server, its hooks before a command of a checked program and its
+ * matchers of Loopback's tools as this script prints them; the file's own if they are.
  */
 export const syncMatchers = (text: string): string => {
 	const config = parse(text);
@@ -165,6 +185,15 @@ export const syncMatchers = (text: string): string => {
 			entry.matcher = askMatcher(text);
 		} else if (allows(entry)) {
 			entry.matcher = allowMatcher(text);
+		}
+	}
+
+	for (const entry of [
+		...(config.hooks["PostToolUse"] ?? []),
+		...(config.hooks["PostToolUseFailure"] ?? []),
+	]) {
+		if (runs(entry, "track-loopback.sh")) {
+			entry.matcher = trackMatcher(text);
 		}
 	}
 

@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # When the agent ends its turn by asking the person something in the conversation, sends it back to
-# ask through Loopback instead, where the person is answering.
+# ask through Loopback instead, where the person is answering. Not while Loopback can't take a call,
+# as the session's calls of its tools last showed (state.sh): the turn then ends as without the
+# plugin. Before the session has called any of them, it says to stop again if Loopback's tools
+# aren't in the session, as in one signed out from the start.
 set -euo pipefail
 source "$(dirname "$0")/project.sh"
+source "$(dirname "$0")/state.sh"
 
 input=$(cat)
+state=$(state_of "$input")
+
+[ "$state" = out ] && exit 0
 
 # Already continuing because of this hook: let it stop, so it can never loop.
 [ "$(jq -r '.stop_hook_active // false' <<<"$input")" = "true" ] && exit 0
@@ -33,6 +40,12 @@ jq -e --arg asks "$asks" '
 	| test($asks; "i")' <<<"$input" >/dev/null || exit 0
 
 project=$(project_of "$input")
-reason="You ended your turn asking the person something in this conversation, but they answer from their Loopback inbox, not this terminal. Put that question to them with Loopback's ask_question tool (mcp__plugin_loopback_loopback__ask_question), with any choices you offered as options and project: \"$project\", or use its request_review tool if you are asking them to look at something, or its request_action tool if you need them to do something. If Loopback's tools are not in this session, you may stop."
+reason="You ended your turn asking the person something in this conversation, but they answer from their Loopback inbox, not this terminal. Put that question to them with Loopback's ask_question tool (mcp__plugin_loopback_loopback__ask_question), with any choices you offered as options and project: \"$project\", or use its request_review tool if you are asking them to look at something, or its request_action tool if you need them to do something."
+
+if [ "$state" = unknown ]; then
+	reason+=" If Loopback's tools aren't in this session, stop again to ask here."
+else
+	reason+=" If Loopback's tools are not in this session, you may stop."
+fi
 
 jq -n --arg reason "$reason" '{ decision: "block", reason: $reason }'

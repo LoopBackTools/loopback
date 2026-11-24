@@ -1,5 +1,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { terminalProblem } from "@loopbacktools/contract";
@@ -15,6 +25,7 @@ import {
 	SERVER,
 	syncMatchers,
 	TOOL_PREFIX,
+	trackMatcher,
 } from "../scripts/hook-matchers.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -52,15 +63,31 @@ type JsonObject = { readonly [key: string]: Json };
 
 /** The event's JSON a hook reads on stdin: the fields these cases give it. */
 interface HookEvent {
+	readonly session_id?: string;
 	readonly cwd?: string;
 	readonly hook_event_name?: string;
+	readonly source?: string;
 	readonly tool_name?: string;
 	readonly tool_input?: JsonObject;
+	readonly tool_use_id?: string;
+	readonly tool_response?: Json;
+	readonly error?: string;
+	readonly is_interrupt?: boolean;
+	readonly duration_ms?: number;
+	readonly mcp_server?: JsonObject;
 	readonly permission_mode?: string;
 	readonly last_assistant_message?: string;
 	readonly stop_hook_active?: boolean;
 	readonly background_tasks?: ReadonlyArray<{ readonly description: string }>;
 }
+
+/**
+ * The test's own environment, less the plugin's data folder: a hook keeps what it knows of a session
+ * there (`$CLAUDE_PLUGIN_DATA`) only in a case that gives it one.
+ */
+const outside = Object.fromEntries(
+	Object.entries(process.env).filter(([name]) => name !== "CLAUDE_PLUGIN_DATA"),
+);
 
 /**
  * What a hook printed, parsed, or `undefined` when it printed nothing and let the event through.
@@ -70,11 +97,18 @@ const run = (
 	hook: string,
 	input: HookEvent,
 	env: Readonly<Record<string, string>> = {},
+): JsonObject | undefined => runOn(hook, JSON.stringify(input), env);
+
+/** What a hook printed for `stdin`, as `run`, whatever `stdin` holds. */
+const runOn = (
+	hook: string,
+	stdin: string,
+	env: Readonly<Record<string, string>> = {},
 ): JsonObject | undefined => {
 	const result = spawnSync("bash", [join(hooksFolder, hook)], {
-		input: JSON.stringify(input),
+		input: stdin,
 		encoding: "utf8",
-		env: { ...process.env, ...env },
+		env: { ...outside, ...env },
 	});
 
 	expect(result.stderr).toBe("");
@@ -147,12 +181,19 @@ const account = (config: JsonObject | undefined) => {
 	return folder;
 };
 
-/** What the session-start hook prints in `cwd`, for an account whose config folder is `configDir`. */
-const starting = (cwd: string, configDir = account(undefined)) => {
+/**
+ * What the session-start hook prints in `cwd`, for an account whose config folder is `configDir`,
+ * with `more` of the session's environment, as the plugin's data folder.
+ */
+const starting = (
+	cwd: string,
+	configDir = account(undefined),
+	more: Readonly<Record<string, string>> = {},
+) => {
 	const output = run(
 		"session-context.sh",
-		{ cwd, hook_event_name: "SessionStart" },
-		{ CLAUDE_CONFIG_DIR: configDir },
+		{ cwd, hook_event_name: "SessionStart", source: "startup" },
+		{ CLAUDE_CONFIG_DIR: configDir, ...more },
 	);
 
 	// SAFETY: session-context.sh answers with hookSpecificOutput's strings, and a message beside it.
@@ -381,6 +422,13 @@ const matches = (matcher: string | undefined, tool: string) =>
 			? matcher.split(/[|,]/).some((name) => name.trim() === tool)
 			: new RegExp(matcher).test(tool);
 
+/** The hook that keeps, after each call of one of Loopback's agent tools, whether Loopback took it. */
+const TRACK = {
+	type: "command",
+	command: '"${CLAUDE_PLUGIN_ROOT}/hooks/track-loopback.sh"',
+	shell: "bash",
+};
+
 describe("plan mode and permission prompts", () => {
 	type Matcher = { matcher: string; hooks: Array<JsonObject> };
 
@@ -496,13 +544,20 @@ describe("plan mode and permission prompts", () => {
 		}
 	});
 
-	it("names exactly the agent tools in its three matchers, as the generating script prints them", () => {
+	it("names exactly the agent tools in its matchers, as the generating script prints them", () => {
 		const onDisk = readFileSync(join(hooksFolder, "hooks.json"), "utf8");
 
 		expect(requests.map(({ matcher }) => matcher)).toEqual(
 			expect.arrayContaining([askMatcher(onDisk), allowMatcher(onDisk)]),
 		);
 		expect(checks.map(({ matcher }) => matcher)).toContain(allowMatcher(onDisk));
+
+		for (const event of ["PostToolUse", "PostToolUseFailure"]) {
+			expect((config.hooks[event] ?? []).map(({ matcher }) => matcher)).toContain(
+				trackMatcher(onDisk),
+			);
+		}
+
 		// The hook-only tools are the ones hooks.json's own hooks call, each a tool the server has.
 		expect([...hookOnlyTools(onDisk)].toSorted()).toEqual(HOOK_ONLY);
 		expect(hookOnlyTools(onDisk).every((tool) => TOOLS.includes(tool))).toBe(true);
@@ -665,8 +720,13 @@ describe("when Claude Code's own prompt answers first", () => {
 	])(
 		"sends nothing after a %s call, ran or failed: no tool's input leaves after it runs",
 		(tool) => {
-			expect(hooksOn("PostToolUse", tool)).toEqual([]);
-			expect(hooksOn("PostToolUseFailure", tool)).toEqual([]);
+			for (const event of ["PostToolUse", "PostToolUseFailure"]) {
+				// Only the hook that keeps whether Loopback took the call runs, on the machine.
+				expect(
+					hooksOn(event, tool).filter((hook) => hook["command"] !== TRACK.command),
+					event,
+				).toEqual([]);
+			}
 		},
 	);
 
@@ -1157,6 +1217,8 @@ describe("a command of a program that can reach outside the machine", () => {
 			["PermissionRequest", "allow-loopback.sh", undefined],
 			["PermissionDenied", "send_update", 10],
 			["PostToolUse", "terminal_answered", 10],
+			["PostToolUse", "track-loopback.sh", undefined],
+			["PostToolUseFailure", "track-loopback.sh", undefined],
 			["Stop", "stop-if-asking.sh", undefined],
 			["Stop", "terminal_answered", 10],
 			["StopFailure", "terminal_answered", 10],
@@ -1325,5 +1387,564 @@ describe("a turn that ends", () => {
 		expect(stop("Shall I deploy?", { background_tasks: tasks })).toMatchObject({
 			decision: "block",
 		});
+	});
+});
+
+/**
+ * A session's id, as Claude Code passes it to every hook (`session_id`). The hooks keep what a
+ * session's calls showed of Loopback in a file named by it.
+ */
+const SESSION = "6b7d26eb-a9ba-428b-b5fe-2071594d4d59";
+
+/** A data folder of the plugin's own, empty, as Claude Code gives one in `$CLAUDE_PLUGIN_DATA`. */
+const dataFolder = () => mkdtempSync(join(root, "data-"));
+
+/** The folder of a plugin data folder in which the hooks keep each session's state. */
+const statesIn = (data: string) => join(data, "sessions");
+
+/** A session's state as the hooks left it in `data`: "out", "working", or undefined for none yet. */
+const stateIn = (data: string, session = SESSION) => {
+	const file = join(statesIn(data), session);
+
+	return existsSync(file) ? readFileSync(file, "utf8").trim() : undefined;
+};
+
+/** Where the question Claude Code's prompt last turned away is kept, in a session of no state yet. */
+const askedIn = (data: string, session = SESSION) => join(statesIn(data), `${session}.asked`);
+
+/** Sets a file's modification time `minutes` back. */
+const age = (file: string, minutes: number) => {
+	const then = new Date(Date.now() - minutes * 60_000);
+	utimesSync(file, then, then);
+};
+
+/**
+ * A call of `tool` as Claude Code 2.1.331 passes it to a PostToolUse or PostToolUseFailure hook, from
+ * the session `session` (measured, FO-1 step 1).
+ */
+const loopbackCall = (tool: string, session: string) =>
+	({
+		session_id: session,
+		cwd: checkout,
+		permission_mode: "default",
+		tool_name: tool,
+		tool_input: { questions: [{ question: "Which colour?" }], project: "acme" },
+		tool_use_id: "toolu_fo1000007",
+		mcp_server: { name: BUNDLED, source: "plugin" },
+	}) satisfies HookEvent;
+
+/** Which call a case makes: the tool, by its full name, and the session it is made in. */
+interface Made {
+	readonly tool?: string;
+	readonly session?: string;
+}
+
+/** What the tracking hook printed after a call that went through, with `data` as the data folder. */
+const succeeded = (data: string, { tool = `${OWN}ask_question`, session = SESSION }: Made = {}) =>
+	run(
+		"track-loopback.sh",
+		{
+			...loopbackCall(tool, session),
+			hook_event_name: "PostToolUse",
+			tool_response: [{ type: "text", text: 'Sent: update "FO-1 baseline" (h6pcnmse).' }],
+			duration_ms: 41,
+		},
+		{ CLAUDE_PLUGIN_DATA: data },
+	);
+
+/** What the tracking hook printed after a call that failed with `error`, its text as Claude Code passed it. */
+const failed = (
+	data: string,
+	error: string,
+	{ tool = `${OWN}ask_question`, session = SESSION }: Made = {},
+) =>
+	run(
+		"track-loopback.sh",
+		{
+			...loopbackCall(tool, session),
+			hook_event_name: "PostToolUseFailure",
+			error,
+			is_interrupt: false,
+			duration_ms: 7,
+		},
+		{ CLAUDE_PLUGIN_DATA: data },
+	);
+
+/**
+ * Hosted's free wall, as the edge answers each call of a caller refused all with the refusal's
+ * message, and Claude Code passed it to the hook (measured, FO-1 step 1, m1-refuse).
+ */
+const WALL =
+	"Scratch is out of free asks until Monday 00:00 UTC. To keep asking now, subscribe it at http://127.0.0.1:8980/billing: one price for the workspace, with unlimited seats. This wasn't sent.";
+
+/**
+ * How a call of Loopback's fails when Loopback can't take it, in `.error`, which is all Claude Code
+ * passes a hook of the failure: the tool result's text blocks, joined by new lines, or its own words
+ * for a call that never got one. Those marked measured are as 2.1.331 passed them (FO-1 step 1); a
+ * refusal's are Loopback's own words, which the edge passes on as they are.
+ */
+const CANT_TAKE = [
+	["refused at hosted's free wall (measured)", WALL],
+	[
+		"refused at the wall, with a second text block (measured)",
+		`${WALL}\n[loopback:refused plan.subscribe]`,
+	],
+	[
+		"refused at the wall, to a member who can't subscribe",
+		"Acme is out of free asks until Monday 00:00 UTC. Ada can subscribe it to keep its agents asking now. This wasn't sent.",
+	],
+	[
+		"refused at the person's own free asks",
+		"You've used your 50 free asks this week across your free workspaces, until Monday 00:00 UTC. A subscribed workspace doesn't count them. This wasn't sent.",
+	],
+	[
+		"refused at a paid workspace's limit",
+		"Acme has used this week's 1,000,000 asks, until Monday 00:00 UTC. This wasn't sent.",
+	],
+	[
+		"refused while its plan can't be read",
+		"Loopback couldn't read this connection's plan, so it can't open a new ask just now. Try again in a moment. This wasn't sent.",
+	],
+	[
+		"refused over the workspace's request limit",
+		"Too many requests for this workspace. Try again in 60 seconds.",
+	],
+	["refused to an inbox's token", "Agents open asks with their own connection."],
+	[
+		"refused as the person is removed from the workspace",
+		"You are being removed from this workspace, or it is erased.",
+	],
+	[
+		"signed out, its refresh refused (measured)",
+		'MCP server "plugin:loopback:loopback" needs you to sign in again (run /mcp to re-authenticate)',
+	],
+	[
+		"signed out, on a later call (measured)",
+		'MCP server "plugin:loopback:loopback" needs authentication',
+	],
+	["signed out, on a server added as loopback", 'MCP server "loopback" needs authentication'],
+	[
+		"signed out of a deployment behind tokens (measured)",
+		"Dynamic Client Registration rejected (HTTP 405):",
+	],
+	[
+		"unreachable (measured)",
+		"ECONNREFUSED: Unable to connect. Is the computer able to access the url?",
+	],
+	[
+		"unreachable, on a later call (measured)",
+		'MCP server "plugin:loopback:loopback" is not connected',
+	],
+	[
+		"timed out (measured)",
+		'MCP server "plugin:loopback:loopback" tool "ask_question" timed out after 5s',
+	],
+] as const;
+
+/** How a call of Loopback's fails when Loopback took it, and it went wrong for another reason. */
+const OTHER = [
+	[
+		"an argument the tool refuses",
+		'MCP error -32602: Input validation error: Invalid arguments for tool ask_question: [{"path":["questions"],"message":"Required"}]',
+	],
+	["an ask that isn't there", 'No ask "h6pcnmse".'],
+	["an ask already answered", "This ask has already been answered."],
+	["a fault in Loopback", "Something went wrong in Loopback. Incident 3f2a9c1e."],
+	["a refusal's words quoted within a line", `No project named "This wasn't sent." here.`],
+	[
+		"a refusal's words quoted at the start of a line",
+		'"Too many requests for this workspace. Try again in 60 seconds." is not a title.',
+	],
+	["an empty error", ""],
+] as const;
+
+/** The tools only the plugin's hooks call: the agent never does, so no call of one is tracked. */
+const HOOK_CALLED: ReadonlyArray<string> = ["ask_permission", "review_plan", "terminal_answered"];
+
+describe("after a call of one of Loopback's agent tools", () => {
+	type Matcher = { matcher?: string; hooks: Array<JsonObject> };
+
+	// SAFETY: hooks.json is the plugin's own config, in Claude Code's hooks shape.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's hooks.json, read as this shape; checking it would add a refusal.
+	const config = JSON.parse(readFileSync(join(hooksFolder, "hooks.json"), "utf8")) as {
+		hooks: Record<string, Array<Matcher>>;
+	};
+
+	/** The hooks that keep whether Loopback took a call, of those Claude Code runs on `event` for `tool`. */
+	const tracking = (event: string, tool: string) =>
+		(config.hooks[event] ?? [])
+			.filter(({ matcher }) => matches(matcher, tool))
+			.flatMap(({ hooks }) => hooks)
+			.filter((hook) => hook["command"] === TRACK.command);
+
+	it.each(TOOLS.filter((tool) => !HOOK_CALLED.includes(tool)))(
+		"keeps whether Loopback took a call of %s, by either name it can have, went through or failed",
+		(tool) => {
+			// A server the person added as `loopback` themselves is connected in place of the plugin's
+			// where both reach the same Loopback, and its tools are Loopback's too.
+			for (const name of [`${OWN}${tool}`, `mcp__loopback__${tool}`]) {
+				for (const event of ["PostToolUse", "PostToolUseFailure"]) {
+					expect(tracking(event, name), `${event} ${name}`).toEqual([TRACK]);
+				}
+			}
+		},
+	);
+
+	it("keeps nothing after Claude Code's sign-in tools, the hooks' own three, or any other tool", () => {
+		for (const tool of [
+			// Claude Code adds these two for a server that needs a sign-in (measured in 2.1.331).
+			`${OWN}authenticate`,
+			`${OWN}complete_authentication`,
+			"mcp__loopback__authenticate",
+			"mcp__loopback__complete_authentication",
+			...HOOK_CALLED.map((name) => `${OWN}${name}`),
+			`${OWN}ask_question_now`,
+			`${OWN}x__ask_question`,
+			"mcp__plugin_loopback-hosted_loopback__ask_question",
+			`mcp__x__${OWN}ask_question`,
+			"mcp__x__loopback__ask_question",
+			"mcp__loopbacks__ask_question",
+			"AskUserQuestion",
+			"Bash",
+			"mcp__github__create_pull_request",
+		]) {
+			for (const event of ["PostToolUse", "PostToolUseFailure"]) {
+				expect(tracking(event, tool), `${event} ${tool}`).toEqual([]);
+			}
+		}
+	});
+
+	it.each(CANT_TAKE)("marks the session out when a call fails %s", (_, error) => {
+		const fresh = dataFolder();
+		expect(failed(fresh, error)).toBeUndefined();
+		expect(stateIn(fresh)).toBe("out");
+
+		const working = dataFolder();
+		succeeded(working);
+		expect(failed(working, error)).toBeUndefined();
+		expect(stateIn(working)).toBe("out");
+	});
+
+	it.each(OTHER)("changes nothing when a call fails with %s", (_, error) => {
+		for (const before of [undefined, "working", "out"]) {
+			const data = dataFolder();
+
+			if (before === "working") {
+				succeeded(data);
+			} else if (before === "out") {
+				failed(data, WALL);
+			}
+
+			expect(failed(data, error)).toBeUndefined();
+			expect(stateIn(data), `from ${before ?? "none"}`).toBe(before);
+		}
+	});
+
+	it("marks the session working when a call goes through, whatever it was before", () => {
+		const data = dataFolder();
+		expect(succeeded(data)).toBeUndefined();
+		expect(stateIn(data)).toBe("working");
+
+		failed(data, WALL);
+		expect(stateIn(data)).toBe("out");
+		expect(succeeded(data, { tool: "mcp__loopback__send_update" })).toBeUndefined();
+		expect(stateIn(data)).toBe("working");
+	});
+
+	it("keeps each session's state apart", () => {
+		const data = dataFolder();
+		failed(data, WALL, { session: "session-a" });
+		succeeded(data, { session: "session-b" });
+
+		expect(stateIn(data, "session-a")).toBe("out");
+		expect(stateIn(data, "session-b")).toBe("working");
+		expect(stateIn(data)).toBeUndefined();
+	});
+
+	it("never fails the call it follows, and prints nothing, whatever goes wrong in it", () => {
+		const data = dataFolder();
+		const notAFolder = join(dataFolder(), "a-file");
+		writeFileSync(notAFolder, "");
+		const escaped = `escaped-${process.pid}`;
+
+		// Each run checks the hook exits 0 with nothing on stderr; undefined is nothing on stdout.
+		expect(runOn("track-loopback.sh", "not JSON", { CLAUDE_PLUGIN_DATA: data })).toBeUndefined();
+		expect(runOn("track-loopback.sh", "", { CLAUDE_PLUGIN_DATA: data })).toBeUndefined();
+		expect(
+			run("track-loopback.sh", {
+				...loopbackCall(`${OWN}ask_question`, SESSION),
+				hook_event_name: "PostToolUseFailure",
+				error: WALL,
+			}),
+		).toBeUndefined();
+		expect(failed(notAFolder, WALL)).toBeUndefined();
+		expect(succeeded(notAFolder)).toBeUndefined();
+		// A session id names a file, so one that isn't an id names none.
+		expect(failed(data, WALL, { session: `../../${escaped}` })).toBeUndefined();
+		expect(failed(data, WALL, { session: "" })).toBeUndefined();
+
+		expect(readdirSync(data)).toEqual([]);
+		expect(existsSync(join(root, escaped))).toBe(false);
+	});
+});
+
+/** The question an agent puts to Claude Code's built-in prompt, as 2.1.331 passes it (measured). */
+const QUESTION = {
+	questions: [
+		{
+			question: "Which colour?",
+			header: "Colour",
+			options: [
+				{ label: "Red", description: "red" },
+				{ label: "Blue", description: "blue" },
+			],
+			multiSelect: false,
+		},
+	],
+};
+
+/** What the hook on Claude Code's built-in prompt answers it in `data`, in the session `session`. */
+const asking = (data: string, input: JsonObject = QUESTION, session = SESSION) =>
+	run(
+		"ask-through-loopback.sh",
+		{
+			session_id: session,
+			cwd: checkout,
+			hook_event_name: "PreToolUse",
+			permission_mode: "default",
+			tool_name: "AskUserQuestion",
+			tool_input: input,
+		},
+		{ CLAUDE_PLUGIN_DATA: data },
+	);
+
+/** What the hook on the built-in prompt answers it where Claude Code gives the plugin no data folder. */
+const askingWithNoData = () =>
+	run("ask-through-loopback.sh", {
+		session_id: SESSION,
+		cwd: checkout,
+		hook_event_name: "PreToolUse",
+		tool_name: "AskUserQuestion",
+		tool_input: QUESTION,
+	});
+
+/** The prompt turned away, for `reason`. */
+const deniedFor = (reason: string) => ({
+	hookSpecificOutput: {
+		hookEventName: "PreToolUse",
+		permissionDecision: "deny",
+		permissionDecisionReason: reason,
+	},
+});
+
+/** Why the prompt is turned away while Loopback takes the session's calls. */
+const TO_LOOPBACK =
+	'Ask through Loopback\'s `ask_question`, with the same `questions` (it takes the same shape) and `project: "acme"`.';
+
+/** Why it is turned away before the session has called any of Loopback's tools. */
+const OR_HERE = `${TO_LOOPBACK} If Loopback's tools aren't in this session, make this same call again to ask here.`;
+
+describe("Claude Code's built-in question prompt, by what the session's calls showed of Loopback", () => {
+	it("is Claude Code's own while Loopback can't take a call, as without the plugin", () => {
+		for (const [why, error] of CANT_TAKE) {
+			const data = dataFolder();
+			failed(data, error);
+			expect(asking(data), why).toBeUndefined();
+			expect(asking(data), why).toBeUndefined();
+		}
+	});
+
+	it("is turned away to Loopback each time while Loopback takes calls, the same call again too", () => {
+		const data = dataFolder();
+		succeeded(data);
+
+		expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+		expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+	});
+
+	it("is turned away to Loopback again once a call goes through after one Loopback couldn't take", () => {
+		const data = dataFolder();
+		failed(data, WALL);
+		expect(asking(data)).toBeUndefined();
+
+		succeeded(data);
+		expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+		expect(asking(data)).toEqual(deniedFor(TO_LOOPBACK));
+	});
+
+	describe("before the session has called any of Loopback's tools", () => {
+		it("is turned away to Loopback, saying to make the same call again where its tools aren't here", () => {
+			expect(asking(dataFolder())).toEqual(deniedFor(OR_HERE));
+		});
+
+		it("lets the same call made again through to Claude Code's prompt", () => {
+			const data = dataFolder();
+			expect(asking(data)).toEqual(deniedFor(OR_HERE));
+			expect(asking(data)).toBeUndefined();
+
+			// The same questions, their fields in another order, are the same call.
+			const [question] = QUESTION.questions;
+			const reordered = { questions: [{ ...question, multiSelect: false, header: "Colour" }] };
+			expect(asking(data, reordered)).toBeUndefined();
+		});
+
+		it("turns another question away, and lets that one through when it is made again", () => {
+			const data = dataFolder();
+			asking(data);
+			const other = { questions: [{ question: "Which port?", header: "Port", options: [] }] };
+
+			expect(asking(data, other)).toEqual(deniedFor(OR_HERE));
+			expect(asking(data, other)).toBeUndefined();
+		});
+
+		it("lets the same call through only within ten minutes of the first", () => {
+			const soon = dataFolder();
+			asking(soon);
+			age(askedIn(soon), 9);
+			expect(asking(soon)).toBeUndefined();
+
+			const late = dataFolder();
+			asking(late);
+			age(askedIn(late), 11);
+			expect(asking(late)).toEqual(deniedFor(OR_HERE));
+		});
+
+		it("keeps each session's call apart", () => {
+			const data = dataFolder();
+			asking(data, QUESTION, "session-a");
+
+			expect(asking(data, QUESTION, "session-b")).toEqual(deniedFor(OR_HERE));
+		});
+
+		it("turns the prompt away each time, offering no call again, where nothing can be kept", () => {
+			const notAFolder = join(dataFolder(), "a-file");
+			writeFileSync(notAFolder, "");
+
+			for (const turn of [1, 2]) {
+				expect(askingWithNoData(), `no data folder, ${turn}`).toEqual(deniedFor(TO_LOOPBACK));
+				expect(asking(notAFolder), `a file for a data folder, ${turn}`).toEqual(
+					deniedFor(TO_LOOPBACK),
+				);
+				expect(asking(dataFolder(), QUESTION, "../x"), `no session id, ${turn}`).toEqual(
+					deniedFor(TO_LOOPBACK),
+				);
+			}
+		});
+	});
+});
+
+/** What the stop hook answers a turn that ends with `message`, in `data`, as Stop's JSON carries it. */
+const stopping = (data: string, message: string, more: HookEvent = {}) =>
+	run(
+		"stop-if-asking.sh",
+		{
+			session_id: SESSION,
+			cwd: checkout,
+			hook_event_name: "Stop",
+			permission_mode: "default",
+			last_assistant_message: message,
+			stop_hook_active: false,
+			background_tasks: [],
+			...more,
+		},
+		{ CLAUDE_PLUGIN_DATA: data },
+	);
+
+/** The stop hook's reason, read from its block. */
+const reasonOf = (output: JsonObject | undefined) =>
+	Predicate.isString(output?.["reason"]) ? output["reason"] : "";
+
+describe("a turn that ends asking, by what the session's calls showed of Loopback", () => {
+	it("is let stop while Loopback can't take a call, as without the plugin", () => {
+		for (const [why, error] of CANT_TAKE) {
+			const data = dataFolder();
+			failed(data, error);
+			expect(stopping(data, "Shall I deploy?"), why).toBeUndefined();
+		}
+	});
+
+	it("is sent back once while Loopback takes calls, as it was before the state was kept", () => {
+		const data = dataFolder();
+		succeeded(data);
+		const output = stopping(data, "Shall I deploy?");
+
+		expect(output).toEqual(stop("Shall I deploy?"));
+		expect(reasonOf(output)).toMatch(
+			/ask_question tool .*project: "acme".* If Loopback's tools are not in this session, you may stop\.$/,
+		);
+		expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+	});
+
+	it("is sent back once before the session has called any of Loopback's tools, saying to stop again where its tools aren't here", () => {
+		const data = dataFolder();
+		const output = stopping(data, "Shall I deploy?");
+
+		expect(output).toEqual({ decision: "block", reason: expect.any(String) });
+		expect(reasonOf(output)).toMatch(
+			/ask_question tool .*project: "acme".* If Loopback's tools aren't in this session, stop again to ask here\.$/,
+		);
+		expect(reasonOf(output).replace(/ If Loopback's tools .*$/, "")).toBe(
+			reasonOf(stop("Shall I deploy?")).replace(/ If Loopback's tools .*$/, ""),
+		);
+		expect(stopping(data, "Shall I deploy?", { stop_hook_active: true })).toBeUndefined();
+	});
+
+	it("is let stop on a statement, whatever the state", () => {
+		const out = dataFolder();
+		failed(out, WALL);
+		const working = dataFolder();
+		succeeded(working);
+
+		for (const data of [out, working, dataFolder()]) {
+			expect(stopping(data, "Done. The tests pass.")).toBeUndefined();
+		}
+	});
+});
+
+describe("as a session starts, the states of sessions that have ended", () => {
+	it("are removed once a day old, and never sooner, as a younger one may be another session's", () => {
+		const data = dataFolder();
+		const folder = statesIn(data);
+		mkdirSync(folder);
+
+		const kept = new Map([
+			["ended-a", 24 * 60 + 2],
+			["ended-a.asked", 3 * 24 * 60],
+			["ended-b", 24 * 60 + 2],
+			["live-a", 24 * 60 - 2],
+			["live-a.asked", 24 * 60 - 2],
+			["live-b", 0],
+		]);
+
+		for (const [name, minutes] of kept) {
+			writeFileSync(join(folder, name), "out\n");
+			age(join(folder, name), minutes);
+		}
+
+		// The plugin's other files are not the states', whatever their age.
+		const other = join(data, "other");
+		writeFileSync(other, "");
+		age(other, 3 * 24 * 60);
+
+		const { context: text, message } = starting(checkout, account(undefined), {
+			CLAUDE_PLUGIN_DATA: data,
+		});
+
+		expect(readdirSync(folder).toSorted()).toEqual(["live-a", "live-a.asked", "live-b"]);
+		expect(existsSync(other)).toBe(true);
+		// And the session is told only what it always was.
+		expect(text).toBe(context(checkout));
+		expect(message).toBeUndefined();
+	});
+
+	it("start as before when none is kept yet, or there is no data folder", () => {
+		const notAFolder = join(dataFolder(), "a-file");
+		writeFileSync(notAFolder, "");
+
+		for (const data of [dataFolder(), notAFolder]) {
+			expect(starting(checkout, account(undefined), { CLAUDE_PLUGIN_DATA: data }).context).toBe(
+				context(checkout),
+			);
+		}
 	});
 });

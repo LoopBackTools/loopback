@@ -301,6 +301,28 @@
 						}
 					}
 				]
+			},
+			{
+				"matcher": "^(mcp__plugin_loopback_loopback__|mcp__loopback__)(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/track-loopback.sh\"",
+						"shell": "bash"
+					}
+				]
+			}
+		],
+		"PostToolUseFailure": [
+			{
+				"matcher": "^(mcp__plugin_loopback_loopback__|mcp__loopback__)(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/track-loopback.sh\"",
+						"shell": "bash"
+					}
+				]
 			}
 		],
 		"Stop": [
