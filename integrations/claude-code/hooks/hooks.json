@@ -24,7 +24,7 @@
 				]
 			},
 			{
-				"matcher": "^mcp__loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
+				"matcher": "^mcp__plugin_loopback_loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
 				"hooks": [
 					{
 						"type": "command",
@@ -40,7 +40,7 @@
 				"hooks": [
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "review_plan",
 						"timeout": 3600,
 						"input": {
@@ -54,11 +54,11 @@
 				]
 			},
 			{
-				"matcher": "^(?!(ExitPlanMode|AskUserQuestion)$|mcp__loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$)",
+				"matcher": "^(?!(ExitPlanMode|AskUserQuestion)$|mcp__plugin_loopback_loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$)",
 				"hooks": [
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "ask_permission",
 						"timeout": 3600,
 						"input": {
@@ -72,7 +72,7 @@
 				]
 			},
 			{
-				"matcher": "^mcp__loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
+				"matcher": "^mcp__plugin_loopback_loopback__(ask_question|request_review|request_action|send_update|update_ask|close_ask|search_asks|read_ask|open_inbox|create_upload)$",
 				"hooks": [
 					{
 						"type": "command",
@@ -87,7 +87,7 @@
 				"hooks": [
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "send_update",
 						"timeout": 10,
 						"input": {
@@ -105,7 +105,7 @@
 				"hooks": [
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "terminal_answered",
 						"timeout": 10,
 						"input": {
@@ -128,7 +128,7 @@
 					},
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "terminal_answered",
 						"timeout": 10,
 						"input": {
@@ -144,7 +144,7 @@
 				"hooks": [
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "terminal_answered",
 						"timeout": 10,
 						"input": {
@@ -161,7 +161,7 @@
 				"hooks": [
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "terminal_answered",
 						"timeout": 10,
 						"input": {
@@ -178,7 +178,7 @@
 				"hooks": [
 					{
 						"type": "mcp_tool",
-						"server": "loopback",
+						"server": "plugin:loopback:loopback",
 						"tool": "terminal_answered",
 						"timeout": 10,
 						"input": {

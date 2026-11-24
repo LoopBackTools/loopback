@@ -169,14 +169,16 @@ That document names your issuer as the authorization server, so an MCP client go
 person in. Your login then needs to be an OAuth 2.1 authorization server: authorization server
 metadata, PKCE with `S256`, client registration through Client ID Metadata Documents (or dynamic
 client registration), and tokens issued for the resource the client asks for, so `aud` is
-`https://<your deployment>/mcp`. Agents connect with no token to paste:
+`https://<your deployment>/mcp`. Agents connect with no token to paste. In Claude Code, installing
+the plugin is the whole of it, with your deployment's MCP server in its `mcp_url` option:
 
 ```sh
-claude mcp add --scope user --transport http loopback https://loopback.example.com/mcp
-claude plugin install loopback --marketplace LoopBackTools/loopback
+claude plugin install loopback --marketplace LoopBackTools/loopback \
+  --config mcp_url=https://loopback.example.com/mcp
 ```
 
-then sign in with `/mcp` in Claude Code. The plugin holds only hooks, so it needs nothing for OAuth.
+then sign in with `/mcp` in Claude Code, choosing `plugin:loopback:loopback`. The plugin brings
+Loopback's MCP server, and Claude Code signs it in by OAuth as it would any server.
 The deployment's `/llms.txt` says the same to agents: it is written for the way the gate signs agents
 in, so an agent reading it on a JWT-gated deployment is told to use OAuth, and never asked for a
 token.

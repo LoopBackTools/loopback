@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"loopback": {
+			"type": "http",
+			"url": "${user_config.mcp_url}"
+		}
+	}
+}

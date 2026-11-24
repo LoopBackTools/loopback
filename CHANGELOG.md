@@ -146,8 +146,22 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.6.1. Plan mode and permission prompts come to the inbox:
+The Claude Code plugin is 0.8.0. Installing it is all there is to do, then one sign-in, and plan
+mode and permission prompts come to the inbox:
 
+- **It brings Loopback's MCP server.** `claude plugin install loopback --marketplace
+  LoopBackTools/loopback`, then `/mcp` and sign in to `plugin:loopback:loopback`. It connects to the
+  hosted inbox, `https://app.loopback.tools/mcp`, unless its `mcp_url` option names your deployment's
+  MCP server. The server signs in with OAuth only: an `Authorization` header of any kind, even an
+  empty one, turns Claude Code's OAuth sign-in off, so the plugin can't carry a token, and a
+  deployment that gives agents a token (`LOOPBACK_TOKENS`) can't use its server yet.
+- **Its names.** Claude Code names the plugin's server `plugin:loopback:loopback` and its tools
+  `mcp__plugin_loopback_loopback__*`. Every hook that calls Loopback calls that server, and every
+  matcher, the allow list and the session's opening note name its tools so.
+- **From 0.6 and earlier.** Remove the `loopback` server you added yourself (`claude mcp remove
+  loopback --scope user`), then sign in to the plugin's. While yours is there, Claude Code connects it
+  in place of the plugin's wherever both reach the same Loopback, and the hooks reach nothing. A
+  session that starts with it there tells you so, with the command, at whichever scope it is.
 - **Plan mode.** The plan the agent would leave plan mode with is put to you as a review through
   `review_plan`. Your approval lets it go ahead, in the mode you choose. A request for changes sends
   it back to revise.
@@ -197,9 +211,6 @@ The Claude Code plugin is 0.6.1. Plan mode and permission prompts come to the in
   - Stop, to `terminal_answered`: `{ event: "turn", session }`;
   - SubagentStop, StopFailure and TeammateIdle, to `terminal_answered`: `{ event: "subagent_turn",
     session, agent }`.
-- **The server's name.** Every hook that calls Loopback, on PermissionRequest, PermissionDenied,
-  PostToolUse, Stop, StopFailure, SubagentStop and TeammateIdle, calls the MCP server named
-  `loopback`, so add Loopback under that name.
 - **The other hooks.**
   - The session's opening note says only three things: that you answer from the inbox, to reach you
     through Loopback's tools with the project, and how to tell when Loopback isn't connected.
@@ -208,8 +219,9 @@ The Claude Code plugin is 0.6.1. Plan mode and permission prompts come to the in
     Loopback, unless an ask already waits on you in the background: an `ask_question`,
     `request_review`, `request_action` or `update_ask`, as the server lists the tools whose task
     waits on you. An update in the background asks nothing, so it doesn't count.
-- **Self-hosting.** The README gives the two tokens `LOOPBACK_TOKENS` holds for each person, with
-  the agents token for `claude mcp add`.
+- **Self-hosting.** A deployment behind a login installs the plugin with its own `mcp_url`. One
+  behind tokens adds Loopback's MCP server with the agents token, without the plugin, until it can
+  sign agents in with OAuth.
 
 For hosts built on `@loopbacktools/inbox` and `@loopbacktools/app`:
 

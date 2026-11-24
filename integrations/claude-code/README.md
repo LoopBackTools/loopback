@@ -2,8 +2,8 @@
 
 A Claude Code plugin that puts everything the agent needs from you in your Loopback inbox, without
 your having to ask it to: its questions, the plan it would leave plan mode with, and every permission
-prompt. It holds only hooks. The connection to Loopback is Claude Code's own MCP server, which you add
-once, named `loopback`.
+prompt. It brings Loopback's MCP server, which you sign in to once, and the hooks that use it.
+Installing it is all there is to do.
 
 ## The hooks
 
@@ -135,50 +135,54 @@ The plugin and the agent use these tools of Loopback's:
 
 ## Install
 
-Add Loopback's MCP server once, for every project, then install the plugin. The plugin needs no URL,
-token or sign-in, whichever way your deployment's agents sign in:
-
 ```sh
-# A deployment with tokens: with your agents token in LOOPBACK_TOKEN.
-claude mcp add --scope user --transport http loopback https://<your-worker>/mcp \
-  --header "Authorization: Bearer $LOOPBACK_TOKEN"
-# A deployment behind a login: then run /mcp in Claude Code and sign in.
-claude mcp add --scope user --transport http loopback https://<your-deployment>/mcp
-
 claude plugin install loopback --marketplace LoopBackTools/loopback
 ```
 
-**Name the server `loopback`.** Every hook that calls Loopback, on PermissionRequest,
-PermissionDenied, PostToolUse, Stop, StopFailure, SubagentStop and TeammateIdle, calls it on the
-server of that name, and only its
-tools are allowed without asking. Under any other name those hooks quietly do nothing: Claude Code's
-own prompts decide, and an ask the terminal answered first stays open in your inbox for the hour.
-The other hooks name the tools as `mcp__loopback__*`, and recognise a waiting ask by its tool's
-name under any server name.
+Then sign in: run `/mcp` in Claude Code, choose `plugin:loopback:loopback`, and sign in to Loopback
+in your browser. Or sign in from the shell, with `claude mcp login plugin:loopback:loopback`. The
+sign-in is kept in your Claude Code account's credential store, so you sign in once for each
+account. With several accounts, install and sign in once for each, with `CLAUDE_CONFIG_DIR` set to
+that account's directory. The hooks take effect in sessions started afterwards. They need `jq` and
+`git` on your PATH.
 
-Your deployment's `/llms.txt` gives an agent the same steps, written for that deployment, and its
-inbox's _Connect an agent_ page gives them to you. With several Claude Code accounts, run both
-commands once for each, with `CLAUDE_CONFIG_DIR` set to that account's directory. The hooks take
-effect in sessions started afterwards. They need `jq` and `git` on your PATH.
+**Your own deployment.** The plugin connects to Loopback's hosted inbox,
+`https://app.loopback.tools/mcp`, unless you give it your deployment's MCP server in its `mcp_url`
+option:
 
-### Self-hosting: two tokens each
-
-A self-hosted deployment gives each person two tokens in `LOOPBACK_TOKENS`, one for their inbox and
-one for their agents:
-
-```json
-{ "<name>": { "inbox": "<token>", "agents": "<token>" } }
+```sh
+claude plugin install loopback --marketplace LoopBackTools/loopback \
+  --config mcp_url=https://loopback.example.com/mcp
 ```
 
-Generate each with `openssl rand -hex 32`. You sign in to your inbox with the inbox token. Give Claude
-Code the agents token, in `claude mcp add` above, and never the inbox's. Only the inbox token answers
-an ask: the server refuses an agent's reply with 403 `reply.not_a_person`, so an agent can't approve
-its own plan or allow its own tool call.
+Change it later with `/plugin configure loopback@loopback` in Claude Code, or
+`claude plugin configure loopback@loopback --values-stdin` from the shell. The server signs in with
+OAuth only, so your deployment must sign agents in with OAuth: one behind a login does (see "Agents
+sign in with OAuth" in the hosting guide). A deployment that gives agents a token, with
+`LOOPBACK_TOKENS`, can't be reached by the plugin's server yet, as the plugin can't send a token
+without turning Claude Code's OAuth sign-in off for everyone. Its agents connect as any MCP client
+does, with the agents token (see "Connect an agent" in the repository's README), without the plugin.
+
+**The server's name.** Claude Code names the plugin's server `plugin:loopback:loopback`, and its
+tools `mcp__plugin_loopback_loopback__ask_question` and the rest. Every hook that calls Loopback
+calls that server, and only its agent tools are allowed without asking.
+
+**From an earlier version.** Until 0.8.0 the plugin held only hooks, and you added Loopback's MCP
+server yourself, named `loopback`. Remove it, once for each account, then sign in to the plugin's:
+
+```sh
+claude mcp remove loopback --scope user
+```
+
+While yours is there, Claude Code connects it in place of the plugin's server wherever both reach the
+same Loopback, and the hooks, which call the plugin's, reach nothing: plans and permission prompts
+stay in the terminal, and an ask the terminal answered first stays open in your inbox for the hour.
+A session that starts with it there tells you so, and the agent too.
 
 ## Tests
 
-`pnpm test` runs each hook as Claude Code does, with the event's JSON on stdin, in real
-repositories and worktrees. It reads `hooks.json` as Claude Code matches it, to check which tools
+`pnpm test` checks the server the plugin brings, its name and its `mcp_url` option, and runs each
+hook as Claude Code does, with the event's JSON on stdin, in real repositories and worktrees. It reads `hooks.json` as Claude Code matches it, to check which tools
 each permission hook covers. What the hooks that tell Loopback the terminal answered first send is
 filled in as Claude Code fills it, from each event's JSON as it fires in the main agent, a subagent
 and a teammate, and checked against the server's rules for that event. So is the update a blocked

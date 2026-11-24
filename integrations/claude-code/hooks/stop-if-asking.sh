@@ -11,7 +11,7 @@ input=$(cat)
 # A Loopback ask is already waiting on the person in the background: the question has been asked.
 # Its tools are the server's ASKING_OPERATIONS, every one that answers with a task but send_update,
 # whose update asks nothing (test/hooks.test.ts holds this list to them), matched by name, as
-# `server/tool` or `mcp__server__tool`, whatever the server was added as.
+# `server/tool` or `mcp__server__tool`, the plugin's own server's or any other's.
 jq -e '.background_tasks // [] | tostring
 	| test("(/|__)(ask_question|request_review|request_action|update_ask)\\b")' \
 	<<<"$input" >/dev/null && exit 0
@@ -33,6 +33,6 @@ jq -e --arg asks "$asks" '
 	| test($asks; "i")' <<<"$input" >/dev/null || exit 0
 
 project=$(project_of "$input")
-reason="You ended your turn asking the person something in this conversation, but they answer from their Loopback inbox, not this terminal. Put that question to them with Loopback's ask_question tool (mcp__loopback__ask_question, where its MCP server was added as loopback), with any choices you offered as options and project: \"$project\", or use its request_review tool if you are asking them to look at something, or its request_action tool if you need them to do something. If Loopback's tools are not in this session, you may stop."
+reason="You ended your turn asking the person something in this conversation, but they answer from their Loopback inbox, not this terminal. Put that question to them with Loopback's ask_question tool (mcp__plugin_loopback_loopback__ask_question), with any choices you offered as options and project: \"$project\", or use its request_review tool if you are asking them to look at something, or its request_action tool if you need them to do something. If Loopback's tools are not in this session, you may stop."
 
 jq -n --arg reason "$reason" '{ decision: "block", reason: $reason }'

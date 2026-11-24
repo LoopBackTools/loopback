@@ -1,9 +1,10 @@
 /**
- * The three matchers of hooks.json that name Loopback's own tools, generated from the server the
- * plugin is tested against: its agent operations, less the tools that only the plugin's own hooks
- * call. allow-loopback.sh allows them before Claude Code's own check and on the prompt it still
- * shows, from the one list; ask_permission asks for every other tool. Run after a re-vendor of the
- * server:
+ * What hooks.json says of Loopback's server and its tools, generated: the server every `mcp_tool`
+ * hook calls, which is the one the plugin brings, and the three matchers that name its tools, from
+ * the server the plugin is tested against: its agent operations, less the tools that only the
+ * plugin's own hooks call. allow-loopback.sh allows them before Claude Code's own check and on the
+ * prompt it still shows, from the one list; ask_permission asks for every other tool. Run after a
+ * re-vendor of the server:
  *
  *     pnpm hooks:sync
  *
@@ -15,8 +16,18 @@ import { AGENT_OPERATIONS, TASK_OPERATIONS } from "@loopbacktools/server/edge";
 
 interface Entry {
 	matcher: string;
-	hooks: ReadonlyArray<{ type: string; tool?: string; command?: string }>;
+	hooks: ReadonlyArray<{ type: string; server?: string; tool?: string; command?: string }>;
 }
+
+/**
+ * The server the plugin brings, `loopback` in its .mcp.json, by the name Claude Code registers a
+ * plugin's server under, `plugin:<plugin>:<server>` (2.1.331, measured). An `mcp_tool` hook names it
+ * so: by its bare name it reaches nothing ("MCP server 'loopback' not connected").
+ */
+export const SERVER = "plugin:loopback:loopback";
+
+/** The start of the names Claude Code gives its tools: `mcp__plugin_<plugin>_<server>__`. */
+export const TOOL_PREFIX = "mcp__plugin_loopback_loopback__";
 
 interface Config {
 	hooks: Record<string, Array<Entry>>;
@@ -58,10 +69,13 @@ export const agentTools = (text: string): ReadonlyArray<string> => {
 	return Object.keys(AGENT_OPERATIONS).filter((tool) => !hookOnly.includes(tool));
 };
 
-/** The tools' full names, as Claude Code names a server `loopback`'s tool, anchored at both ends. */
-const own = (text: string) => `mcp__loopback__(${agentTools(text).join("|")})$`;
+/** The tools' full names, as Claude Code names the plugin's own server's tools, anchored at the end. */
+const own = (text: string) => `${TOOL_PREFIX}(${agentTools(text).join("|")})$`;
 
-/** Matches exactly Loopback's agent tools: a server named `loopback__x` or `loopback_` is not one. */
+/**
+ * Matches exactly Loopback's agent tools on the plugin's own server: a server named `loopback__x`,
+ * and one the person added as `loopback` themselves, are not it.
+ */
 export const allowMatcher = (text: string) => `^${own(text)}`;
 
 /** Matches every tool but the two the plugin handles itself and Loopback's agent tools. */
@@ -71,9 +85,20 @@ export const askMatcher = (text: string) => `^(?!(ExitPlanMode|AskUserQuestion)$
 const allows = (entry: Entry) =>
 	entry.hooks.some((hook) => hook.command?.endsWith('/allow-loopback.sh"') === true);
 
-/** hooks.json's text with its three matchers as this script prints them; the file's own if they are. */
+/**
+ * hooks.json's text with its server and its three matchers as this script prints them; the file's
+ * own if they are.
+ */
 export const syncMatchers = (text: string): string => {
 	const config = parse(text);
+
+	for (const hook of Object.values(config.hooks)
+		.flat()
+		.flatMap((entry) => entry.hooks)) {
+		if (hook.type === "mcp_tool") {
+			hook.server = SERVER;
+		}
+	}
 
 	for (const entry of config.hooks["PreToolUse"] ?? []) {
 		if (allows(entry)) {

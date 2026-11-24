@@ -240,25 +240,24 @@ pnpm exec cf workers delete loopback-cpu-check
 
 ### Claude Code
 
-Add Loopback's MCP server, for every project, under the name `loopback`, with your own `agents`
-token from `LOOPBACK_TOKENS` in the environment variable `LOOPBACK_TOKEN`. Never give an agent your
-`inbox` token, which answers for you:
+Add Loopback's MCP server, for every project, with your own `agents` token from `LOOPBACK_TOKENS` in
+the environment variable `LOOPBACK_TOKEN`. Never give an agent your `inbox` token, which answers for
+you:
 
 ```sh
 claude mcp add --scope user --transport http loopback https://<your-worker>/mcp \
   --header "Authorization: Bearer $LOOPBACK_TOKEN"
 ```
 
-Then install the plugin, which routes every question the agent has for you to Loopback without your
-having to ask it to. It holds only hooks, so it needs no URL or token:
-
-```sh
-claude plugin install loopback --marketplace LoopBackTools/loopback
-```
-
-[`integrations/claude-code`](integrations/claude-code/README.md) explains what it does. Or let the
-agent do it: every deployment serves `/llms.txt`, which tells an agent how to connect itself to that
-deployment, for the way its agents sign in, and how to use Loopback once it has.
+The Claude Code plugin, which routes every question the agent has for you to Loopback without your
+having to ask it to, can't connect to this deployment yet: it brings its own MCP server, which signs
+in with OAuth only, and a deployment behind tokens has no OAuth sign-in. Don't install it beside the
+server above, whose tools its hooks don't call. A deployment behind a login signs agents in with
+OAuth, and there the plugin is the whole install ("Agents sign in with OAuth" in the
+[hosting guide](docs/hosting.md)). [`integrations/claude-code`](integrations/claude-code/README.md)
+explains what it does. Or let the agent connect itself: every deployment serves `/llms.txt`, which
+tells an agent how to connect to that deployment, for the way its agents sign in, and how to use
+Loopback once it has.
 
 ### Any MCP client
 

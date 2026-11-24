@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { terminalProblem } from "@loopbacktools/contract";
@@ -11,7 +11,9 @@ import {
 	allowMatcher,
 	askMatcher,
 	hookOnlyTools,
+	SERVER,
 	syncMatchers,
+	TOOL_PREFIX,
 } from "../scripts/hook-matchers.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -20,7 +22,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  * real repositories, whose stdout is what Claude Code reads.
  */
 
-const hooksFolder = join(import.meta.dirname, "..", "hooks");
+const pluginFolder = join(import.meta.dirname, "..");
+const hooksFolder = join(pluginFolder, "hooks");
+
+/**
+ * The MCP server the plugin brings, as Claude Code 2.1.331 names a plugin's server and its tools
+ * (measured: `claude mcp list` and a session's tools). Every hook that calls Loopback names the
+ * server so, and every matcher its tools so. Spelled out here, not read from the script, so the
+ * script can't drift from what Claude Code does.
+ */
+const BUNDLED = "plugin:loopback:loopback";
+const OWN = "mcp__plugin_loopback_loopback__";
 
 /**
  * Every tool of Loopback's, as the server the plugin is tested against serves them: the vendored
@@ -42,21 +54,26 @@ interface HookEvent {
 	readonly cwd?: string;
 	readonly hook_event_name?: string;
 	readonly tool_name?: string;
-	readonly tool_input?: {
-		readonly project: string;
-		readonly questions: ReadonlyArray<{ readonly question: string }>;
-	};
+	readonly tool_input?: JsonObject;
 	readonly permission_mode?: string;
 	readonly last_assistant_message?: string;
 	readonly stop_hook_active?: boolean;
 	readonly background_tasks?: ReadonlyArray<{ readonly description: string }>;
 }
 
-/** What a hook printed, parsed, or `undefined` when it printed nothing and let the event through. */
-const run = (hook: string, input: HookEvent): JsonObject | undefined => {
+/**
+ * What a hook printed, parsed, or `undefined` when it printed nothing and let the event through.
+ * `env` is laid over the test's own environment, as Claude Code runs a hook in the session's.
+ */
+const run = (
+	hook: string,
+	input: HookEvent,
+	env: Readonly<Record<string, string>> = {},
+): JsonObject | undefined => {
 	const result = spawnSync("bash", [join(hooksFolder, hook)], {
 		input: JSON.stringify(input),
 		encoding: "utf8",
+		env: { ...process.env, ...env },
 	});
 
 	expect(result.stderr).toBe("");
@@ -118,22 +135,98 @@ describe("the project an ask names", () => {
 	});
 });
 
-const context = (cwd: string) => {
-	const output = run("session-context.sh", { cwd, hook_event_name: "SessionStart" });
-	// SAFETY: session-context.sh answers with hookSpecificOutput's strings.
+/** An account's own config folder, as `CLAUDE_CONFIG_DIR` names one, holding `config` as its `.claude.json`. */
+const account = (config: JsonObject | undefined) => {
+	const folder = mkdtempSync(join(root, "account-"));
+
+	if (config !== undefined) {
+		writeFileSync(join(folder, ".claude.json"), JSON.stringify(config));
+	}
+
+	return folder;
+};
+
+/** What the session-start hook prints in `cwd`, for an account whose config folder is `configDir`. */
+const starting = (cwd: string, configDir = account(undefined)) => {
+	const output = run(
+		"session-context.sh",
+		{ cwd, hook_event_name: "SessionStart" },
+		{ CLAUDE_CONFIG_DIR: configDir },
+	);
+
+	// SAFETY: session-context.sh answers with hookSpecificOutput's strings, and a message beside it.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
 	const hook = output?.["hookSpecificOutput"] as Record<string, string>;
 	expect(hook["hookEventName"]).toBe("SessionStart");
 
-	return hook["additionalContext"] ?? "";
+	return {
+		context: hook["additionalContext"] ?? "",
+		// SAFETY: systemMessage, where the hook prints one, is a string.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hook's output, read as this shape; checking it would add a refusal.
+		message: output?.["systemMessage"] as string | undefined,
+	};
 };
+
+const context = (cwd: string) => starting(cwd).context;
+
+/** A server of the account's own named loopback, as `claude mcp add` writes one. */
+const OWN_SERVER = { type: "http", url: "https://app.loopback.tools/mcp" };
 
 describe("as a session starts", () => {
 	it("tells the agent to reach the person through Loopback's tools, naming the project", () => {
 		const text = context(checkout);
 		expect(text).toContain(`project: "acme"`);
 		expect(text).toContain("Loopback inbox");
-		expect(text).toContain("mcp__loopback__ask_question");
+		expect(text).toContain(`${OWN}ask_question`);
+	});
+
+	it("says nothing more for an account with no server of its own named loopback", () => {
+		const other = { mcpServers: { github: OWN_SERVER, "loopback-old": OWN_SERVER } };
+
+		for (const configDir of [account(undefined), account({}), account(other)]) {
+			const { context: text, message } = starting(checkout, configDir);
+			expect(text).toBe(context(checkout));
+			expect(message).toBeUndefined();
+		}
+	});
+
+	// Claude Code connects one server per deployment, a user's own before a plugin's, so a server the
+	// person added as `loopback` before 0.8.0 leaves out the plugin's, whose name every hook calls
+	// (measured in 2.1.331: "Suppressing plugin MCP server … duplicates manually-configured").
+	it.each([
+		["user", () => ({ mcpServers: { loopback: OWN_SERVER } }), "user"],
+		[
+			"local",
+			(cwd: string) => ({ projects: { [cwd]: { mcpServers: { loopback: OWN_SERVER } } } }),
+			"local",
+		],
+	] as const)(
+		"tells the person and the agent of a server of the account's own named loopback, at %s scope, and how to remove it",
+		(_, config, scope) => {
+			const configDir = account(config(checkout));
+			const { context: text, message } = starting(checkout, configDir);
+
+			expect(message).toBe(
+				`Claude Code has an MCP server of your own named loopback (${scope} scope), from before the Loopback plugin brought its own. Where both reach the same Loopback, Claude Code connects yours and leaves out the plugin's, plugin:loopback:loopback, and Loopback's hooks then reach nothing: plans and permission prompts stay in the terminal. Remove it with \`claude mcp remove loopback --scope ${scope}\`, then sign in to plugin:loopback:loopback with /mcp.`,
+			);
+			expect(text).toBe(
+				`${context(checkout)}\n\nThe person was told this as the session started: ${message}`,
+			);
+		},
+	);
+
+	it("tells of a server named loopback in the project's .mcp.json, at project scope", () => {
+		const project = join(root, "shared");
+		mkdirSync(project);
+		git(project, "init", "--quiet");
+		writeFileSync(
+			join(project, ".mcp.json"),
+			JSON.stringify({ mcpServers: { loopback: OWN_SERVER } }),
+		);
+
+		expect(starting(join(project), account(undefined)).message).toContain(
+			"`claude mcp remove loopback --scope project`",
+		);
 	});
 
 	it("says only what the hook can, leaving when to use each tool to its description", () => {
@@ -186,6 +279,97 @@ describe("every hook that calls Loopback", () => {
 		expect(called.length).toBeGreaterThan(0);
 		expect(called.filter((tool) => !TOOLS.some((name) => name === tool))).toEqual([]);
 	});
+
+	it("calls it on the server the plugin brings, by the name Claude Code gives a plugin's server", () => {
+		const servers = Object.values(config.hooks).flatMap((matchers) =>
+			matchers
+				.flatMap(({ hooks }) => hooks)
+				.filter((hook) => hook["type"] === "mcp_tool")
+				.map((hook) => hook["server"]),
+		);
+
+		expect(servers.length).toBe(called.length);
+		expect(new Set(servers)).toEqual(new Set([BUNDLED]));
+		// The generating script names the server and its tools as Claude Code does.
+		expect([SERVER, TOOL_PREFIX]).toEqual([BUNDLED, OWN]);
+	});
+});
+
+/** The plugin's manifest: the fields these tests read. */
+interface Manifest {
+	readonly name: string;
+	readonly version: string;
+	readonly userConfig: Readonly<Record<string, JsonObject & { readonly default?: string }>>;
+}
+
+// SAFETY: plugin.json is the plugin's own manifest, in Claude Code's shape.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's manifest, read as this shape; checking it would add a refusal.
+const manifest = JSON.parse(
+	readFileSync(join(pluginFolder, ".claude-plugin", "plugin.json"), "utf8"),
+) as Manifest;
+
+// SAFETY: .mcp.json is the plugin's own MCP config, in Claude Code's shape.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the plugin's MCP config, read as this shape; checking it would add a refusal.
+const servers = JSON.parse(readFileSync(join(pluginFolder, ".mcp.json"), "utf8")) as {
+	mcpServers: Record<string, JsonObject>;
+};
+
+/**
+ * An MCP server's config as Claude Code fills it in from the plugin's options: each
+ * `${user_config.KEY}` is the value saved for that option, or its default when none is (measured in
+ * 2.1.331: an option left unset reached `claude mcp list` as its default).
+ */
+const configured = (server: JsonObject, saved: Readonly<Record<string, string>>) => {
+	const filled = JSON.stringify(server).replaceAll(
+		/\$\{user_config\.(\w+)\}/g,
+		(_, key: string) => saved[key] ?? manifest.userConfig[key]?.default ?? "",
+	);
+
+	// SAFETY: filling in keeps the config's shape, and the config is an object.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the filled-in config, an object as it was; checking it would add a refusal.
+	return JSON.parse(filled) as JsonObject;
+};
+
+describe("the MCP server the plugin brings", () => {
+	it("is Loopback's, named loopback, so Claude Code registers it as plugin:loopback:loopback", () => {
+		expect(manifest.name).toBe("loopback");
+		expect(Object.keys(servers.mcpServers)).toEqual(["loopback"]);
+		expect(`plugin:${manifest.name}:loopback`).toBe(BUNDLED);
+		expect(`mcp__plugin_${manifest.name}_loopback__`).toBe(OWN);
+	});
+
+	it("is reached over HTTP at the URL the mcp_url option holds, with no header of its own", () => {
+		// Any Authorization header turns Claude Code's OAuth sign-in off, an empty one too (2.1.331:
+		// "OAuth fallback is disabled when headers.Authorization is set"), so the server carries none.
+		expect(servers.mcpServers["loopback"]).toEqual({
+			type: "http",
+			url: "${user_config.mcp_url}",
+		});
+	});
+
+	it("takes Loopback's hosted inbox unless the person names their own deployment", () => {
+		expect(manifest.userConfig).toEqual({
+			mcp_url: {
+				type: "string",
+				title: expect.any(String),
+				description: expect.stringContaining("/mcp"),
+				default: "https://app.loopback.tools/mcp",
+			},
+		});
+
+		const loopback = servers.mcpServers["loopback"] ?? {};
+		expect(configured(loopback, {})["url"]).toBe("https://app.loopback.tools/mcp");
+		expect(configured(loopback, { mcp_url: "https://loopback.example.com/mcp" })["url"]).toBe(
+			"https://loopback.example.com/mcp",
+		);
+	});
+
+	it("comes with plugin 0.8.0, the version the CHANGELOG gives", () => {
+		const changelog = readFileSync(join(pluginFolder, "..", "..", "CHANGELOG.md"), "utf8");
+
+		expect(manifest.version).toBe("0.8.0");
+		expect(changelog).toContain(`The Claude Code plugin is ${manifest.version}.`);
+	});
 });
 
 /** Whether Claude Code runs a matcher's hooks for a tool, read as its hooks reference says. */
@@ -237,7 +421,7 @@ describe("plan mode and permission prompts", () => {
 		expect(hooksFor("ExitPlanMode")).toEqual([
 			{
 				type: "mcp_tool",
-				server: "loopback",
+				server: BUNDLED,
 				tool: "review_plan",
 				timeout: 3600,
 				input: {
@@ -265,7 +449,7 @@ describe("plan mode and permission prompts", () => {
 		expect(hooksFor(tool)).toEqual([
 			{
 				type: "mcp_tool",
-				server: "loopback",
+				server: BUNDLED,
 				tool: "ask_permission",
 				timeout: 3600,
 				input: {
@@ -285,12 +469,14 @@ describe("plan mode and permission prompts", () => {
 
 	it("asks permission for tools whose names only contain those it leaves out", () => {
 		for (const tool of [
-			"mcp__loopback__x__evil",
-			"mcp__loopback___evil",
+			`${OWN}x__evil`,
+			`${OWN}_evil`,
 			"ExitPlanModeLater",
 			"mcp__x__AskUserQuestion",
-			"mcp__loopback-hosted__ask_question",
-			"mcp__x__mcp__loopback__ask_question",
+			"mcp__plugin_loopback-hosted_loopback__ask_question",
+			`mcp__x__${OWN}ask_question`,
+			// A server the person added as loopback themselves, from before 0.8.0, is someone else's.
+			"mcp__loopback__ask_question",
 		]) {
 			expect(hooksFor(tool).map((hook) => hook["tool"])).toEqual(["ask_permission"]);
 		}
@@ -298,11 +484,12 @@ describe("plan mode and permission prompts", () => {
 
 	it("allows no tool of a server merely named like Loopback, nor the hooks' own three", () => {
 		for (const tool of [
-			"mcp__loopback__x__evil",
-			"mcp__loopback___evil",
-			"mcp__loopback__review_plan",
-			"mcp__loopback__ask_permission",
-			"mcp__loopback__terminal_answered",
+			`${OWN}x__evil`,
+			`${OWN}_evil`,
+			`${OWN}review_plan`,
+			`${OWN}ask_permission`,
+			`${OWN}terminal_answered`,
+			"mcp__loopback__ask_question",
 		]) {
 			expect(hooksFor(tool).map((hook) => hook["tool"])).toEqual(["ask_permission"]);
 		}
@@ -329,24 +516,23 @@ describe("plan mode and permission prompts", () => {
 		expect(syncMatchers(onDisk)).toBe(onDisk);
 	});
 
-	it.each([
-		"mcp__loopback__ask_question",
-		"mcp__loopback__update_ask",
-		"mcp__loopback__create_upload",
-	])("allows Loopback's own %s at once, and never asks the person about it", (tool) => {
-		expect(hooksFor(tool)).toEqual([
-			{
-				type: "command",
-				command: '"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh"',
-				shell: "bash",
-			},
-		]);
-	});
+	it.each([`${OWN}ask_question`, `${OWN}update_ask`, `${OWN}create_upload`])(
+		"allows Loopback's own %s at once, and never asks the person about it",
+		(tool) => {
+			expect(hooksFor(tool)).toEqual([
+				{
+					type: "command",
+					command: '"${CLAUDE_PLUGIN_ROOT}/hooks/allow-loopback.sh"',
+					shell: "bash",
+				},
+			]);
+		},
+	);
 
 	it("allows a Loopback tool with exactly an allow, changing nothing about the call", () => {
 		const input = {
 			hook_event_name: "PermissionRequest",
-			tool_name: "mcp__loopback__ask_question",
+			tool_name: `${OWN}ask_question`,
 			tool_input: { project: "acme", questions: [{ question: "Which port?" }] },
 			permission_mode: "plan",
 		};
@@ -357,24 +543,23 @@ describe("plan mode and permission prompts", () => {
 	});
 
 	it("allows each of Loopback's agent tools before Claude Code's own check, so auto mode's classifier never judges one, and none of the hooks' own three", () => {
-		const allowed = TOOLS.filter((tool) => hooksBefore(`mcp__loopback__${tool}`).length > 0);
+		const allowed = TOOLS.filter((tool) => hooksBefore(`${OWN}${tool}`).length > 0);
 
 		expect(allowed).toEqual(TOOLS.filter((tool) => !HOOK_ONLY.includes(tool)));
 
 		for (const tool of TOOLS) {
-			expect(hooksBefore(`mcp__loopback__${tool}`), tool).toEqual(
-				HOOK_ONLY.includes(tool) ? [] : [ALLOW],
-			);
+			expect(hooksBefore(`${OWN}${tool}`), tool).toEqual(HOOK_ONLY.includes(tool) ? [] : [ALLOW]);
 		}
 	});
 
 	it("allows before the check no tool of a server merely named like Loopback", () => {
 		for (const tool of [
-			"mcp__loopback__x__evil",
-			"mcp__loopback___evil",
-			"mcp__loopback__ask_question_now",
-			"mcp__loopback-hosted__ask_question",
-			"mcp__x__mcp__loopback__ask_question",
+			`${OWN}x__evil`,
+			`${OWN}_evil`,
+			`${OWN}ask_question_now`,
+			"mcp__plugin_loopback-hosted_loopback__ask_question",
+			`mcp__x__${OWN}ask_question`,
+			"mcp__loopback__ask_question",
 		]) {
 			expect(hooksBefore(tool), tool).toEqual([]);
 		}
@@ -388,7 +573,7 @@ describe("plan mode and permission prompts", () => {
 	it("allows before the check with exactly an allow, changing nothing about the call", () => {
 		const input = {
 			hook_event_name: "PreToolUse",
-			tool_name: "mcp__loopback__ask_question",
+			tool_name: `${OWN}ask_question`,
 			tool_input: { project: "acme", questions: [{ question: "Which port?" }] },
 			permission_mode: "auto",
 		};
@@ -440,7 +625,7 @@ const fill = (value: Json, from: JsonObject): Json => {
  */
 const answered = (event: string) => ({
 	type: "mcp_tool",
-	server: "loopback",
+	server: BUNDLED,
 	tool: "terminal_answered",
 	timeout: 10,
 	input: expect.objectContaining({ event }),
@@ -475,7 +660,7 @@ describe("when Claude Code's own prompt answers first", () => {
 		"WebSearch",
 		"Read",
 		"mcp__github__create_pull_request",
-		"mcp__loopback__ask_question",
+		`${OWN}ask_question`,
 	])(
 		"sends nothing after a %s call, ran or failed: no tool's input leaves after it runs",
 		(tool) => {
@@ -701,7 +886,7 @@ describe("when auto mode's classifier blocks a call", () => {
 	 */
 	const UPDATE = {
 		type: "mcp_tool",
-		server: "loopback",
+		server: BUNDLED,
 		tool: "send_update",
 		timeout: 10,
 		input: {
@@ -711,15 +896,12 @@ describe("when auto mode's classifier blocks a call", () => {
 		},
 	};
 
-	it.each([
-		"Bash",
-		"Write",
-		"WebFetch",
-		"mcp__warehouse__drop_table",
-		"mcp__loopback__send_update",
-	])("tells the person in an update when a %s call is blocked", (tool) => {
-		expect(hooksOnBlock(tool)).toEqual([UPDATE]);
-	});
+	it.each(["Bash", "Write", "WebFetch", "mcp__warehouse__drop_table", `${OWN}send_update`])(
+		"tells the person in an update when a %s call is blocked",
+		(tool) => {
+			expect(hooksOnBlock(tool)).toEqual([UPDATE]);
+		},
+	);
 
 	it("never asks Claude Code to retry: each of its hooks calls Loopback, and prints nothing of its own", () => {
 		const hooks = (config.hooks["PermissionDenied"] ?? []).flatMap((entry) => entry.hooks);
@@ -771,11 +953,11 @@ describe("when auto mode's classifier blocks a call", () => {
 			[
 				"Loopback's own update",
 				{
-					tool_name: "mcp__loopback__send_update",
+					tool_name: `${OWN}send_update`,
 					reason: "[Unsanctioned Communication]",
 					more: {
 						tool_input: { project: "acme", title: "main has 2 commits", body: "`2` (7e92fab)." },
-						mcp_server: { name: "loopback", source: "dynamic" },
+						mcp_server: { name: BUNDLED, source: "plugin" },
 					},
 				},
 			],
@@ -859,6 +1041,8 @@ const ASKING_NOTHING = TASK_OPERATIONS.filter(
 const TASK_NAMES = [
 	["a server added as loopback", (tool: string) => `loopback/${tool}`],
 	["a server added under another name", (tool: string) => `inbox/${tool}`],
+	["the plugin's own server", (tool: string) => `${BUNDLED}/${tool}`],
+	["a tool of the plugin's own server, by its full name", (tool: string) => `${OWN}${tool}`],
 	["a tool's full name", (tool: string) => `mcp__loopback__${tool}`],
 	["a tool's full name, under another server name", (tool: string) => `mcp__inbox__${tool}`],
 ] as const;
@@ -892,6 +1076,9 @@ describe("a turn that ends", () => {
 		}
 
 		expect(toolsIn(reason)).toEqual(["ask_question", "request_review", "request_action"]);
+		// By the name the plugin's own server gives it, and no other server's.
+		expect(reason).toContain(`(${OWN}ask_question)`);
+		expect(reason).not.toContain("mcp__loopback__");
 	});
 
 	it.each([
