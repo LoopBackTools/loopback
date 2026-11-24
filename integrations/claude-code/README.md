@@ -18,6 +18,24 @@ once, named `loopback`.
   `ask_question`, `request_review`, `request_action` or `update_ask`, the tools whose task waits on
   you, as Loopback's server lists them. An update in the background asks you nothing, so it doesn't
   count.
+- **When Loopback can't take a call, the plugin steps aside until it can again.** When the agent's
+  call of one of Loopback's tools is refused (out of asks, say), finds you signed out, can't reach
+  Loopback, or times out, Claude Code then behaves as if the plugin weren't installed: its question
+  prompt asks you in the terminal, and a turn that ends with a question ends there. The next call
+  that goes through brings Loopback back, and every question goes to it again. Any other failure,
+  such as an argument a tool refuses, changes nothing.
+  - **Before the agent has called any of Loopback's tools** in a session, as in one signed out from
+    the start, which has none, the question prompt is turned away once, saying to make the same call
+    again if Loopback's tools aren't there: the same call within ten minutes reaches the terminal's
+    prompt. A turn that ends with a question is sent back once, saying to stop again then.
+  - **Signed out, Claude Code still shows a line** such as "Stop hook failed" for a hook that calls
+    Loopback itself, such as the one that closes the asks the terminal answered as a turn ends. The
+    call never reaches Loopback, so neither the plugin nor Loopback's server can take the line away:
+    sign in again with `/mcp` to end it.
+  - **What it keeps.** After each call of Loopback's tools, a hook keeps whether Loopback took it, on
+    this machine alone: one word in a file of the session's, in the plugin's data folder. It sends
+    nothing, never fails the call and prints nothing. A session's file a day old is removed as a
+    session starts; a younger one may be a session still running.
 - **Plan mode.** When the agent would leave plan mode, its plan comes to you as a review, through
   `review_plan`:
   - **Approve it**, and the agent goes ahead with the plan as you approved it. Your comment and notes
@@ -183,4 +201,7 @@ each permission hook covers. What the hooks that tell Loopback the terminal answ
 filled in as Claude Code fills it, from each event's JSON as it fires in the main agent, a subagent
 and a teammate, and checked against the server's rules for that event. So is the update a blocked
 call sends, from PermissionDenied's JSON for a command, another server's tool, Loopback's own and a
-subagent's call, against the server's rules for `send_update`.
+subagent's call, against the server's rules for `send_update`. The hook that keeps whether Loopback
+took a call runs after each way a call fails when Loopback can't take it, in the words Claude Code
+passes a hook, and after other failures and calls that go through; the question prompt's and the
+turn's hooks run in each state it keeps.
