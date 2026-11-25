@@ -6,10 +6,11 @@ import type { JsonObject } from "./json.js";
 /**
  * The plugin's mod: what Claude Code does that the settings hooks beside it can't follow. It turns
  * Claude Code's own question to Loopback's ask_question, tells Loopback what the terminal answered, and
- * sends back a turn that ends by asking the person in the conversation. It decides nothing for the
- * person, holds no turn, and prints one line, once, for each reason Loopback can't take a call. What
- * waits for the person, a plan or a permission, is a settings hook's (hooks.json), as Claude Code shows
- * its own prompt beside one, and hides it behind a permission a mod asks for.
+ * sends back a turn that ends by asking the person in the conversation, but not one they typed at the
+ * terminal, where they are. It decides nothing for the person, holds no turn, and prints one line, once,
+ * for each reason Loopback can't take a call. What waits for the person, a plan or a permission, is a
+ * settings hook's (hooks.json), as Claude Code shows its own prompt beside one, and hides it behind a
+ * permission a mod asks for.
  */
 
 /** The plugin's MCP server, by its key in .mcp.json. */
@@ -72,6 +73,8 @@ interface Session {
 	readonly redirected: Set<string>;
 	/** Whether the main agent's turn is one the mod sent back. */
 	sentBack: boolean;
+	/** Whether the person is typing at the terminal: theirs is the prompt the main agent's turn follows. */
+	typed: boolean;
 }
 
 /**
@@ -207,6 +210,7 @@ export function register(on: On) {
 		asked: false,
 		redirected: new Set(),
 		sentBack: false,
+		typed: false,
 	};
 
 	on("session.end", async (_, e, next) => {
@@ -214,8 +218,22 @@ export function register(on: On) {
 		session.redirected.clear();
 		session.asked = false;
 		session.sentBack = false;
+		session.typed = false;
 
 		return await next(e);
+	});
+
+	// A prompt the person typed at the terminal, starting a turn or over a running one, says they are there.
+	// One from anywhere else that starts a turn, as a reply from Loopback does, says they aren't known to be;
+	// one delivered into a running turn says nothing of who started it.
+	on("prompt.submit", async (_, e, next) => {
+		const entered = await next(e);
+
+		if (entered.drop === undefined && (e.origin.kind === "composer" || e.turnId === undefined)) {
+			session.typed = e.origin.kind === "composer";
+		}
+
+		return entered;
 	});
 
 	// The tools that put a question to the person, the server's ASKING_OPERATIONS, whichever server's
@@ -279,7 +297,14 @@ export function register(on: On) {
 			return await next(e);
 		}
 
-		const asking = e.reason === "answer" && !session.asked && !session.sentBack && asks(e.answer);
+		// Someone typing at the terminal is asked there, in the conversation they are having.
+		const asking =
+			e.reason === "answer" &&
+			!session.typed &&
+			!session.asked &&
+			!session.sentBack &&
+			asks(e.answer);
+
 		session.asked = false;
 		session.sentBack = false;
 		void endTurn($, session, asking);

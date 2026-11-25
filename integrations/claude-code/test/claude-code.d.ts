@@ -54,6 +54,24 @@ export interface ToolCheckResult {
 	readonly reason?: string;
 }
 
+/** Where a prompt came from; `composer` is the person's own Enter at the terminal. */
+export interface PromptOrigin {
+	readonly kind: string;
+}
+
+export interface PromptSubmitInput {
+	readonly text: string;
+	/** The turn it was typed over or delivered into, when one was running. */
+	readonly turnId?: string;
+	readonly origin: PromptOrigin;
+}
+
+/** The prompt that entered, or why it didn't. */
+export interface PromptSubmitResult {
+	readonly text?: string;
+	readonly drop?: string;
+}
+
 export interface TurnCompleteInput {
 	readonly answer: string;
 	readonly reason: "answer" | "aborted" | "refusal" | "error";
@@ -67,6 +85,10 @@ export interface Line {
 
 /** Each event the mod hears: what it carries, and what its hooks answer. */
 export interface Events {
+	readonly "prompt.submit": {
+		readonly input: PromptSubmitInput;
+		readonly result: PromptSubmitResult;
+	};
 	readonly "session.end": { readonly input: { readonly reason: string }; readonly result: Line };
 	readonly "tool.call": { readonly input: ToolCallInput; readonly result: ToolCallResult };
 	readonly "tool.check": { readonly input: ToolCheckInput; readonly result: ToolCheckResult };

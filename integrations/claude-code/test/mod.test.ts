@@ -9,6 +9,7 @@ import type {
 	McpConnectResult,
 	McpToolResult,
 	On,
+	PromptSubmitResult,
 	ToolCallInput,
 	ToolCallResult,
 	TurnCompleteInput,
@@ -136,6 +137,7 @@ const load = (answers: Answers = {}) => {
 	};
 
 	const hooks: Hooks = {
+		"prompt.submit": [],
 		"session.end": [],
 		"tool.call": [],
 		"tool.check": [],
@@ -197,6 +199,14 @@ const load = (answers: Answers = {}) => {
 			await settled();
 
 			return result;
+		},
+		/** A prompt entering, from `kind`, over or into a running turn where `turnId` names one. */
+		prompt: (kind: string, turnId?: string, entered: PromptSubmitResult = { text: "Go on." }) => {
+			const prompt = { text: "Go on.", origin: { kind } };
+
+			return fire("prompt.submit", turnId === undefined ? prompt : { ...prompt, turnId }, () =>
+				Promise.resolve(entered),
+			);
 		},
 		end: () => fire("session.end", { reason: "clear" }, () => Promise.resolve(CORE)),
 	};
@@ -606,6 +616,79 @@ describe("a turn that ends asking the person in the conversation", () => {
 		expect(mod.printed).toEqual([]);
 		// It is still told, as an ask of the agent's may be there.
 		expect(mod.answered()).toMatchObject([{ event: "turn" }]);
+	});
+
+	it("is let end when the person typed it at the terminal, where they are", async () => {
+		const mod = load();
+		expect(await mod.prompt("composer")).toEqual({ text: "Go on." });
+		await mod.turn(ASKING);
+		expect(mod.submitted).toEqual([]);
+		// Loopback is still told it ended, as an ask of the agent's may be there.
+		expect(mod.answered()).toMatchObject([{ event: "turn" }]);
+	});
+
+	it.each([
+		"task-notification",
+		"bridge",
+		"sdk",
+		"peer",
+		"scheduled-trigger",
+		"plugin",
+		"unclassified",
+		"one Claude Code adds later",
+	])("is sent back when %s started it", async (kind) => {
+		const mod = load();
+		await mod.prompt(kind);
+		await mod.turn(ASKING);
+		expect(mod.submitted).toHaveLength(1);
+	});
+
+	it("is sent back when no prompt started it that the mod heard of", async () => {
+		const mod = load();
+		await mod.turn(ASKING);
+		expect(mod.submitted).toHaveLength(1);
+	});
+
+	it("is sent back once a reply from Loopback starts one, after turns they typed", async () => {
+		const mod = load();
+		await mod.prompt("composer");
+		await mod.turn(ASKING);
+		await mod.prompt("task-notification");
+		await mod.turn(ASKING);
+		expect(mod.submitted).toHaveLength(1);
+	});
+
+	it("is let end when they typed it and a reply from Loopback came into it", async () => {
+		const mod = load();
+		await mod.prompt("composer");
+		await mod.prompt("task-notification", "t1");
+		await mod.turn(ASKING);
+		expect(mod.submitted).toEqual([]);
+	});
+
+	it("is let end when they typed over it, and the one that starts is too", async () => {
+		const mod = load();
+		await mod.prompt("task-notification");
+		await mod.prompt("composer", "t1");
+		await mod.turn(ASKING);
+		await mod.turn(ASKING);
+		expect(mod.submitted).toEqual([]);
+	});
+
+	it("is sent back when what they typed was dropped, and so started nothing", async () => {
+		const mod = load();
+		await mod.prompt("task-notification");
+		await mod.prompt("composer", undefined, { drop: "blocked" });
+		await mod.turn(ASKING);
+		expect(mod.submitted).toHaveLength(1);
+	});
+
+	it("is sent back in the session after one they typed in", async () => {
+		const mod = load();
+		await mod.prompt("composer");
+		await mod.end();
+		await mod.turn(ASKING);
+		expect(mod.submitted).toHaveLength(1);
 	});
 
 	it("is let end on a statement", async () => {

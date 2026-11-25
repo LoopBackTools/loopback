@@ -18,7 +18,8 @@ hooks module Claude Code runs as part of itself (2.1.287 or later). Installing i
   as when `ask_question` failed, asks you in the terminal. Claude Code shows a question turned away as
   an error, and the agent takes one more step to ask it in Loopback.
 - **A turn that ends with a question in the conversation** is sent back once, to ask it through
-  Loopback, while Loopback takes asks. A turn that put a question to you, in Loopback or in the
+  Loopback, while Loopback takes asks. One you typed at the terminal isn't: you are there, so the question
+  waits for you in the conversation. A turn that put a question to you, in Loopback or in the
   terminal's prompt, is left alone: an `ask_question`, `request_review`, `request_action` or
   `update_ask`, as Loopback's server lists them. An update asks you nothing, so it doesn't count.
 - **When Loopback can't take a call, the plugin says so and steps aside.** It prints one line, once in
