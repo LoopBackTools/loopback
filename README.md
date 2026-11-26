@@ -120,10 +120,10 @@ LOOPBACK_TOKENS={"owner":{"inbox":"<token>","agents":"<token>"},"ada":{"inbox":"
 
 Each person's asks are kept apart, in a store of their own: their agents' asks are theirs, and no
 one else sees one until they share it, with everyone or with groups of the people `LOOPBACK_TOKENS`
-names, which any of them can make. Whoever it is shared with can ask back on it, and answer it only
-if its asker lets them decide. Only the inbox token answers, shares or changes a group: an agent's
-is refused with 403 `reply.not_a_person`, so an agent can't approve its own plan or allow its own
-tool call. A map Loopback can't
+names, which any of them can make from Groups in the inbox's account menu. Whoever it is shared with
+can ask back on it, and answer it only if its asker lets them decide. Only the inbox token answers,
+shares or changes a group: an agent's is refused with 403 `reply.not_a_person`, so an agent can't
+approve its own plan or allow its own tool call. A map Loopback can't
 trust (empty, a person without both tokens, a token under 32 characters, one character repeated, a
 person's two tokens the same, or two people sharing one) is refused before anything is deployed,
 naming the person and never the token.

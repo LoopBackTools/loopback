@@ -33,7 +33,10 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   `GET /api/v1/people` lists: everyone `LOOPBACK_TOKENS` names, or no one behind a login), and those
   it is shared with can ask back on it, and decide it when its asker lets them. Every call on one
   ask names its owner, `?owner=<person>`, as the asks the API answers with do; the inbox follows two
-  event feeds, its person's own (`feed=own`) and the workspace's (`feed=workspace`).
+  event feeds, its person's own (`feed=own`) and the workspace's (`feed=workspace`). Groups opens
+  from the inbox's account menu, beside Sign out: the workspace's groups at `/w/default/groups`, and
+  each group's page, with Add people, Remove beside each name, Rename and Remove group. Behind a
+  login, which lists no one up front, the page says there is no list of people to put in a group.
 - **The edge is generated from the contract.** The agent's operations are declared in the TypeSpec
   contract, at revision 4, and the edge's routes and MCP tools are generated from it. Event tickets
   and upload addresses carry the workspace and the store, in three parts:
