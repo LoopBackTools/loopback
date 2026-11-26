@@ -93,11 +93,14 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  442e9e5 and loopback-ui's at 5926587, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.g442e9e5`, `0.8.0-dev.0.r4.g5926587`).
+  b2c40df and loopback-ui's at 15d6a41, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.gb2c40df`, `0.8.0-dev.0.r4.g15d6a41`).
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
-  when another ask is answered or dismissed meanwhile. The plugin's plan reviews and permission
+  when another ask is answered or dismissed meanwhile. An ask's owner shares it from its Share
+  control, with the workspace or with groups, and says whether they can answer it or only see it and
+  ask back; one shared with you that you can only see waits under "Waiting on others", and neither
+  counts nor notifies. The plugin's plan reviews and permission
   prompts name their session's folder again, and the server names the project from it.
 - **A login's tokens must carry an `exp`.** The JWT gate refuses a token without one, so a login
   that issued none stops working until it does.
