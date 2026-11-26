@@ -1,6 +1,7 @@
 import { EVENTS_PROTOCOL, TICKET_PROTOCOL_PREFIX } from "@loopbacktools/contract";
 // oxlint-disable-next-line import-x/no-namespace -- every export of the server's /core, to find each store it has among them.
 import * as core from "@loopbacktools/server/core";
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { DurableObject } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 // oxlint-disable-next-line import-x/no-namespace -- every export of the Worker, to compare with /core's.
@@ -213,6 +214,28 @@ describe("the Worker", () => {
 		// An agent's asks are its person's: a link to one names them as its owner.
 		const ask = await client.callTool({ name: "open_inbox", arguments: { askId: "ask-1" } });
 		expect(textOf(ask)).toBe(`${ORIGIN}/w/default/asks/ask-1?owner=owner`);
+		await client.close();
+	});
+
+	it("lists the server's skills by name to a fresh client on 2026-07-28, each SKILL.md as its entry says", async () => {
+		const client = await connect({ client: { versionNegotiation: { mode: "auto" } } });
+		// Claude Code asks for a server's skills only on a connection that negotiated 2026-07-28.
+		expect(client.getNegotiatedProtocolVersion()).toBe("2026-07-28");
+
+		const skills = new SkillsClient(client);
+		expect(skills.supported).toBe(true);
+
+		const { skills: listed, invalid } = await skills.list();
+		expect(invalid).toEqual([]);
+		expect(listed.map((skill) => skill.frontmatter.name).toSorted()).toEqual([
+			"handoff",
+			"release",
+		]);
+
+		// Its size, its digest and its frontmatter, each checked against the entry: a mismatch throws.
+		const files = await Promise.all(listed.map(async (skill) => skills.read(skill)));
+		expect(files.map((file) => file.verified)).toEqual([true, true]);
+
 		await client.close();
 	});
 });
