@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TerminalAnsweredInput } from "@loopbacktools/contract/schema";
+import { SessionProjectInput, TerminalAnsweredInput } from "@loopbacktools/contract/schema";
 import { AGENT_OPERATIONS, ASKING_OPERATIONS } from "@loopbacktools/server/edge";
 import type {
 	EngineInterface,
@@ -351,6 +351,9 @@ const ASKED = { tool: "AskUserQuestion", questions: QUESTIONS };
 
 /** terminal_answered's input as the server's schema reads it, refusing any field it doesn't take. */
 const decode = Schema.decodeUnknownExit(TerminalAnsweredInput, { onExcessProperty: "error" });
+
+/** session_project's input as the server's schema reads it, refusing any field it doesn't take. */
+const decodeNamed = Schema.decodeUnknownExit(SessionProjectInput, { onExcessProperty: "error" });
 
 /** Lets every wait the mod has begun run out. */
 const runOut = async (mod: ReturnType<typeof load>) => {
@@ -884,6 +887,23 @@ describe("what the mod sends", () => {
 
 		for (const sent of mod.answered()) {
 			expect(Exit.isSuccess(decode(sent)), JSON.stringify(sent)).toBe(true);
+		}
+	});
+
+	it("fits the server's schema for session_project", async () => {
+		const named: Array<unknown> = [];
+
+		for (const start of [checkout, worktree, subagent, submodule, loose]) {
+			const mod = load({ root: () => Promise.resolve(start) });
+			await mod.checked("Bash", undefined, ASK);
+			await mod.checked("Edit", "a1", ASK);
+			named.push(...mod.named());
+		}
+
+		expect(named).toHaveLength(5);
+
+		for (const sent of named) {
+			expect(Exit.isSuccess(decodeNamed(sent)), JSON.stringify(sent)).toBe(true);
 		}
 	});
 
