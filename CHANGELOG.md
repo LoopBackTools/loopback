@@ -96,15 +96,17 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  14b06f6 and loopback-ui's at 6e41d3e, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.g14b06f6`, `0.8.0-dev.0.r4.g6e41d3e`).
+  9bd6cf3 and loopback-ui's at aa206f6, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.g9bd6cf3`, `0.8.0-dev.0.r4.gaa206f6`).
   The MCP server serves two skills, `handoff` and `release`, which Claude Code lists as
   `/plugin_loopback_loopback:handoff` and `/plugin_loopback_loopback:release`. The person hears of
   every call auto mode blocks, their asks paused or not, and its update is marked blocked. A review
   draws an image as wide as its card, and a checklist item's long detail wraps under its words.
   A task's check is held up to 30 s on a socket to your store, and ends the moment you reply: nothing
   is written while an agent waits, and no alarm is set. Search writes nothing either: it reads your
-  newest 20,000 threads as it looks, matching whole words, case and accents aside, newest first.
+  newest 20,000 threads as it looks, keeping those that hold every word you search for, as whole
+  words, case and accents aside, newest first. An agent shows waiting only while it is connected, or
+  for the few minutes after a restart it can't be seen, and the inbox stops showing it then.
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
   when another ask is answered or dismissed meanwhile. An ask's owner shares it from its Share
