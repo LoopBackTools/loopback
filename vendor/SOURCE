@@ -1,2 +1,2 @@
-loopback-server 9bd6cf39840bc7590ee8bc4a0349cabb75a2c0f2 { version: "0.8.0-dev.0.r4.g9bd6cf3", commit: "9bd6cf39840bc7590ee8bc4a0349cabb75a2c0f2", manifest: "cfe4460c51fd9a96653222cf81d76ce8d6e1fd4b2cf3929564b7a914f048b274" }
-loopback-ui aa206f6addabbe0eae18ae11f8b32a7459e9dbf0 { version: "0.8.0-dev.0.r4.gaa206f6", commit: "aa206f6addabbe0eae18ae11f8b32a7459e9dbf0", manifest: "2d0faf66b7e9fd4dfefad24d7daa36674a144312babdfc85eaf423f04e6cc79b" }
+loopback-server 4f563ae3fa142ff1fdabd9831438b2aacbf3a417 { version: "0.8.0-dev.0.r4.g4f563ae", commit: "4f563ae3fa142ff1fdabd9831438b2aacbf3a417", manifest: "6308bd3b0855f0396ad42edd6ce81202d71de2d528c34e7d0a6577acff073691" }
+loopback-ui 473d9cc9238dd553f61b339281fd9c4c78a0471c { version: "0.8.0-dev.0.r4.g473d9cc", commit: "473d9cc9238dd553f61b339281fd9c4c78a0471c", manifest: "1d936504192b63d9265940a2f3d40b501058f4e6afd7db1f00fae421ef50c90d" }
