@@ -77,10 +77,15 @@ export const reply = (ask: AskRef, body: Reply, token: string = TOKENS.owner.inb
 
 /**
  * An MCP client connected to the Worker's `/mcp`, as an agent connects, with the owner's agents token
- * unless another, waiting on each call.
+ * unless another, waiting on each call, made with `client`'s options if given.
  */
-export const connect = async (options: { readonly token?: string } = {}) => {
-	const client = new Client({ name: "loopback-test", version: "1.0.0" });
+export const connect = async (
+	options: {
+		readonly token?: string;
+		readonly client?: ConstructorParameters<typeof Client>[1];
+	} = {},
+) => {
+	const client = new Client({ name: "loopback-test", version: "1.0.0" }, options.client);
 	await client.connect(
 		new StreamableHTTPClientTransport(new URL(`${ORIGIN}/mcp`), {
 			fetch: (url, init) => fetchWorker(String(url), init),

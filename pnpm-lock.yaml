@@ -104,11 +104,11 @@ catalogs:
       version: 5.0.5
 
 overrides:
-  '@loopbacktools/contract': file:./vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz
-  '@loopbacktools/server': file:./vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz
-  '@loopbacktools/client': file:./vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz
-  '@loopbacktools/inbox': file:./vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g2863f63.tgz
-  '@loopbacktools/app': file:./vendor/loopbacktools-app-0.8.0-dev.0.r4.g2863f63.tgz
+  '@loopbacktools/contract': file:./vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz
+  '@loopbacktools/server': file:./vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz
+  '@loopbacktools/client': file:./vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz
+  '@loopbacktools/inbox': file:./vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g6b3dd96.tgz
+  '@loopbacktools/app': file:./vendor/loopbacktools-app-0.8.0-dev.0.r4.g6b3dd96.tgz
 
 importers:
 
@@ -121,17 +121,17 @@ importers:
         specifier: 'catalog:'
         version: 4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0)
       '@loopbacktools/app':
-        specifier: file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g2863f63.tgz
-        version: file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g2863f63.tgz(59c03ff073145cf4d7530086c645bd3b)
+        specifier: file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g6b3dd96.tgz
+        version: file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g6b3dd96.tgz(54aac20a0ca0b63f889125544e5b5273)
       '@loopbacktools/client':
-        specifier: file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz
-        version: file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+        specifier: file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz
+        version: file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       '@loopbacktools/inbox':
-        specifier: file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g2863f63.tgz
-        version: file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g2863f63.tgz(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+        specifier: file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g6b3dd96.tgz
+        version: file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g6b3dd96.tgz(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@loopbacktools/server':
-        specifier: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz
-        version: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+        specifier: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz
+        version: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       effect:
         specifier: 'catalog:'
         version: 4.1.4
@@ -161,8 +161,8 @@ importers:
         specifier: 'catalog:'
         version: 5.20261030.1
       '@loopbacktools/contract':
-        specifier: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz
-        version: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+        specifier: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz
+        version: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.4.0
@@ -230,11 +230,11 @@ importers:
   integrations/claude-code:
     devDependencies:
       '@loopbacktools/contract':
-        specifier: file:../../vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz
-        version: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+        specifier: file:../../vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz
+        version: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       '@loopbacktools/server':
-        specifier: file:../../vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz
-        version: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+        specifier: file:../../vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz
+        version: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
@@ -917,28 +917,28 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@loopbacktools/app@file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g2863f63.tgz':
-    resolution: {integrity: sha512-F7/VUy8jQJYieJtwHapowCl0vtLkm8nQMICRs0txd5tQt3jRf+G4xBrwaItkCXgpXuH/9tGhGTbU1p7Twtpccg==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g2863f63.tgz}
-    version: 0.8.0-dev.0.r4.g2863f63
+  '@loopbacktools/app@file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g6b3dd96.tgz':
+    resolution: {integrity: sha512-EmTowiNCiYPXZ5h5x1IC7e7gpXxdg/xWi7CTYA/R5MfaebnuWeRvbIljf+4D2CoP81An0LpCE+iM7OvrCfnKew==, tarball: file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g6b3dd96.tgz}
+    version: 0.8.0-dev.0.r4.g6b3dd96
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
       '@effect/atom-react': ^4.1.4
-      '@loopbacktools/client': 0.8.0-dev.0.r4.g90d72a8
-      '@loopbacktools/inbox': ^0.8.0-dev.0.r4.g2863f63
+      '@loopbacktools/client': 0.8.0-dev.0.r4.g5910d6e
+      '@loopbacktools/inbox': ^0.8.0-dev.0.r4.g6b3dd96
       effect: ^4.1.4
       react: ^19.2.0
       react-dom: ^19.2.0
       react-router: ^8.3.0
 
-  '@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz':
-    resolution: {integrity: sha512-jutICrIEL8YoSvwDP2NjMo1oGIXG/IroZWgjXh5F08zNyd3AjOUH8NKg6NFgQSowXdzJaF2lenRBuDsFD9rdrg==, tarball: file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz}
-    version: 0.8.0-dev.0.r4.g90d72a8
+  '@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz':
+    resolution: {integrity: sha512-c4M9Ghe8moyGmpeqfGFiNNJrJNvOVb1VBPeWU6cJ2zoQPit7Vv+rWdvL7u1IxR3rJW7u970PB06O1yOTa+8aDQ==, tarball: file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz}
+    version: 0.8.0-dev.0.r4.g5910d6e
     peerDependencies:
       effect: ^4.1.4
 
-  '@loopbacktools/contract@file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz':
-    resolution: {integrity: sha512-44HdDWmOVEeGwkLOUSpmMyI5ZrqyfDYUS++XIYb0HK3H5errfxe7bfBNhYe5Iqyb+VleaJTnST6b00QX9GMAWA==, tarball: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz}
-    version: 0.8.0-dev.0.r4.g90d72a8
+  '@loopbacktools/contract@file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz':
+    resolution: {integrity: sha512-bXtwA0Tg7NqDNkFA6La/kweq7WE3yh4ednTtmTzPWEgdDepZO84BzaLn79w6xeBZaDChBYRJK9QxPyQ2pgrzbA==, tarball: file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz}
+    version: 0.8.0-dev.0.r4.g5910d6e
     peerDependencies:
       '@typespec/compiler': ^1.17.0
       '@typespec/http': ^1.17.0
@@ -955,20 +955,20 @@ packages:
       '@typespec/versioning':
         optional: true
 
-  '@loopbacktools/inbox@file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g2863f63.tgz':
-    resolution: {integrity: sha512-MXAEANNYXt9lr8ax1Z6KHQbb80FGku8mRegDzc6EISm1NcgPMEC+Pa/LSXpHATup7n9RGoSa/s4FSaemOSipWQ==, tarball: file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g2863f63.tgz}
-    version: 0.8.0-dev.0.r4.g2863f63
+  '@loopbacktools/inbox@file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g6b3dd96.tgz':
+    resolution: {integrity: sha512-KvjtEWE9sG1eY/rOAsOV6qg0ML360vk0kRD55dj/Blj3GIp50y11QrOYiFMSBdxPDA68FxCNgOSAnsBvAfqCfg==, tarball: file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g6b3dd96.tgz}
+    version: 0.8.0-dev.0.r4.g6b3dd96
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
       '@effect/atom-react': ^4.1.4
-      '@loopbacktools/client': 0.8.0-dev.0.r4.g90d72a8
+      '@loopbacktools/client': 0.8.0-dev.0.r4.g5910d6e
       effect: ^4.1.4
       react: ^19.2.0
       react-dom: ^19.2.0
 
-  '@loopbacktools/server@file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz':
-    resolution: {integrity: sha512-x3KV5YpPHjjX780L8rnZHz0CoGRNzsnhy5iM+IwJG4fCJ7VY+bwhrFrRLegGExQHVGHEE/mFuKKwD+DjQW9mYA==, tarball: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz}
-    version: 0.8.0-dev.0.r4.g90d72a8
+  '@loopbacktools/server@file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz':
+    resolution: {integrity: sha512-HPz3l2QGMIqTK2B9YHmqZ4flEbGfJ9mxpaAgiKN3IoCMsTexvsvLkTPaVtnOqmyh6HAG3edd0bDs5uOXjKe+ew==, tarball: file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz}
+    version: 0.8.0-dev.0.r4.g5910d6e
     peerDependencies:
       effect: ^4.1.4
 
@@ -3213,10 +3213,6 @@ packages:
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
-  stemmer@2.0.1:
-    resolution: {integrity: sha512-bkWvSX2JR4nSZFfs113kd4C6X13bBBrg4fBKv2pVdzpdQI2LA5pZcWzTFNdkYsiUNl13E4EzymSRjZ0D55jBYg==}
-    hasBin: true
-
   stringify-entities@4.0.4:
     resolution: {integrity: sha512-IwfBptatlO+QCJUo19AqvrPNqlVMpW9YEL2LIVY+Rpv2qsjCGxaDLNRgeGsQWJhfItebuJhsGSLjaBbNSQ+ieg==}
 
@@ -4068,21 +4064,21 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@loopbacktools/app@file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g2863f63.tgz(59c03ff073145cf4d7530086c645bd3b)':
+  '@loopbacktools/app@file:vendor/loopbacktools-app-0.8.0-dev.0.r4.g6b3dd96.tgz(54aac20a0ca0b63f889125544e5b5273)':
     dependencies:
       '@cloudflare/kumo': 2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@effect/atom-react': 4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0)
-      '@loopbacktools/client': file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
-      '@loopbacktools/inbox': file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g2863f63.tgz(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+      '@loopbacktools/client': file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
+      '@loopbacktools/inbox': file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g6b3dd96.tgz(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       effect: 4.1.4
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-router: 8.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)':
+  '@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)':
     dependencies:
-      '@loopbacktools/contract': file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+      '@loopbacktools/contract': file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       effect: 4.1.4
     transitivePeerDependencies:
       - '@typespec/compiler'
@@ -4090,15 +4086,15 @@ snapshots:
       - '@typespec/openapi'
       - '@typespec/versioning'
 
-  '@loopbacktools/contract@file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)':
+  '@loopbacktools/contract@file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)':
     dependencies:
       effect: 4.1.4
 
-  '@loopbacktools/inbox@file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g2863f63.tgz(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
+  '@loopbacktools/inbox@file:vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g6b3dd96.tgz(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
       '@cloudflare/kumo': 2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@effect/atom-react': 4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0)
-      '@loopbacktools/client': file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+      '@loopbacktools/client': file:vendor/loopbacktools-client-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@viz-js/viz': 3.31.0
       effect: 4.1.4
@@ -4111,17 +4107,16 @@ snapshots:
       remark-gfm: 4.0.1(supports-color@10.2.2)
       remark-parse: 11.0.0(supports-color@10.2.2)
       remark-rehype: 11.1.2
-      stemmer: 2.0.1
       unified: 11.0.5
     transitivePeerDependencies:
       - '@types/react'
       - supports-color
 
-  '@loopbacktools/server@file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)':
+  '@loopbacktools/server@file:vendor/loopbacktools-server-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)':
     dependencies:
       '@effect/sql-sqlite-do': 4.1.4(effect@4.1.4)
       '@hono/zod-validator': 0.9.1(hono@4.13.14)(zod@4.6.7)
-      '@loopbacktools/contract': file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g90d72a8.tgz(effect@4.1.4)
+      '@loopbacktools/contract': file:vendor/loopbacktools-contract-0.8.0-dev.0.r4.g5910d6e.tgz(effect@4.1.4)
       '@modelcontextprotocol/server': 2.4.0
       effect: 4.1.4
       hono: 4.13.14
@@ -6446,8 +6441,6 @@ snapshots:
   space-separated-tokens@2.0.2: {}
 
   std-env@4.3.0: {}
-
-  stemmer@2.0.1: {}
 
   stringify-entities@4.0.4:
     dependencies:

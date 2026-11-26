@@ -213,9 +213,11 @@ takes its ports:
    `admin` or `member`, and `as` is `"person"` for the person's own credential and `"agent"` for any
    credential that must not answer, as an agent's must not: the edge refuses every answer, snooze,
    archive, share and group change from an `"agent"` credential before it calls the core. It passes
-   the core the caller, `{ space, actor, role, freshUntil }`, where `freshUntil` is how long the
-   person's sign-in counts as recent (an instant, `"never"` or `"unbounded"`), and the core has no
-   gate of its own: it believes its edge, so an edge of your own keeps that refusal. `tokensGate`
+   the core the caller, `{ space, actor, role, freshUntil, edgeBuild }`, where `freshUntil` is how
+   long the person's sign-in counts as recent (an instant, `"never"` or `"unbounded"`) and
+   `edgeBuild` is the build of the edge the call came through (its `Loopback-Build`, absent where it
+   has none), which tells an open inbox the edge was deployed again. The core has no gate of its
+   own: it believes its edge, so an edge of your own keeps that refusal. `tokensGate`
    and `jwtGate` are the two this repository chooses between
    ([`src/settings.ts`](../src/settings.ts)).
 3. **Set the budgets and say where the inbox is.** `budgets` is

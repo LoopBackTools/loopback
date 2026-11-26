@@ -53,6 +53,7 @@ const CALLER = {
 	actor: { id: "" },
 	role: "member",
 	freshUntil: "unbounded",
+	edgeBuild: "",
 } as const satisfies Required<Caller>;
 
 /** The fields a doc's `{ … }` names after `before`, each nested object's fields left out. */
