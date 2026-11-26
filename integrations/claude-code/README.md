@@ -50,10 +50,15 @@ hooks module Claude Code runs as part of itself (2.1.287 or later). Installing i
   - **On the prompt Claude Code still shows** after that (PermissionRequest): in plan mode, which
     asks permission for every call that isn't read-only, and for a tool an `ask` rule of yours
     names. Without this, an agent's question would reach you first as a permission ask.
-- **When auto mode's classifier blocks a call** (PermissionDenied), you're told in an update through
-  `permission_denied`, "Auto mode blocked: <tool>", with the call's input and the classifier's reason.
-  It asks nothing, and the block stands: Claude Code isn't asked to retry the call, and the agent
-  carries on as it would.
+- **A call auto mode's classifier would block is put to you** as a permission prompt, as any other
+  is: Allow or Deny, in your inbox and in the terminal. The mod's `tool.judge` hook (Claude Code 2.1.326
+  and later) turns the classifier's block into an ask, so the prompt's own hook (PermissionRequest)
+  brings it to Loopback; the terminal's dialog shows the classifier's reason. A call it allows runs as
+  before. Where nobody can be asked, as in a session with no terminal, the ask is a block.
+- **When auto mode blocks a call with no verdict** (PermissionDenied), as when its classifier is
+  unavailable, you're told in an update through `permission_denied`, "Auto mode blocked: <tool>", with
+  the call's input and the reason. It asks nothing, and the block stands: Claude Code isn't asked to
+  retry the call, and the agent carries on as it would.
 - **When you answer in the terminal first,** the ask in your inbox closes, through
   `terminal_answered`:
   - **A plan you approved there** closes its review at once, as "Approved in the terminal.", with the

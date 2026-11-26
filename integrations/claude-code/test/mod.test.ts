@@ -12,6 +12,7 @@ import type {
 	PromptSubmitResult,
 	ToolCallInput,
 	ToolCallResult,
+	ToolJudgeResult,
 	TurnCompleteInput,
 } from "claude-code";
 import { Exit, Predicate, Schema } from "effect";
@@ -141,6 +142,7 @@ const load = (answers: Answers = {}) => {
 		"session.end": [],
 		"tool.call": [],
 		"tool.check": [],
+		"tool.judge": [],
 		"turn.complete": [],
 	};
 
@@ -189,6 +191,16 @@ const load = (answers: Answers = {}) => {
 				"tool.check",
 				agentId === undefined ? { tool, input: {} } : { tool, input: {}, agentId },
 				() => Promise.resolve({ decision: "allow" }),
+				tool,
+			),
+		/** A call auto mode asks its classifier about, which answers `verdict`, or fails. */
+		judged: (tool: string, verdict: () => Promise<ToolJudgeResult>, agentId?: string) =>
+			fire(
+				"tool.judge",
+				agentId === undefined
+					? { tool, input: { command: "rm -rf build" }, tool_use_id: "toolu_1" }
+					: { tool, input: { command: "rm -rf build" }, tool_use_id: "toolu_1", agentId },
+				verdict,
 				tool,
 			),
 		turn: async (e: Partial<TurnCompleteInput> = {}) => {
@@ -567,6 +579,53 @@ describe("a tool of Loopback's, or any other", () => {
 				.events.filter(([event]) => event === "tool.call")
 				.map(([, tool]) => tool),
 		).toEqual(["AskUserQuestion", "ExitPlanMode"]);
+	});
+});
+
+/** What auto mode's classifier says of a call it would block, as Claude Code passes it on. */
+const BLOCKED: ToolJudgeResult = { decision: "deny", reason: "[Irreversible Local Destruction]" };
+
+describe("a call auto mode's classifier would block", () => {
+	it.each(["Bash", "Edit", "WebFetch", "mcp__github__create_pull_request"])(
+		"is put to the person instead, as %s's permission prompt, with the classifier's reason",
+		async (tool) => {
+			const mod = load();
+			expect(await mod.judged(tool, () => Promise.resolve(BLOCKED))).toEqual({
+				decision: "ask",
+				reason: "[Irreversible Local Destruction]",
+			});
+			// Nothing waits on Loopback here: the prompt's own hook takes it there.
+			expect(mod.calls).toEqual([]);
+		},
+	);
+
+	it("is put to the person from a subagent too", async () => {
+		expect(await load().judged("Bash", () => Promise.resolve(BLOCKED), "a1")).toEqual({
+			decision: "ask",
+			reason: "[Irreversible Local Destruction]",
+		});
+	});
+
+	it("is put to the person with no reason where the classifier gave none", async () => {
+		expect(await load().judged("Bash", () => Promise.resolve({ decision: "deny" }))).toEqual({
+			decision: "ask",
+		});
+	});
+
+	it("leaves a call the classifier allows to run", async () => {
+		const allowed: ToolJudgeResult = { decision: "allow", reason: "Reads the project's tests." };
+		expect(await load().judged("Bash", () => Promise.resolve(allowed))).toBe(allowed);
+	});
+
+	it("leaves a call the classifier gave no verdict on to Claude Code, as auto mode decides it", async () => {
+		const none: ToolJudgeResult = { decision: "ask", reason: "Classifier unavailable" };
+		expect(await load().judged("Bash", () => Promise.resolve(none))).toBe(none);
+	});
+
+	it("fails as the classifier does, never answering in its place, so Claude Code skips the hook", async () => {
+		await expect(
+			load().judged("Bash", () => Promise.reject(new Error("classifier down"))),
+		).rejects.toThrow("classifier down");
 	});
 });
 

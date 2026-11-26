@@ -146,8 +146,14 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.8.1. Installing it is all there is to do, then one sign-in, and plan
+The Claude Code plugin is 0.8.2. Installing it is all there is to do, then one sign-in, and plan
 mode and permission prompts come to the inbox:
+
+- **A call auto mode's classifier would block is put to you** (0.8.2), as a permission prompt you
+  allow or deny in the inbox and the terminal, where it was refused and you were only told. The mod's
+  `tool.judge` hook turns the classifier's block into an ask, which the permission prompt's hook brings
+  to Loopback; it needs Claude Code 2.1.326 or later, and an older one blocks as before. A block with
+  no verdict, as when the classifier is unavailable, is still an update.
 
 - **It brings Loopback's MCP server.** `claude plugin install loopback --marketplace
   LoopBackTools/loopback`, then `/mcp` and sign in to `plugin:loopback:loopback`. It connects to the
@@ -185,9 +191,9 @@ mode and permission prompts come to the inbox:
   reaches them as a question, not first as a permission ask.
 - **Auto mode.** The same tools are allowed before Claude Code's own check (PreToolUse), so auto
   mode's classifier no longer blocks them, as it blocked an agent's update as unsanctioned
-  communication. A call it does block comes to you as an update through `permission_denied`, "Auto mode
-  blocked: <tool>", with the call's input and the classifier's reason. It asks nothing, and the block
-  stands.
+  communication. A call it would block is put to you as a permission prompt (0.8.2, above). One it
+  blocks with no verdict comes to you as an update through `permission_denied`, "Auto mode blocked:
+  <tool>", with the call's input and the reason. It asks nothing, and the block stands.
 - **How they wait.** Both wait up to an hour alongside the terminal's own prompt, and the first
   answer wins.
 - **Answered in the terminal first.** The ask closes in the inbox through `terminal_answered`. A

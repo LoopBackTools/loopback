@@ -5,7 +5,8 @@ import type { JsonObject } from "./json.js";
 
 /**
  * The plugin's mod: what Claude Code does that the settings hooks beside it can't follow. It turns
- * Claude Code's own question to Loopback's ask_question, tells Loopback what the terminal answered, and
+ * Claude Code's own question to Loopback's ask_question, puts a call auto mode's classifier would
+ * block to the person as a permission prompt, tells Loopback what the terminal answered, and
  * sends back a turn that ends by asking the person in the conversation, but not one they typed at the
  * terminal, where they are. It decides nothing for the person, holds no turn, and prints one line, once,
  * for each reason Loopback can't take a call. What waits for the person, a plan or a permission, is a
@@ -275,6 +276,23 @@ export function register(on: On) {
 		session.asked ||= e.agentId === undefined;
 
 		return await next(e);
+	});
+
+	// A call auto mode's classifier would block is put to the person, as any permission prompt is: its
+	// PermissionRequest hook takes it to Loopback, and the terminal asks too. The classifier's reason is
+	// the dialog's. A verdict it didn't give (`ask`: an outage, a conversation too long) stays Claude
+	// Code's to settle, and where nobody can be asked, the ask is a deny. Nothing is caught: a hook that
+	// fails is skipped, and the classifier's verdict stands.
+	on("tool.judge", async (_, e, next) => {
+		const verdict = await next(e);
+
+		if (verdict.decision !== "deny") {
+			return verdict;
+		}
+
+		return verdict.reason === undefined
+			? { decision: "ask" }
+			: { decision: "ask", reason: verdict.reason };
 	});
 
 	on("tool.call", { tool: "ExitPlanMode" }, async ($, e, next) => {

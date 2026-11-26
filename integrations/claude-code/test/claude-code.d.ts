@@ -1,5 +1,5 @@
 /**
- * The part of Claude Code's mods API the mod uses, as the types Claude Code 2.1.331 writes for a mod
+ * The part of Claude Code's mods API the mod uses, as the types Claude Code 2.1.332 writes for a mod
  * say it (`.claude-plugin/types/claude-code/index.d.ts`), which it writes on the machine it runs on and
  * publishes in no package.
  */
@@ -54,6 +54,22 @@ export interface ToolCheckResult {
 	readonly reason?: string;
 }
 
+/**
+ * `tool.judge`'s question: `tool.check`'s, about a real call auto mode is about to ask its classifier
+ * about (Claude Code 2.1.326 and later).
+ */
+export type ToolJudgeInput = ToolCheckInput & { readonly tool_use_id: string };
+
+/**
+ * A verdict on one call. From the classifier, `allow` and `deny` are its verdict and `ask` says it gave
+ * none; from a hook, `ask` puts the call to a person, a deny where nobody can be asked.
+ */
+export interface ToolJudgeResult {
+	readonly decision: "allow" | "ask" | "deny";
+	readonly reason?: string;
+	readonly plugin?: string;
+}
+
 /** Where a prompt came from; `composer` is the person's own Enter at the terminal. */
 export interface PromptOrigin {
 	readonly kind: string;
@@ -92,6 +108,7 @@ export interface Events {
 	readonly "session.end": { readonly input: { readonly reason: string }; readonly result: Line };
 	readonly "tool.call": { readonly input: ToolCallInput; readonly result: ToolCallResult };
 	readonly "tool.check": { readonly input: ToolCheckInput; readonly result: ToolCheckResult };
+	readonly "tool.judge": { readonly input: ToolJudgeInput; readonly result: ToolJudgeResult };
 	readonly "turn.complete": { readonly input: TurnCompleteInput; readonly result: Line };
 }
 
