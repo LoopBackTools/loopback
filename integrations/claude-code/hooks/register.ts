@@ -6,12 +6,12 @@ import type { JsonObject } from "./json.js";
 /**
  * The plugin's mod: what Claude Code does that the settings hooks beside it can't follow. It turns
  * Claude Code's own question to Loopback's ask_question, puts a call auto mode's classifier would
- * block to the person as a permission prompt, tells Loopback what the terminal answered, and
- * sends back a turn that ends by asking the person in the conversation, but not one they typed at the
- * terminal, where they are. It decides nothing for the person, holds no turn, and prints one line, once,
- * for each reason Loopback can't take a call. What waits for the person, a plan or a permission, is a
- * settings hook's (hooks.json), as Claude Code shows its own prompt beside one, and hides it behind a
- * permission a mod asks for.
+ * block to the person as a permission prompt, tells Loopback the session's project and what the
+ * terminal answered, and sends back a turn that ends by asking the person in the conversation, but
+ * not one they typed at the terminal, where they are. It decides nothing for the person, holds no
+ * turn, and prints one line, once, for each reason Loopback can't take a call. What waits for the
+ * person, a plan or a permission, is a settings hook's (hooks.json), as Claude Code shows its own
+ * prompt beside one, and hides it behind a permission a mod asks for.
  */
 
 /** The plugin's MCP server, by its key in .mcp.json. */
@@ -32,6 +32,9 @@ const CALL_MS = 10_000;
 
 /** How long a question waits to hear that Loopback takes asks. */
 const CHECK_MS = 3000;
+
+/** How long a permission prompt waits for Loopback to hear the session's project. */
+const NAMING_MS = 3000;
 
 /** Why Loopback can't take a call: the cause, which is said once, and the line that says it. */
 interface Unable {
@@ -76,6 +79,8 @@ interface Session {
 	sentBack: boolean;
 	/** Whether the person is typing at the terminal: theirs is the prompt the main agent's turn follows. */
 	typed: boolean;
+	/** Loopback being told the project of the session's root, by that root, until it has heard it. */
+	naming: { readonly root: string; readonly told: Promise<boolean> } | undefined;
 }
 
 /**
@@ -205,6 +210,107 @@ const endTurn = async ($: EngineInterface, session: Session, asking: boolean) =>
 	}
 };
 
+/** A path's parts, as either kind of slash parts them. */
+const partsOf = (path: string) => path.split(/[\\/]+/).filter((part) => part !== "");
+
+/** What git prints for `args` in `folder`, without its line break, or nothing when it fails or can't start. */
+const git = async ($: EngineInterface, folder: string, args: ReadonlyArray<string>) => {
+	try {
+		const { exitCode, stdout } = await $.process.run(["git", ...args], { cwd: folder });
+
+		return exitCode === 0 ? stdout.replace(/\r?\n$/, "") : undefined;
+	} catch {
+		return undefined;
+	}
+};
+
+/**
+ * The project of a session started in `root`, by the rule hooks/project.sh names it by for the agent:
+ * the name of the folder its repository is checked out in, the main checkout's from a worktree, or of
+ * the root outside one. A submodule's repository, or one kept apart with --separate-git-dir, names the
+ * folder it is in.
+ */
+const projectOf = async ($: EngineInterface, root: string): Promise<string> => {
+	const common = partsOf(
+		(await git($, root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])) ?? "",
+	);
+
+	if (common.length > 1 && common.at(-1) === ".git") {
+		return common.at(-2) ?? root;
+	}
+
+	return partsOf((await git($, root, ["rev-parse", "--show-toplevel"])) ?? root).at(-1) ?? root;
+};
+
+/**
+ * Tells Loopback the project of a session started in `root`, so the session's permission prompts and
+ * plans are filed under it, wherever the agent's shell has moved to. Whether that is done: Loopback
+ * heard it, or refused it, as a server before session_project does, whose prompts then name the
+ * project from the hook's working directory. Not done when Loopback couldn't be reached or didn't
+ * answer, so the next prompt tells it again. It prints nothing, as the prompt's own hook says why
+ * Loopback can't take it. It never throws.
+ */
+const tellProject = async ($: EngineInterface, root: string): Promise<boolean> => {
+	try {
+		const [session, project] = await Promise.all([$.session.id(), projectOf($, root)]);
+
+		const answer = await within(
+			$,
+			CALL_MS,
+			ask($, "session_project", { v: VERSION, session, project }),
+		);
+
+		return (
+			!("unable" in answer) ||
+			(answer.unable !== NO_ANSWER && !answer.unable.cause.startsWith("connect."))
+		);
+	} catch {
+		return false;
+	}
+};
+
+/**
+ * Whether Loopback has been told the project of where the session started, telling it once for each
+ * root the session has (a `/cd` or a worktree moves it; a shell's `cd` doesn't), and again after a
+ * telling that wasn't done. It never throws.
+ */
+const named = async ($: EngineInterface, session: Session): Promise<boolean> => {
+	try {
+		const root = await $.session.root();
+
+		const naming =
+			session.naming?.root === root ? session.naming : { root, told: tellProject($, root) };
+
+		if (naming !== session.naming) {
+			session.naming = naming;
+
+			void naming.told.then((done) => {
+				if (!done && session.naming === naming) {
+					session.naming = undefined;
+				}
+			});
+		}
+
+		return await naming.told;
+	} catch {
+		return false;
+	}
+};
+
+/** Whether `done` came true within `ms`: what waits on it waits no longer. */
+const doneWithin = async ($: EngineInterface, ms: number, done: Promise<boolean>) => {
+	const ended = new AbortController();
+
+	try {
+		return await Promise.race([
+			done,
+			$.clock.sleep(ms, { signal: ended.signal }).then(() => false),
+		]);
+	} finally {
+		ended.abort();
+	}
+};
+
 export function register(on: On) {
 	const session: Session = {
 		said: new Set(),
@@ -212,6 +318,7 @@ export function register(on: On) {
 		redirected: new Set(),
 		sentBack: false,
 		typed: false,
+		naming: undefined,
 	};
 
 	on("session.end", async (_, e, next) => {
@@ -220,8 +327,23 @@ export function register(on: On) {
 		session.asked = false;
 		session.sentBack = false;
 		session.typed = false;
+		session.naming = undefined;
 
 		return await next(e);
+	});
+
+	// A call Claude Code will put to the person, a plan's among them, waits for Loopback to hear the
+	// session's project, the first time, so the prompt's hook files it under where the session started,
+	// not under the folder the agent's shell is in. A subagent's call waits for the same, its session's.
+	// Loopback is told no more than once for each root, and a call it can't hear in time asks as before.
+	on("tool.check", async ($, e, next) => {
+		const verdict = await next(e);
+
+		if (verdict.decision === "ask") {
+			await doneWithin($, NAMING_MS, named($, session));
+		}
+
+		return verdict;
 	});
 
 	// A prompt the person typed at the terminal, starting a turn or over a running one, says they are there.

@@ -41,9 +41,9 @@ hooks module Claude Code runs as part of itself (2.1.326 or later). Installing i
   them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above, and Loopback's own agent tools to
   the next.
 - **Loopback's own agent tools are allowed** without asking you. They only reach you, so asking your
-  permission for one would only ask you twice. The four tools only the plugin calls (`review_plan`,
-  `ask_permission`, `permission_denied` and `terminal_answered`) are not: the agent never calls them, and
-  the first three are kept from it. Nor is a command a Loopback tool hands back, such as the upload
+  permission for one would only ask you twice. The five tools only the plugin calls (`review_plan`,
+  `ask_permission`, `permission_denied`, `terminal_answered` and `session_project`) are not: the agent
+  never calls them, and the first three are kept from it. Nor is a command a Loopback tool hands back, such as the upload
   `create_upload` gives. One hook allows the agent tools twice, from one list:
   - **Before Claude Code's own check** (PreToolUse), so in auto mode its classifier never judges
     one. Without this, it blocks an agent's update to you as unsanctioned communication.
@@ -99,6 +99,7 @@ version of its calls. Before a question it asks Loopback whether it takes asks (
 | A plan was approved in the terminal | `terminal_answered` | `{ v, event: "plan", session, agent, plan }`      |
 | The main agent's turn ended         | `terminal_answered` | `{ v, event: "turn", session }`                   |
 | A subagent's turn ended             | `terminal_answered` | `{ v, event: "subagent_turn", session, agent }`   |
+| A call is first put to you          | `session_project`   | `{ v, session, project }`                         |
 
 - `plan` is the plan (`${tool_input.plan}`, and `${tool_response.plan}` once it has gone ahead),
   and `planFile` its file (`${tool_input.planFilePath}`). `tool` is the tool's name
@@ -110,18 +111,21 @@ version of its calls. Before a question it asks Loopback whether it takes asks (
 - `session` is the session's id (`${session_id}`), and `agent` the subagent's or teammate's id
   (`${agent_id}`), empty for the main agent. They only keep each agent's asks apart, and the inbox
   shows neither.
-- `cwd` is the working directory (`${cwd}`). Loopback names the plan's or the prompt's project from
-  it, its last folder, and shows a path inside it from there. A permission prompt is told apart by it
-  too, so the same call from another directory asks you afresh.
+- `cwd` is the working directory (`${cwd}`). Loopback shows a path inside it from there. A permission
+  prompt is told apart by it too, so the same call from another directory asks you afresh.
+- `project` is the session's project, worked out as below.
 - No tool's input is sent after it runs.
 
 **The project an ask names.** An agent names its own asks' project as Loopback's instructions say:
-the folder the session's repository is checked out in, the main checkout's from a worktree. A hook
-can't name its call's project that way, as Claude Code fills a hook's call in from the event alone,
-so a plan review or a permission prompt names the project Loopback's server reads from `cwd`: its
-last folder. At the top of a main checkout the two agree. In a worktree, or in a subfolder, a plan
-review, a permission prompt or a blocked call's update can appear in your inbox under another project
-than the agent's own asks, until Claude Code can pass a hook a project worked out for it.
+the folder the session's repository is checked out in, the main checkout's from a worktree, or the
+working directory's outside a repository. A hook can't name its call's project that way, as Claude
+Code fills a hook's call in from the event alone, and its `cwd` moves wherever the agent's shell goes.
+So the mod works the project out by the same rule from where the session started, which a shell's
+`cd` doesn't move (a `/cd` does), and tells Loopback once, through `session_project`, before the first
+call that is put to you. A plan review, a permission prompt and a blocked call's update then appear
+under the agent's own project, a subagent's in its own worktree too. The first such call waits up to
+three seconds for Loopback to hear it; one that can't wait so long, and any call against a Loopback
+server older than `session_project`, is filed under the last folder of its `cwd`, as before.
 
 ## The tools
 
@@ -130,8 +134,8 @@ The plugin and the agent use these tools of Loopback's:
 - **For the agent:** `ask_question`, `request_review`, `request_action`, `send_update`, `update_ask`,
   `close_ask`, `search_asks`, `read_ask`, `create_upload` and `open_inbox`. Each tool's description
   says when to use it.
-- **For the plugin:** `review_plan`, `ask_permission`, `permission_denied` and `terminal_answered`.
-  Agents don't call these.
+- **For the plugin:** `review_plan`, `ask_permission`, `permission_denied`, `terminal_answered` and
+  `session_project`. Agents don't call these.
 
 ## Install
 

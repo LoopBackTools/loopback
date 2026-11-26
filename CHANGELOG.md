@@ -152,8 +152,17 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.8.2. Installing it is all there is to do, then one sign-in, and plan
+The Claude Code plugin is 0.8.3. Installing it is all there is to do, then one sign-in, and plan
 mode and permission prompts come to the inbox:
+
+- **A plan or a permission prompt is filed under the session's project** (0.8.3), wherever the
+  agent's shell has gone: the folder the session's repository is checked out in, the main checkout's
+  from a worktree, as the agent names its own asks. They were filed under the last folder of the
+  hook's working directory, so a `cd` into a subfolder, or a subagent in its own worktree, put them
+  under a folder's name. The mod works the project out from where the session started, which a
+  shell's `cd` doesn't move, and tells Loopback once, through `session_project`, before the first call
+  that is put to you; that call waits up to three seconds for it. A Loopback server older than
+  `session_project` refuses it, and its prompts are filed as before.
 
 - **A call auto mode's classifier would block is put to you** (0.8.2), as a permission prompt you
   allow or deny in the inbox and the terminal, where it was refused and you were only told. The mod's
@@ -194,8 +203,8 @@ mode and permission prompts come to the inbox:
   Allow and Deny through `ask_permission`, except `ExitPlanMode`, `AskUserQuestion` and Loopback's
   own agent tools.
 - **Loopback's own agent tools are allowed** without asking, since they only reach the person. The
-  four tools only the plugin calls (`review_plan`, `ask_permission`, `permission_denied`,
-  `terminal_answered`) are not. In plan
+  five tools only the plugin calls (`review_plan`, `ask_permission`, `permission_denied`,
+  `terminal_answered`, `session_project`) are not. In plan
   mode, where Claude Code asks permission for every call that isn't read-only, an agent's question
   reaches them as a question, not first as a permission ask.
 - **Auto mode.** The same tools are allowed before Claude Code's own check (PreToolUse), so auto

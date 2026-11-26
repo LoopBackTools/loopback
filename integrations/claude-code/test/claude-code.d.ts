@@ -24,10 +24,23 @@ export interface EngineInterface {
 		readonly connect: (server: string) => Promise<McpConnectResult>;
 		readonly call: (server: string, tool: string, args?: JsonObject) => Promise<McpToolResult>;
 	};
+	readonly process: {
+		/** Runs a command by its argument vector, no shell, in `cwd` (the session's when absent). */
+		readonly run: (
+			argv: ReadonlyArray<string>,
+			init?: { readonly cwd?: string },
+		) => Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
+	};
 	readonly prompt: {
 		readonly submit: (prompt: { readonly text: string }) => Promise<{ readonly drop?: string }>;
 	};
-	readonly session: { readonly id: () => Promise<string> };
+	readonly session: {
+		readonly id: () => Promise<string>;
+		/** Where the session started, or where `/cd` or a worktree took it: a shell's `cd` doesn't move it. */
+		readonly root: () => Promise<string>;
+		/** The directory the session runs in. */
+		readonly cwd: () => Promise<string>;
+	};
 	readonly ui: { readonly log: (text: string) => void };
 }
 

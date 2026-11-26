@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { TerminalAnsweredInput } from "@loopbacktools/contract/schema";
 import { AGENT_OPERATIONS, ASKING_OPERATIONS } from "@loopbacktools/server/edge";
 import type {
@@ -12,11 +16,12 @@ import type {
 	PromptSubmitResult,
 	ToolCallInput,
 	ToolCallResult,
+	ToolCheckResult,
 	ToolJudgeResult,
 	TurnCompleteInput,
 } from "claude-code";
 import { Exit, Predicate, Schema } from "effect";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { JsonObject } from "../hooks/json.ts";
 import { register } from "../hooks/register.ts";
 
@@ -26,6 +31,78 @@ import { register } from "../hooks/register.ts";
  */
 
 const SESSION = "4e67e9aa-2f9c-4756-bf7a-65d45b36923e";
+
+const git = (cwd: string, ...args: Array<string>) =>
+	spawnSync(
+		"git",
+		[
+			"-c",
+			"user.name=Test",
+			"-c",
+			"user.email=test@example.com",
+			"-c",
+			"protocol.file.allow=always",
+			...args,
+		],
+		{ cwd, stdio: "pipe" },
+	);
+
+let root: string;
+
+/**
+ * Where a session can start: a repository's main checkout and a folder in it; worktrees of it, inside
+ * it as a subagent's is and beside it; a submodule; a repository kept apart from its .git with
+ * --separate-git-dir; and a folder in no repository.
+ */
+let checkout: string;
+let inside: string;
+let worktree: string;
+let subagent: string;
+let beside: string;
+let submodule: string;
+let apart: string;
+let loose: string;
+
+beforeAll(() => {
+	root = realpathSync(mkdtempSync(join(tmpdir(), "loopback-mod-")));
+	checkout = join(root, "acme");
+	inside = join(checkout, ".superpowers", "sdd");
+	mkdirSync(inside, { recursive: true });
+	git(checkout, "init", "--quiet");
+	git(checkout, "commit", "--quiet", "--allow-empty", "--message", "Start");
+	worktree = join(checkout, ".worktrees", "acme-b5");
+	git(checkout, "worktree", "add", "--quiet", worktree);
+	subagent = join(checkout, ".claude", "worktrees", "agent-a8e053758da3bb7cc");
+	git(checkout, "worktree", "add", "--quiet", subagent);
+	beside = join(root, "acme-b4");
+	git(checkout, "worktree", "add", "--quiet", beside);
+	const library = join(root, "lib");
+	mkdirSync(library);
+	git(library, "init", "--quiet");
+	git(library, "commit", "--quiet", "--allow-empty", "--message", "Start");
+	git(checkout, "submodule", "--quiet", "add", library, "vendor/lib");
+	submodule = join(checkout, "vendor", "lib");
+	apart = join(root, "solo");
+	git(root, "init", "--quiet", "--separate-git-dir", join(root, "solo.git"), apart);
+	loose = join(root, "notes");
+	mkdirSync(loose);
+});
+
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+/** The project hooks/project.sh names for the agent of a session in `cwd`, as the session's opening note gives it. */
+const projectSh = (cwd: string) =>
+	spawnSync(
+		"bash",
+		[
+			"-c",
+			'source "$1" && project_of "$2"',
+			"_",
+			join(import.meta.dirname, "..", "hooks", "project.sh"),
+			JSON.stringify({ cwd }),
+		],
+		{ encoding: "utf8" },
+	).stdout.trim();
 
 const CONNECTED: McpConnectResult = { isConnected: true, server: "plugin:loopback:loopback" };
 
@@ -63,8 +140,13 @@ interface Answers {
 	readonly connect?: () => Promise<McpConnectResult>;
 	readonly openInbox?: () => Promise<McpToolResult>;
 	readonly terminalAnswered?: () => Promise<McpToolResult>;
+	readonly sessionProject?: () => Promise<McpToolResult>;
 	readonly submit?: () => Promise<{ readonly drop?: string }>;
 	readonly session?: () => Promise<string>;
+	/** Where the session started, or where `/cd` took it. */
+	readonly root?: () => Promise<string>;
+	/** The directory the session runs in. */
+	readonly cwd?: () => Promise<string>;
 }
 
 /** The hooks registered on each event, in the order they run. */
@@ -121,9 +203,22 @@ const load = (answers: Answers = {}) => {
 						return (
 							answers.terminalAnswered ?? (() => Promise.resolve(answer('{"v":1,"refused":null}')))
 						)();
+					case "session_project":
+						return (answers.sessionProject ?? (() => Promise.resolve(answer(""))))();
 					default:
 						throw new Error(`The mod calls no ${tool}`);
 				}
+			},
+		},
+		// The commands the mod runs, run: git, in the repositories this file makes.
+		process: {
+			run: (argv, init) => {
+				const [command = "", ...args] = argv;
+				const ran = spawnSync(command, args, { cwd: init?.cwd, encoding: "utf8" });
+
+				return ran.error === undefined
+					? Promise.resolve({ exitCode: ran.status ?? 1, stdout: ran.stdout, stderr: ran.stderr })
+					: Promise.reject(ran.error);
 			},
 		},
 		prompt: {
@@ -133,7 +228,11 @@ const load = (answers: Answers = {}) => {
 				return (answers.submit ?? (() => Promise.resolve({})))();
 			},
 		},
-		session: { id: answers.session ?? (() => Promise.resolve(SESSION)) },
+		session: {
+			id: answers.session ?? (() => Promise.resolve(SESSION)),
+			root: answers.root ?? (() => Promise.resolve(checkout)),
+			cwd: answers.cwd ?? answers.root ?? (() => Promise.resolve(checkout)),
+		},
 		ui: { log: (text) => void printed.push(text) },
 	};
 
@@ -183,14 +282,16 @@ const load = (answers: Answers = {}) => {
 		sleeps,
 		/** The input of each terminal_answered call. */
 		answered: () => calls.flatMap(([, tool, args]) => (tool === "terminal_answered" ? [args] : [])),
+		/** The input of each session_project call. */
+		named: () => calls.flatMap(([, tool, args]) => (tool === "session_project" ? [args] : [])),
 		toolCall: (e: Call, core: () => Promise<ToolCallResult> = () => Promise.resolve({})) =>
 			fire("tool.call", e, core, e.tool),
-		/** A tool about to run, as Claude Code decides whether it may. */
-		checked: (tool: string, agentId?: string) =>
+		/** A tool about to run, as Claude Code decides whether it may, which it decides as `verdict`. */
+		checked: (tool: string, agentId?: string, verdict: ToolCheckResult = { decision: "allow" }) =>
 			fire(
 				"tool.check",
 				agentId === undefined ? { tool, input: {} } : { tool, input: {}, agentId },
-				() => Promise.resolve({ decision: "allow" }),
+				() => Promise.resolve(verdict),
 				tool,
 			),
 		/** A call auto mode asks its classifier about, which answers `verdict`, or fails. */
@@ -636,6 +737,139 @@ describe("a call auto mode's classifier would block", () => {
 		await expect(
 			load().judged("Bash", () => Promise.reject(new Error("classifier down"))),
 		).rejects.toThrow("classifier down");
+	});
+});
+
+/** A call Claude Code will put to the person: its permission check's verdict. */
+const ASK: ToolCheckResult = { decision: "ask" };
+
+describe("the session's project", () => {
+	it.each<readonly [string, () => string, string]>([
+		["its repository's main checkout", () => checkout, "acme"],
+		["a folder in its checkout", () => inside, "acme"],
+		["a worktree in its checkout", () => worktree, "acme"],
+		["a subagent's worktree", () => subagent, "acme"],
+		["a worktree beside its checkout", () => beside, "acme"],
+		["a submodule", () => submodule, "lib"],
+		["a repository kept apart from its .git", () => apart, "solo"],
+		["a folder in no repository", () => loose, "notes"],
+	])(
+		"is told to Loopback before the first call put to the person, for a session started in %s, as the agent is told it",
+		async (_, start, project) => {
+			const mod = load({ root: () => Promise.resolve(start()) });
+			expect(await mod.checked("Bash", undefined, ASK)).toEqual(ASK);
+			expect(mod.named()).toEqual([{ v: 1, session: SESSION, project }]);
+			expect(projectSh(start())).toBe(project);
+			expect(mod.calls.map(([server]) => server)).toEqual(["plugin:loopback:loopback"]);
+			expect(mod.printed).toEqual([]);
+		},
+	);
+
+	it("is where the session started, wherever the agent's shell has gone since", async () => {
+		const mod = load({ root: () => Promise.resolve(checkout), cwd: () => Promise.resolve(loose) });
+		await mod.checked("Bash", undefined, ASK);
+		expect(mod.named()).toEqual([{ v: 1, session: SESSION, project: "acme" }]);
+	});
+
+	it("is told once, however many calls, of the main agent's or a subagent's, are put to the person", async () => {
+		const mod = load();
+		await mod.checked("Bash", undefined, ASK);
+		await mod.checked("Edit", "a1", ASK);
+		await mod.checked("ExitPlanMode", undefined, ASK);
+		expect(mod.named()).toHaveLength(1);
+	});
+
+	it("is told for a subagent's call, as its session's", async () => {
+		const mod = load({ root: () => Promise.resolve(checkout) });
+		await mod.checked("Bash", "a1", ASK);
+		expect(mod.named()).toEqual([{ v: 1, session: SESSION, project: "acme" }]);
+	});
+
+	it("is told only once a call is to be put to the person", async () => {
+		const mod = load();
+		expect(await mod.checked("Bash")).toEqual({ decision: "allow" });
+		expect(await mod.checked("Bash", undefined, { decision: "deny" })).toEqual({
+			decision: "deny",
+		});
+		expect(mod.named()).toEqual([]);
+	});
+
+	it("holds the call put to the person until Loopback has heard it", async () => {
+		const { promise, resolve: heard } = Promise.withResolvers<McpToolResult>();
+		const mod = load({ sessionProject: () => promise });
+		let checked = false;
+
+		const checking = mod.checked("Bash", undefined, ASK).then((verdict) => {
+			checked = true;
+
+			return verdict;
+		});
+
+		await settled();
+		expect(mod.named()).toHaveLength(1);
+		expect(checked).toBe(false);
+		heard(answer(""));
+		expect(await checking).toEqual(ASK);
+	});
+
+	it("holds the call no more than three seconds, then puts it as before, and is told again at the next", async () => {
+		let times = 0;
+
+		const mod = load({
+			sessionProject: () => {
+				times += 1;
+
+				return times === 1 ? never() : Promise.resolve(answer(""));
+			},
+		});
+
+		const checking = mod.checked("Bash", undefined, ASK);
+		await settled();
+		expect(mod.sleeps.map(({ ms }) => ms).toSorted((a, b) => a - b)).toEqual([3000, 10_000]);
+		await runOut(mod);
+		expect(await checking).toEqual(ASK);
+		await mod.checked("Bash", undefined, ASK);
+		await mod.checked("Bash", undefined, ASK);
+		expect(mod.named()).toHaveLength(2);
+		expect(mod.printed).toEqual([]);
+	});
+
+	it("is told again at the next call while Loopback can't be reached, printing nothing", async () => {
+		const mod = load({ connect: refused("failed") });
+		expect(await mod.checked("Bash", undefined, ASK)).toEqual(ASK);
+		expect(await mod.checked("Bash", undefined, ASK)).toEqual(ASK);
+		expect(mod.connects).toEqual(["loopback", "loopback"]);
+		expect(mod.printed).toEqual([]);
+	});
+
+	it("is told once to a server before session_project, which refuses it, printing nothing", async () => {
+		const mod = load({
+			sessionProject: () => Promise.resolve(answer("Unknown tool: session_project", true)),
+		});
+
+		expect(await mod.checked("Bash", undefined, ASK)).toEqual(ASK);
+		expect(await mod.checked("Bash", undefined, ASK)).toEqual(ASK);
+		expect(mod.named()).toHaveLength(1);
+		expect(mod.printed).toEqual([]);
+	});
+
+	it("is told anew once /cd takes the session to another project", async () => {
+		const roots = [checkout, checkout, loose];
+		const mod = load({ root: () => Promise.resolve(roots.shift() ?? loose) });
+		await mod.checked("Bash", undefined, ASK);
+		await mod.checked("Bash", undefined, ASK);
+		await mod.checked("Bash", undefined, ASK);
+		expect(mod.named().map((sent) => sent?.["project"])).toEqual(["acme", "notes"]);
+	});
+
+	it("is told anew in the next session", async () => {
+		let current = "s1";
+		const mod = load({ session: () => Promise.resolve(current) });
+		await mod.checked("Bash", undefined, ASK);
+		await mod.end();
+		current = "s2";
+		await mod.checked("Bash", undefined, ASK);
+		expect(mod.named().map((sent) => sent?.["session"])).toEqual(["s1", "s2"]);
 	});
 });
 
