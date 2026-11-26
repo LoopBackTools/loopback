@@ -54,7 +54,11 @@ hooks module Claude Code runs as part of itself (2.1.287 or later). Installing i
   is: Allow or Deny, in your inbox and in the terminal. The mod's `tool.judge` hook (Claude Code 2.1.326
   and later) turns the classifier's block into an ask, so the prompt's own hook (PermissionRequest)
   brings it to Loopback; the terminal's dialog shows the classifier's reason. A call it allows runs as
-  before. Where nobody can be asked, as in a session with no terminal, the ask is a block.
+  before. Where nobody can be asked, as in a session with no terminal, the ask is a block. Your own
+  `autoMode.hard_deny` rules come through as prompts too while the plugin is on, as the classifier's
+  verdict doesn't say which rule it matched: a `permissions.deny` rule still blocks before the
+  classifier is asked. Claude Code marks the mods surface `tool.judge` belongs to as early access,
+  which may change between its releases.
 - **When auto mode blocks a call with no verdict** (PermissionDenied), as when its classifier is
   unavailable, you're told in an update through `permission_denied`, "Auto mode blocked: <tool>", with
   the call's input and the reason. It asks nothing, and the block stands: Claude Code isn't asked to

@@ -153,7 +153,9 @@ mode and permission prompts come to the inbox:
   allow or deny in the inbox and the terminal, where it was refused and you were only told. The mod's
   `tool.judge` hook turns the classifier's block into an ask, which the permission prompt's hook brings
   to Loopback; it needs Claude Code 2.1.326 or later, and an older one blocks as before. A block with
-  no verdict, as when the classifier is unavailable, is still an update.
+  no verdict, as when the classifier is unavailable, is still an update. Your own `autoMode.hard_deny`
+  rules come through as prompts too while the plugin is on; a `permissions.deny` rule still blocks
+  before the classifier. Claude Code marks the mods surface as early access.
 
 - **It brings Loopback's MCP server.** `claude plugin install loopback --marketplace
   LoopBackTools/loopback`, then `/mcp` and sign in to `plugin:loopback:loopback`. It connects to the
