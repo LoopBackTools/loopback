@@ -317,7 +317,10 @@ describe("every hook that calls Loopback", () => {
 /** The plugin's manifest: the fields these tests read. */
 interface Manifest {
 	readonly name: string;
+	readonly description: string;
 	readonly version: string;
+	/** The Claude Code builds it takes, as a semver range. */
+	readonly engines?: Readonly<Record<string, string>>;
 	readonly userConfig: Readonly<Record<string, JsonObject & { readonly default?: string }>>;
 }
 
@@ -381,6 +384,19 @@ describe("the MCP server the plugin brings", () => {
 		expect(configured(loopback, { mcp_url: "https://loopback.example.com/mcp" })["url"]).toBe(
 			"https://loopback.example.com/mcp",
 		);
+	});
+
+	// A hooks module naming an event a build doesn't know is refused whole (2.1.332's types, `On`), and the
+	// mod hooks tool.judge, which 2.1.326 brought: so the plugin asks for that build or later, which
+	// Claude Code honours from 2.1.323, and says so.
+	it("asks for the Claude Code its mod's events need, and says so", () => {
+		const changelog = readFileSync(join(pluginFolder, "..", "..", "CHANGELOG.md"), "utf8");
+		const readme = readFileSync(join(pluginFolder, "README.md"), "utf8");
+
+		expect(manifest.engines).toEqual({ "claude-code": ">=2.1.326" });
+		expect(readme).toContain("(2.1.326 or later)");
+		expect(changelog).toContain("The plugin needs Claude Code 2.1.326 or later");
+		expect(manifest.description).not.toContain("auto mode blocks comes as an update");
 	});
 
 	it("comes with plugin 0.8.2, the version the CHANGELOG gives", () => {

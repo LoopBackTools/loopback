@@ -152,7 +152,8 @@ mode and permission prompts come to the inbox:
 - **A call auto mode's classifier would block is put to you** (0.8.2), as a permission prompt you
   allow or deny in the inbox and the terminal, where it was refused and you were only told. The mod's
   `tool.judge` hook turns the classifier's block into an ask, which the permission prompt's hook brings
-  to Loopback; it needs Claude Code 2.1.326 or later, and an older one blocks as before. A block with
+  to Loopback. Another plugin's refusal stands. It needs Claude Code 2.1.326 or later, which the plugin
+  now asks for (`engines`): an earlier build that doesn't know `tool.judge` refuses the whole mod. A block with
   no verdict, as when the classifier is unavailable, is still an update. Your own `autoMode.hard_deny`
   rules come through as prompts too while the plugin is on; a `permissions.deny` rule still blocks
   before the classifier. Claude Code marks the mods surface as early access.
@@ -170,7 +171,7 @@ mode and permission prompts come to the inbox:
   loopback --scope user`), then sign in to the plugin's. While yours is there, Claude Code connects it
   in place of the plugin's wherever both reach the same Loopback, and the hooks reach nothing. A
   session that starts with it there tells you so, with the command, at whichever scope it is.
-- **A mod, beside the hooks.** The plugin needs Claude Code 2.1.287 or later, and runs a hooks module
+- **A mod, beside the hooks.** The plugin needs Claude Code 2.1.326 or later, and runs a hooks module
   inside it, in place of the hooks before questions and after turns. A plan and a permission prompt still
   wait in settings hooks. Its state files and its reading of error sentences are gone.
 - **When Loopback can't take a call, it says so and never blocks.** Not signed in, not connected, out

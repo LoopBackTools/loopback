@@ -612,6 +612,16 @@ describe("a call auto mode's classifier would block", () => {
 		});
 	});
 
+	it("leaves another plugin's refusal standing, as only the classifier's block is put to the person", async () => {
+		const guarded: ToolJudgeResult = {
+			decision: "deny",
+			reason: "Not on Fridays.",
+			plugin: "guard",
+		};
+
+		expect(await load().judged("Bash", () => Promise.resolve(guarded))).toBe(guarded);
+	});
+
 	it("leaves a call the classifier allows to run", async () => {
 		const allowed: ToolJudgeResult = { decision: "allow", reason: "Reads the project's tests." };
 		expect(await load().judged("Bash", () => Promise.resolve(allowed))).toBe(allowed);

@@ -281,12 +281,14 @@ export function register(on: On) {
 	// A call auto mode's classifier would block is put to the person, as any permission prompt is: its
 	// PermissionRequest hook takes it to Loopback, and the terminal asks too. The classifier's reason is
 	// the dialog's. A verdict it didn't give (`ask`: an outage, a conversation too long) stays Claude
-	// Code's to settle, and where nobody can be asked, the ask is a deny. Nothing is caught: a hook that
-	// fails is skipped, and the classifier's verdict stands.
+	// Code's to settle, and where nobody can be asked, the ask is a deny. Another plugin's refusal beneath
+	// this hook stands. Nothing is caught: a hook that fails is skipped, and the classifier's verdict stands.
+	// tool.judge is 2.1.326's, which plugin.json asks for: a build that doesn't know it refuses the mod.
 	on("tool.judge", async (_, e, next) => {
 		const verdict = await next(e);
 
-		if (verdict.decision !== "deny") {
+		// A verdict a hook gave names its plugin; the classifier's names none. Another plugin's refusal stands.
+		if (verdict.decision !== "deny" || verdict.plugin !== undefined) {
 			return verdict;
 		}
 

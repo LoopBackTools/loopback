@@ -3,7 +3,7 @@
 A Claude Code plugin that puts everything the agent needs from you in your Loopback inbox, without
 your having to ask it to: its questions, the plan it would leave plan mode with, and every permission
 prompt. It brings Loopback's MCP server, which you sign in to once, the hooks that use it, and a mod, a
-hooks module Claude Code runs as part of itself (2.1.287 or later). Installing it is all there is to do.
+hooks module Claude Code runs as part of itself (2.1.326 or later). Installing it is all there is to do.
 
 ## What it does
 
@@ -53,8 +53,8 @@ hooks module Claude Code runs as part of itself (2.1.287 or later). Installing i
 - **A call auto mode's classifier would block is put to you** as a permission prompt, as any other
   is: Allow or Deny, in your inbox and in the terminal. The mod's `tool.judge` hook (Claude Code 2.1.326
   and later) turns the classifier's block into an ask, so the prompt's own hook (PermissionRequest)
-  brings it to Loopback; the terminal's dialog shows the classifier's reason. A call it allows runs as
-  before. Where nobody can be asked, as in a session with no terminal, the ask is a block. Your own
+  brings it to Loopback; the terminal's dialog shows the classifier's reason. Another plugin's refusal
+  stands. A call it allows runs as before. Where nobody can be asked, as in a session with no terminal, the ask is a block. Your own
   `autoMode.hard_deny` rules come through as prompts too while the plugin is on, as the classifier's
   verdict doesn't say which rule it matched: a `permissions.deny` rule still blocks before the
   classifier is asked. Claude Code marks the mods surface `tool.judge` belongs to as early access,
