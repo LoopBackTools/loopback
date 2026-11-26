@@ -891,18 +891,19 @@ describe("what the mod sends", () => {
 	});
 
 	it("fits the server's schema for session_project", async () => {
-		const named: Array<unknown> = [];
+		const told = await Promise.all(
+			[checkout, worktree, subagent, submodule, loose].map(async (start) => {
+				const mod = load({ root: () => Promise.resolve(start) });
+				await mod.checked("Bash", undefined, ASK);
+				await mod.checked("Edit", "a1", ASK);
 
-		for (const start of [checkout, worktree, subagent, submodule, loose]) {
-			const mod = load({ root: () => Promise.resolve(start) });
-			await mod.checked("Bash", undefined, ASK);
-			await mod.checked("Edit", "a1", ASK);
-			named.push(...mod.named());
-		}
+				return mod.named();
+			}),
+		);
 
-		expect(named).toHaveLength(5);
+		expect(told.flat()).toHaveLength(5);
 
-		for (const sent of named) {
+		for (const sent of told.flat()) {
 			expect(Exit.isSuccess(decodeNamed(sent)), JSON.stringify(sent)).toBe(true);
 		}
 	});

@@ -60,12 +60,12 @@ own.
 | `create_upload`  | Hands out a one-time upload command for an image or a video to show you.                |
 | `open_inbox`     | Gives the address of your inbox, or of one ask in it, so the agent can open it for you. |
 
-Four more are for the Claude Code plugin: `review_plan` and `ask_permission` put plan mode's plan and
+Five more are for the Claude Code plugin: `review_plan` and `ask_permission` put plan mode's plan and
 Claude Code's permission prompts to you in the inbox, `terminal_answered` closes their asks once
-Claude Code's own prompt was answered first, and `permission_denied` tells you of a call auto mode
-blocked. Loopback tells agents when to
-use each tool, so asking an agent to "show me the copy" or "check with me before you pick" is
-enough.
+Claude Code's own prompt was answered first, `permission_denied` tells you of a call auto mode
+blocked, and `session_project` names the project a session's plans and prompts are filed under.
+Loopback tells agents when to use each tool, so asking an agent to "show me the copy" or "check with
+me before you pick" is enough.
 
 ## Quick start
 
