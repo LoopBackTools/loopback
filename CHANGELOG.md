@@ -146,7 +146,7 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.8.0. Installing it is all there is to do, then one sign-in, and plan
+The Claude Code plugin is 0.8.1. Installing it is all there is to do, then one sign-in, and plan
 mode and permission prompts come to the inbox:
 
 - **It brings Loopback's MCP server.** `claude plugin install loopback --marketplace
@@ -218,7 +218,8 @@ mode and permission prompts come to the inbox:
   - The built-in question prompt is turned to `ask_question`, which takes the same `questions`, while
     Loopback takes asks, once in an agent's turn: any it asks after that is the terminal's.
   - A turn that ends with a question in the conversation is sent back once to ask it through
-    Loopback, while Loopback takes asks and unless the turn put a question to you already.
+    Loopback, while Loopback takes asks and unless the turn put a question to you already or you
+    typed its prompt at the terminal.
 - **Self-hosting.** A deployment behind a login installs the plugin with its own `mcp_url`. One
   behind tokens adds Loopback's MCP server with the agents token, without the plugin, until it can
   sign agents in with OAuth.
