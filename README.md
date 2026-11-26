@@ -286,8 +286,10 @@ Code does, waits as long as it takes; one that caps tool calls at a fixed timeou
 raised.
 
 A client that declares MCP's Tasks extension (`io.modelcontextprotocol/tasks`) needn't wait.
-`ask_question`, `request_review` and `request_action` answer it at once with a task, which it polls
-until you reply, so the agent carries on meanwhile; so does `update_ask` when its move hands the
+`ask_question`, `request_review` and `request_action` answer it at once with a task, which it checks
+until you reply, so the agent carries on meanwhile. Each check is held up to 30 seconds while you
+haven't replied, and ends the moment you do, so the agent hears your reply at once and nothing is
+written while it waits; so does `update_ask` when its move hands the
 turn back to you, and `send_update`, whose task ends with your first reply to the update, if any.
 So does `read_ask` of a permission prompt the plugin put to you. The other tools answer at once.
 
