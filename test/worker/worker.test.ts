@@ -1,4 +1,5 @@
 import { EVENTS_PROTOCOL, TICKET_PROTOCOL_PREFIX } from "@loopbacktools/contract";
+import type { Ask } from "@loopbacktools/contract";
 // oxlint-disable-next-line import-x/no-namespace -- every export of the server's /core, to find each store it has among them.
 import * as core from "@loopbacktools/server/core";
 import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
@@ -22,6 +23,7 @@ import {
 	textOf,
 	TOKENS,
 } from "./helpers.ts";
+import type { Settings } from "./helpers.ts";
 
 /** The first message an accepted event socket receives, after which the socket is closed. */
 const firstFrame = async (response: Response): Promise<{ readonly type?: string }> => {
@@ -333,6 +335,90 @@ describe("the Worker's people", () => {
 		// A sharee's answer reaches the agent named and quoted, as the person it is, never as the owner's.
 		expect(textOf(result)).toBe(
 			`Answered: question "${question}" (${ask.id}), by "ada", whom owner shared this with.\nQuestion 1: "Yes"`,
+		);
+		await client.close();
+	}, 30_000);
+});
+
+/** Dee and Priya, each by their two tokens, as a deployment's `LOOPBACK_TOKENS` names them. */
+const DEE_AND_PRIYA = {
+	dee: {
+		inbox: "dee-inbox-0123456789abcdef0123456789abcdef0",
+		agents: "dee-agents-0123456789abcdef0123456789abcdef0",
+	},
+	priya: {
+		inbox: "priya-inbox-0123456789abcdef0123456789abcdef",
+		agents: "priya-agents-0123456789abcdef0123456789abcdef",
+	},
+} as const;
+
+/** A deployment whose tokens let in Dee and Priya, and no one else. */
+const THEIRS: Settings = { LOOPBACK_TOKENS: JSON.stringify(DEE_AND_PRIYA) };
+
+/** An audience of these people alone, who can answer what they're shown. */
+const toPeople = (people: ReadonlyArray<string>) =>
+	json({ workspace: false, groups: [], canDecide: true, people: [...people] }, "PUT");
+
+/**
+ * Who a thread may be shared with is the people the deployment's tokens name: the edge refuses a
+ * name outside them, before the core hears of it.
+ */
+describe("sharing a thread with people", () => {
+	it("shares Dee's thread with Priya, who finds it and answers it, and refuses a name outside the tokens", async () => {
+		const { dee, priya } = DEE_AND_PRIYA;
+		const client = await connect({ token: dee.agents, settings: THEIRS });
+		const question = "Shared with Priya?";
+
+		const call = client.callTool({
+			name: "ask_question",
+			arguments: {
+				questions: [{ question, options: [{ label: "Yes" }, { label: "No" }] }],
+				project: "self-host",
+			},
+		});
+
+		const ask = await opened(asking(question), dee.inbox, THEIRS);
+		expect(ask.owner).toBe("dee");
+		const sharing = `/asks/${ask.id}/audience${ownerQuery(ask)}`;
+
+		const shared = await api(sharing, {
+			...toPeople(["priya"]),
+			token: dee.inbox,
+			settings: THEIRS,
+		});
+
+		expect(shared.status).toBe(200);
+		expect((await shared.json<Ask>()).audience.people).toEqual(["priya"]);
+
+		const refused = await api(sharing, {
+			...toPeople(["priya", "mallory"]),
+			token: dee.inbox,
+			settings: THEIRS,
+		});
+
+		expect(refused.status).toBe(422);
+
+		expect(await refused.json()).toEqual({
+			code: "audience.unknown_person",
+			message: "This workspace has no person mallory.",
+		});
+
+		await drain("dee");
+		const found = await opened(asking(question), priya.inbox, THEIRS);
+		expect(found).toMatchObject({ id: ask.id, owner: "dee", audience: { people: ["priya"] } });
+
+		const answered = await reply(
+			found,
+			{ outcome: "answered", version: 1, answers: [{ question: "1", selected: ["Yes"] }] },
+			priya.inbox,
+			THEIRS,
+		);
+
+		expect(answered.status).toBe(200);
+		const result = await call;
+		expect(result.isError).toBeFalsy();
+		expect(textOf(result)).toBe(
+			`Answered: question "${question}" (${ask.id}), by "priya", whom dee shared this with.\nQuestion 1: "Yes"`,
 		);
 		await client.close();
 	}, 30_000);

@@ -49,7 +49,10 @@ export const fetchWorker = async (
 /** An API call, with the owner's inbox token unless another, or none, is given. */
 export const api = (
 	path: string,
-	init: RequestInit & { readonly token?: string | null; readonly settings?: Settings } = {},
+	init: RequestInit & {
+		readonly token?: string | null;
+		readonly settings?: Settings | undefined;
+	} = {},
 ) => {
 	const { token = TOKENS.owner.inbox, settings, ...rest } = init;
 	const headers = new Headers(rest.headers);
@@ -71,24 +74,33 @@ export const json = (body: Json | Reply, method = "POST") => ({
 /** `?owner=<owner>` for an ask named by its owner, as every call on one ask names it. */
 export const ownerQuery = (ask: AskRef) => `?owner=${encodeURIComponent(ask.owner)}`;
 
-/** A person replies to an ask through the API, as the inbox does, with the owner's inbox token unless another. */
-export const reply = (ask: AskRef, body: Reply, token: string = TOKENS.owner.inbox) =>
-	api(`/asks/${ask.id}/reply${ownerQuery(ask)}`, { ...json(body), token });
+/**
+ * A person replies to an ask through the API, as the inbox does, with the owner's inbox token unless
+ * another, to the test Worker unless a deployment with other `settings`.
+ */
+export const reply = (
+	ask: AskRef,
+	body: Reply,
+	token: string = TOKENS.owner.inbox,
+	settings?: Settings,
+) => api(`/asks/${ask.id}/reply${ownerQuery(ask)}`, { ...json(body), token, settings });
 
 /**
  * An MCP client connected to the Worker's `/mcp`, as an agent connects, with the owner's agents token
- * unless another, waiting on each call, made with `client`'s options if given.
+ * unless another, waiting on each call, made with `client`'s options if given, to the test Worker
+ * unless a deployment with other `settings`.
  */
 export const connect = async (
 	options: {
 		readonly token?: string;
 		readonly client?: ConstructorParameters<typeof Client>[1];
+		readonly settings?: Settings;
 	} = {},
 ) => {
 	const client = new Client({ name: "loopback-test", version: "1.0.0" }, options.client);
 	await client.connect(
 		new StreamableHTTPClientTransport(new URL(`${ORIGIN}/mcp`), {
-			fetch: (url, init) => fetchWorker(String(url), init),
+			fetch: (url, init) => fetchWorker(String(url), init, options.settings),
 			requestInit: {
 				headers: { Authorization: `Bearer ${options.token ?? TOKENS.owner.agents}` },
 			},
@@ -104,9 +116,15 @@ export const textOf = (result: { readonly content?: unknown }) =>
 		? result.content.map((part: { readonly text?: string }) => part.text ?? "").join("\n")
 		: "";
 
-/** The inbox `token` opens, read as the inbox reads it first. */
-export const snapshotOf = async (token: string = TOKENS.owner.inbox): Promise<Snapshot> => {
-	const response = await api("/snapshot", { token });
+/**
+ * The inbox `token` opens, read as the inbox reads it first, in the test Worker unless a deployment
+ * with other `settings`.
+ */
+export const snapshotOf = async (
+	token: string = TOKENS.owner.inbox,
+	settings?: Settings,
+): Promise<Snapshot> => {
+	const response = await api("/snapshot", { token, settings });
 
 	if (response.status !== 200) {
 		throw new Error(`The snapshot answered ${response.status}: ${await response.text()}`);
@@ -117,15 +135,16 @@ export const snapshotOf = async (token: string = TOKENS.owner.inbox): Promise<Sn
 
 /**
  * The open ask matching `test` in the inbox `token` opens, the owner's unless another, once it
- * appears, read as the inbox reads it.
+ * appears, read as the inbox reads it, in the test Worker unless a deployment with other `settings`.
  */
 export const opened = async (
 	test: (ask: Ask) => boolean,
 	token: string = TOKENS.owner.inbox,
+	settings?: Settings,
 ): Promise<Ask> => {
 	for (let attempt = 0; attempt < 100; attempt += 1) {
 		// oxlint-disable-next-line no-await-in-loop -- a poll: each read of the snapshot follows the pause after the last, until the ask appears.
-		const found = (await snapshotOf(token)).open.find(test);
+		const found = (await snapshotOf(token, settings)).open.find(test);
 
 		if (found !== undefined) {
 			return found;

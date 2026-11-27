@@ -96,8 +96,8 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  582e282 and loopback-ui's at 001d5b3, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.g582e282`, `0.8.0-dev.0.r4.g001d5b3`).
+  7619a69 and loopback-ui's at 44bcf98, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.g7619a69`, `0.8.0-dev.0.r4.g44bcf98`).
   The MCP server serves two skills, `handoff` and `release`, which Claude Code lists as
   `/plugin_loopback_loopback:handoff` and `/plugin_loopback_loopback:release`. The person hears of
   every call auto mode blocks, their asks paused or not, and its update is marked blocked. A review
@@ -110,11 +110,15 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   The inbox draws revision 4's kinds: several questions at once, actions, updates, notes on reviews,
   video and Mermaid or dot diagrams, snooze, archive and search. An answer still on its way is kept
   when another ask is answered or dismissed meanwhile. An ask's owner shares it from its Share
-  control, with the workspace or with groups, and says whether they can answer it or only see it and
-  ask back; one shared with you that you can only see waits under "Waiting on others", and neither
-  counts nor notifies. The plugin's plan reviews and permission prompts are filed under the project
-  the plugin gives for their session (`session_project`), and under the last folder of their working
-  directory while it has given none.
+  control, with the workspace, with groups, or with up to a hundred people by name from its People
+  tab, and says whether they can answer it or only see it and ask back; one shared with you that you
+  can only see waits under "Waiting on others", and neither counts nor notifies. A share naming
+  someone `LOOPBACK_TOKENS` doesn't is refused 422 `audience.unknown_person` before the core hears
+  of it, so behind a login, which lists no one, no one is named. A Worker rolled back to a release
+  from before people answers 500 to every read holding an ask shared with someone by name, so a
+  deploy with people rolls forward. The plugin's plan reviews and permission prompts are filed under
+  the project the plugin gives for their session (`session_project`), and under the last folder of
+  their working directory while it has given none.
 - **A login's tokens must carry an `exp`.** The JWT gate refuses a token without one, so a login
   that issued none stops working until it does.
 - **A login's tokens can be bounded.** Set `LOOPBACK_TOKEN_MAX_SECONDS` and a token must also carry
