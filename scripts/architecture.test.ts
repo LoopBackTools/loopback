@@ -6,14 +6,12 @@ import type { Import } from "../tools/architecture/imports.ts";
 
 /**
  * This repository is one Worker, made of two parts, each built on our packages and on nothing of the
- * other's, with the scripts that deploy and run it and the Claude Code plugin beside it:
+ * other's, with the scripts that deploy and run it:
  *
  *     src/worker.ts, settings.ts        →  @loopbacktools/server/edge, /core, /log
  *     src/web                           →  @loopbacktools/app, inbox, client, contract
  *     scripts, without their tests      →  @loopbacktools/server/edge, contract; /rpc's types
  *     scripts/remove-person, its Worker →  @loopbacktools/server/rpc's types alone
- *     the plugin's hooks                →  nothing of ours: Claude Code runs them without node_modules
- *     the plugin's scripts              →  @loopbacktools/server/edge, contract
  *
  * The composition is the Worker's own settings in front of the server's edge and core; the web inbox
  * is our app, signed in with this deployment's token. Nothing in src writes to the console: a line
@@ -54,10 +52,6 @@ const TEST = /\.test\.[^./]+$/;
 
 const REMOVE_PERSON = "scripts/remove-person";
 
-const PLUGIN_HOOKS = "integrations/claude-code/hooks";
-
-const PLUGIN_SCRIPTS = "integrations/claude-code/scripts";
-
 const PARTS = {
 	"the composition (src/worker.ts, src/settings.ts)": {
 		files: async () => COMPOSITION,
@@ -94,16 +88,6 @@ const PARTS = {
 		holds: (path) => within(path, REMOVE_PERSON),
 		allowed: [],
 		types: ["@loopbacktools/server/rpc"],
-	},
-	"the plugin's hooks (integrations/claude-code/hooks)": {
-		files: () => reader.modulesIn(PLUGIN_HOOKS),
-		holds: (path) => within(path, PLUGIN_HOOKS),
-		allowed: [],
-	},
-	"the plugin's scripts (integrations/claude-code/scripts)": {
-		files: () => reader.modulesIn(PLUGIN_SCRIPTS),
-		holds: (path) => within(path, PLUGIN_SCRIPTS),
-		allowed: ["@loopbacktools/server/edge", "@loopbacktools/contract"],
 	},
 } satisfies Readonly<Record<string, Part>>;
 
@@ -234,19 +218,17 @@ const offenders = async ({ files, holds, allowed, types = [] }: Part) => {
 	return found;
 };
 
-/** Where code that isn't a test lives: the Worker, its scripts, the integrations, and the root's configs. */
+/** Where code that isn't a test lives: the Worker, its scripts, and the root's configs. */
 const untested = async () => [
 	...(await reader.modulesIn("src")),
 	...(await reader.modulesIn("scripts")).filter((file) => !TEST.test(file)),
-	...(await reader.modulesIn("integrations")).filter((file) => !file.split("/").includes("test")),
 	...(await readdir(root)).filter((name) => MODULE.test(name)),
 ];
 
-/** Every module of the repository: its code, its tests, the plugin's, and the root's configs. */
+/** Every module of the repository: its code, its tests, and the root's configs. */
 const everywhere = async () => [
 	...(await reader.modulesIn("src")),
 	...(await reader.modulesIn("scripts")),
-	...(await reader.modulesIn("integrations")),
 	...(await reader.modulesIn("test")),
 	...(await readdir(root)).filter((name) => MODULE.test(name)),
 ];

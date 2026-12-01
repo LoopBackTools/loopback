@@ -14,8 +14,6 @@ coverage/
 # local tooling
 .claude/
 .mcp.json
-# The Claude Code plugin's own MCP server, which it brings.
-!integrations/claude-code/.mcp.json
 .idea/
 .vscode/*
 !.vscode/extensions.json

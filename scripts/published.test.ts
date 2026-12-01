@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * edge serves, as `/edge`'s `WORKER_FIRST`; the event socket's protocols and the refusals more than
  * one part answers, from the contract; and nothing read from where a package keeps its build. A copy
  * drifts from the package it was taken from, and breaks here with no change of ours, so none is
- * written in the Worker, its configs, its scripts, the integrations or the tests.
+ * written in the Worker, its configs, its scripts or the tests.
  */
 
 const root = resolve(import.meta.dirname, "..");
@@ -51,7 +51,7 @@ describe("what the server and the UI line publish", () => {
 	it("is taken from them, and no module here keeps a copy", () => {
 		const modules = [
 			...readdirSync(root).filter((name) => /\.[cm]?ts$/.test(name)),
-			...["src", "scripts", "test", "integrations"].flatMap(modulesUnder),
+			...["src", "scripts", "test"].flatMap(modulesUnder),
 		].filter((path) => path !== SELF);
 
 		expect(modules.length).toBeGreaterThan(40);

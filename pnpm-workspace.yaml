@@ -2,7 +2,6 @@
 # one of the workspace's projects.
 packages:
   - "."
-  - integrations/*
 
 # Our packages, as their repos packed them for release, vendored until they are on npm (see
 # vendor/SOURCE). test/release.test.ts holds the install to both releases.

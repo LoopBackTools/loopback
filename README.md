@@ -256,7 +256,8 @@ having to ask it to, can't connect to this deployment yet: it brings its own MCP
 in with OAuth only, and a deployment behind tokens has no OAuth sign-in. Don't install it beside the
 server above, whose tools its hooks don't call. A deployment behind a login signs agents in with
 OAuth, and there the plugin is the whole install ("Agents sign in with OAuth" in the
-[hosting guide](docs/hosting.md)). [`integrations/claude-code`](integrations/claude-code/README.md)
+[hosting guide](docs/hosting.md)). The plugin has its own repository,
+[`LoopBackTools/claude-plugin`](https://github.com/LoopBackTools/claude-plugin), whose README
 explains what it does. Or let the agent connect itself: every deployment serves `/llms.txt`, which
 tells an agent how to connect to that deployment, for the way its agents sign in, and how to use
 Loopback once it has.
@@ -362,7 +363,6 @@ pnpm format           # oxfmt
 | `scripts/deploy.ts`        | `pnpm run deploy`: checks the install, reads the account, then one `cf deploy`.                               |
 | `scripts/remove-person.ts` | `pnpm remove-person <name>`: removes someone taken out of `LOOPBACK_TOKENS`, through the core.                |
 | `vendor/`                  | The server and UI releases this builds on, held by `vendor/SOURCE` and `test/release.test.ts`.                |
-| `integrations/claude-code` | The Claude Code plugin.                                                                                       |
 
 ## Contributing
 

@@ -169,7 +169,12 @@ Approve, with rarer moves under a menu at the top. Connect an agent opens beside
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
 The Claude Code plugin is 0.8.4. Installing it is all there is to do, then one sign-in, and plan
-mode and permission prompts come to the inbox:
+mode and permission prompts come to the inbox. It and its marketplace now have their own repository,
+[`LoopBackTools/claude-plugin`](https://github.com/LoopBackTools/claude-plugin), with their history,
+and this one no longer holds them. Its marketplace is still named `loopback`, so the plugin is still
+`loopback@loopback`; to move an install from this repository, run `claude plugin marketplace remove
+loopback` before installing it from the new one, then set again any options you changed, as removing
+the marketplace deletes them. Its changelog carries on there.
 
 - **Switches** (0.8.4). `ask_in_loopback`, `send_back_questions` and `auto_mode_blocks_as_prompts`
   are each on until you turn them off, in `/config` or with `/plugin configure loopback@loopback`:
@@ -201,7 +206,7 @@ mode and permission prompts come to the inbox:
   before the classifier. Claude Code marks the mods surface as early access.
 
 - **It brings Loopback's MCP server.** `claude plugin install loopback --marketplace
-  LoopBackTools/loopback`, then `/mcp` and sign in to `plugin:loopback:loopback`. It connects to the
+  LoopBackTools/claude-plugin`, then `/mcp` and sign in to `plugin:loopback:loopback`. It connects to the
   hosted inbox, `https://app.loopback.tools/mcp`, unless its `mcp_url` option names your deployment's
   MCP server. The server signs in with OAuth only: an `Authorization` header of any kind, even an
   empty one, turns Claude Code's OAuth sign-in off, so the plugin can't carry a token, and a

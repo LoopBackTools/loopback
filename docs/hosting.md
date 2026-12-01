@@ -173,7 +173,7 @@ client registration), and tokens issued for the resource the client asks for, so
 the plugin is the whole of it, with your deployment's MCP server in its `mcp_url` option:
 
 ```sh
-claude plugin install loopback --marketplace LoopBackTools/loopback \
+claude plugin install loopback --marketplace LoopBackTools/claude-plugin \
   --config mcp_url=https://loopback.example.com/mcp
 ```
 

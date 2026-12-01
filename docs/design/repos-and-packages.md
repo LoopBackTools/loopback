@@ -13,6 +13,10 @@ deployment as ports. A deployment is a short composition that fills those in.
 | `loopback-server`               | `@loopbacktools/contract`, `@loopbacktools/server`, `@loopbacktools/client`                                             | nothing of ours             |
 | `loopback-ui`                   | `@loopbacktools/inbox`, `@loopbacktools/app`                                                                            | `client`, `contract`        |
 | `loopback` (this repository)    | the self-host product: one Worker, `loopback`, with the edge, the core reached in-process, and our inbox, on by default | `server`, `inbox` and `app` |
+| `claude-plugin`                 | the Claude Code plugin and its marketplace                                                                              | nothing of ours             |
+
+`claude-plugin` imports nothing of ours at runtime, as Claude Code runs its hooks with nothing
+installed beside them; its tests check it against a vendored server and contract.
 
 The packages, and what each is for, are described where they are built: the server's
 `docs/architecture.md` for the contract, the core, its RPC and the edge, and `loopback-ui`'s READMEs
