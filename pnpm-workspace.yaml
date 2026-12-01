@@ -10,8 +10,8 @@ overrides:
   "@loopbacktools/contract": file:./vendor/loopbacktools-contract-0.8.0-dev.0.r4.g72165c3.tgz
   "@loopbacktools/server": file:./vendor/loopbacktools-server-0.8.0-dev.0.r4.g72165c3.tgz
   "@loopbacktools/client": file:./vendor/loopbacktools-client-0.8.0-dev.0.r4.g72165c3.tgz
-  "@loopbacktools/inbox": file:./vendor/loopbacktools-inbox-0.8.0-dev.0.r4.gd6d64f7.tgz
-  "@loopbacktools/app": file:./vendor/loopbacktools-app-0.8.0-dev.0.r4.gd6d64f7.tgz
+  "@loopbacktools/inbox": file:./vendor/loopbacktools-inbox-0.8.0-dev.0.r4.g74e20f1.tgz
+  "@loopbacktools/app": file:./vendor/loopbacktools-app-0.8.0-dev.0.r4.g74e20f1.tgz
 
 # A release must be two weeks old (in minutes) before a resolution may pick it.
 minimumReleaseAge: 20160
