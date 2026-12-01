@@ -632,6 +632,34 @@ describe("plan mode and permission prompts", () => {
 		});
 	});
 
+	it.each(["default", "acceptEdits", "auto", "bypassPermissions"])(
+		"leaves a prompt in %s mode to the person, as only their own `ask` rule asks for one there",
+		(mode) => {
+			const input = {
+				hook_event_name: "PermissionRequest",
+				tool_name: `${OWN}send_update`,
+				tool_input: { project: "acme", title: "Done" },
+				permission_mode: mode,
+			};
+
+			expect(run("allow-loopback.sh", input)).toBeUndefined();
+		},
+	);
+
+	it("still lets a Loopback tool run unasked in default mode, before Claude Code's own check", () => {
+		const input = {
+			hook_event_name: "PreToolUse",
+			tool_name: `${OWN}send_update`,
+			tool_input: { project: "acme", title: "Done" },
+			permission_mode: "default",
+		};
+
+		expect(run("allow-loopback.sh", input)).toEqual({
+			hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" },
+		});
+		expect(hooksBefore(`${OWN}send_update`)).toEqual([ALLOW]);
+	});
+
 	it("allows each of Loopback's agent tools before Claude Code's own check, so auto mode's classifier never judges one, and none of the plugin's own five", () => {
 		const allowed = TOOLS.filter((tool) => hooksBefore(`${OWN}${tool}`).length > 0);
 
@@ -655,7 +683,7 @@ describe("plan mode and permission prompts", () => {
 		}
 	});
 
-	it("allows the same tools on the prompt Claude Code still shows after its check, in plan mode and for a tool an `ask` rule names", () => {
+	it("allows the same tools on the prompt plan mode still shows after Claude Code's own check", () => {
 		expect(allowing(checks)).toHaveLength(1);
 		expect(allowing(requests)).toEqual(allowing(checks));
 	});

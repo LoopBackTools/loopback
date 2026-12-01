@@ -47,9 +47,9 @@ hooks module Claude Code runs as part of itself (2.1.326 or later). Installing i
   `create_upload` gives. One hook allows the agent tools twice, from one list:
   - **Before Claude Code's own check** (PreToolUse), so in auto mode its classifier never judges
     one. Without this, it blocks an agent's update to you as unsanctioned communication.
-  - **On the prompt Claude Code still shows** after that (PermissionRequest): in plan mode, which
-    asks permission for every call that isn't read-only, and for a tool an `ask` rule of yours
-    names. Without this, an agent's question would reach you first as a permission ask.
+  - **On the prompt plan mode still shows** after that (PermissionRequest), as it asks permission
+    for every call that isn't read-only. Without this, an agent's question would reach you first as
+    a permission ask. A prompt your own `ask` rule asks for, in any other mode, is left to you.
 - **A call auto mode's classifier would block is put to you** as a permission prompt, as any other
   is: Allow or Deny, in your inbox and in the terminal. The mod's `tool.judge` hook (Claude Code 2.1.326
   and later) turns the classifier's block into an ask, so the prompt's own hook (PermissionRequest)
