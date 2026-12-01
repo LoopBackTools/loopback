@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Allows Loopback's own agent tools without asking: they only reach the person, so asking their
-# permission would only ask them twice. Before Claude Code's own check (PreToolUse), so auto mode's
+# Allows Loopback's own agent tools without asking: they write only to the person's Loopback inbox,
+# so asking their permission would only ask them twice. What they write reaches the person and
+# everyone they shared that ask with: an update on a shared ask reaches their colleagues too. Before Claude Code's own check (PreToolUse), so auto mode's
 # classifier never judges one: it blocks an update as unsanctioned communication. And on the prompt
 # plan mode still shows after that allow (PermissionRequest), as it asks for every call that isn't
 # read-only: without it, an agent's question would come to the person first as a permission ask. A

@@ -96,8 +96,8 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
 - **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  aa0fe93 and loopback-ui's at 15fb308, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.gaa0fe93`, `0.8.0-dev.0.r4.g15fb308`).
+  6e12442 and loopback-ui's at e8df178, each packed with `pnpm pack:unreleased` while revision 4 is
+  open, so their versions name their commits (`0.8.0-dev.0.r4.g6e12442`, `0.8.0-dev.0.r4.ge8df178`).
   An update an agent follows and a question take comments on what they show, as a review does, and
   they go with the person's reply.
   The MCP server serves two skills, `handoff` and `release`, which Claude Code lists as

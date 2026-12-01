@@ -40,8 +40,9 @@ hooks module Claude Code runs as part of itself (2.1.326 or later). Installing i
   a fetch or another MCP server's tool. Only Allow allows: words without it deny, and the agent reads
   them. `ExitPlanMode` and `AskUserQuestion` are left to the hooks above, and Loopback's own agent tools to
   the next.
-- **Loopback's own agent tools are allowed** without asking you. They only reach you, so asking your
-  permission for one would only ask you twice. The five tools only the plugin calls (`review_plan`,
+- **Loopback's own agent tools are allowed** without asking you. They write only to your Loopback
+  inbox, so asking your permission for one would only ask you twice. What they write reaches you, and
+  everyone you shared that ask with: an update on a shared ask reaches your colleagues too. The five tools only the plugin calls (`review_plan`,
   `ask_permission`, `permission_denied`, `terminal_answered` and `session_project`) are not: the agent
   never calls them, and the first three are kept from it. Nor is a command a Loopback tool hands back, such as the upload
   `create_upload` gives. One hook allows the agent tools twice, from one list:
