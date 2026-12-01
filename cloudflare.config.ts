@@ -160,13 +160,15 @@ export default defineConfig(({ mode }) => {
 							CF_VERSION_METADATA: bindings.versionMetadata(),
 						}),
 			},
-			// Every store, as a SQLite Durable Object: the workspace's, `Space`, and each person's, `Person`,
-			// whose migration cf derives from this export. The core reaches them through the runtime's
-			// binding for each export, and the edge reaches the core through its own (src/worker.ts), so no
-			// binding names this Worker.
+			// Every store, as a SQLite Durable Object: the workspace's, `Space`, each person's, `Person`, and
+			// a live thread's room, `Room`, which a person's store holds as a facet; cf derives each one's
+			// migration from this export. The core reaches them through the runtime's binding for each
+			// export, and the edge reaches the core through its own (src/worker.ts), so no binding names
+			// this Worker.
 			exports: {
 				Space: exports.durableObject({ storage: "sqlite" }),
 				Person: exports.durableObject({ storage: "sqlite" }),
+				Room: exports.durableObject({ storage: "sqlite" }),
 			},
 		},
 	};

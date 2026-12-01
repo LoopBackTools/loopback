@@ -49,9 +49,13 @@ const firstFrame = async (response: Response): Promise<{ readonly type?: string 
 /** One of the server's `/core` exports. */
 type CoreExport = (typeof core)[keyof typeof core];
 
-/** Whether an export of `/core` is a store: a class that extends `DurableObject`, as its chain says. */
+/**
+ * Whether an export of `/core` is a store: a class that extends `DurableObject`, as its chain says.
+ * A hook's key is a symbol, which `Object` boxes so that its chain can be walked too: it never meets
+ * `DurableObject`.
+ */
 const isStore = (value: CoreExport): boolean => {
-	let at = Reflect.getPrototypeOf(value);
+	let at = Reflect.getPrototypeOf(Object(value));
 
 	while (at !== null) {
 		if (at === DurableObject) {
@@ -72,7 +76,7 @@ describe("the Worker", () => {
 	it("exports the server's Core and every store /core exports, as /core exports them", () => {
 		const stores = Object.entries(core).flatMap(([name, value]) => (isStore(value) ? [name] : []));
 
-		expect(stores.toSorted()).toEqual(["Person", "Space"]);
+		expect(stores.toSorted()).toEqual(["Person", "Room", "Space"]);
 
 		for (const name of ["Core", ...stores]) {
 			expect(Object.entries(worker).find(([exported]) => exported === name)?.[1], name).toBe(

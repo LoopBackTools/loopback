@@ -202,9 +202,10 @@ takes its ports:
    export, in-process: `cores: () => ({ of: () => rpcOf(exports.Core) })`, with `exports` from
    `cloudflare:workers`. A host with a core Worker of its own, or one per tenant, gives a router
    instead. A core Worker is
-   `export { Core, Space, Person } from "@loopbacktools/server/core"`, with `Space` and
-   `Person` declared as SQLite Durable Objects (the workspace's store, and each person's, where
-   every agent's ask goes), `FILES` bound to an R2 bucket, `CF_VERSION_METADATA` declared, and
+   `export { Core, Space, Person, Room } from "@loopbacktools/server/core"`, with `Space`,
+   `Person` and `Room` declared as SQLite Durable Objects (the workspace's store, each person's,
+   where every agent's ask goes, and a live thread's room, which a person's store holds as a facet;
+   without `Room`, every room socket is answered 500), `FILES` bound to an R2 bucket, `CF_VERSION_METADATA` declared, and
    optionally `LOOPBACK_STORE_LOCATION` set to the location hint its stores are made with. It has no
    default export, so no route reaches `Core`, which would answer anyone: an edge calls it through a
    service binding that names its `Core` entrypoint.

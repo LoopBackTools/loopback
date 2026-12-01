@@ -263,6 +263,12 @@ mode and permission prompts come to the inbox:
 - **Self-hosting.** A deployment behind a login installs the plugin with its own `mcp_url`. One
   behind tokens adds Loopback's MCP server with the agents token, without the plugin, until it can
   sign agents in with OAuth.
+- **Diagrams edited together.** An open thread has a room: the people reading it see each other's
+  pointers and edit its Mermaid diagrams together, and a reply carries the diagrams as they were
+  edited. The Worker exports the server's `Room` and declares it as a SQLite Durable Object beside
+  `Space` and `Person`, so the next deploy adds it. Graphviz is gone: a dot diagram shows its
+  source and draws nothing. The page's policy narrows with it, to no `'wasm-unsafe-eval'` and no
+  `worker-src`.
 
 For hosts built on `@loopbacktools/inbox` and `@loopbacktools/app`:
 

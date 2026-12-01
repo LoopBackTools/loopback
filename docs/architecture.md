@@ -14,7 +14,7 @@
  │ core (@loopbacktools/server/core)                                       │
  └───────────────┬──────────────────────────────┬──────────────────────────┘
                  ▼ RPC                           ▼
-  Person and Space Durable Objects (SQLite)  R2 (images, FILES)
+  Person, Space and Room Durable Objects (SQLite)  R2 (images, FILES)
 ```
 
 This repository is one Worker, composed from packages built elsewhere: the edge and the core are
@@ -29,7 +29,8 @@ are the server's, and its docs describe them: `docs/architecture.md`, `docs/agen
 ## One Worker, the core in-process
 
 `src/worker.ts` is the Worker: `createEdge` with this deployment's ports, and the core's `Core`,
-`Space` and `Person` exported beside it. The edge reaches the core through the Worker's own `Core`
+`Space`, `Person` and `Room` exported beside it. `Room` is a live thread's room, where the people
+reading it see each other and edit its diagrams together, which a person's store holds as a facet. The edge reaches the core through the Worker's own `Core`
 export, in-process: the runtime binds each entrypoint a Worker exports, so no binding names the
 Worker and no call crosses to another one. The edge and the core are one deploy, so they are always
 the same release, with no deploy order and no skew between them.
@@ -79,8 +80,9 @@ day draw: every page and file the Worker serves from its assets carries the inbo
 page under it too. The page's head is the one the app needs (`@loopbacktools/app/shell`'s
 `checkHead`), and its base styles are the app's. `test/pages.test.ts` builds the Worker, serves it
 as a deployment does, holds every page and file to that policy and head, then opens an agent's
-update in headless Chrome: its dot diagram draws, its outside image is not drawn, and one put in
-the page is refused before any request leaves the browser.
+update in headless Chrome: its Mermaid diagram draws, a dot diagram shows its source and draws
+nothing, its outside image is not drawn, and one put in the page is refused before any request
+leaves the browser.
 
 ## Removing a person
 

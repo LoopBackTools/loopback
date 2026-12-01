@@ -24,6 +24,7 @@ export default defineConfig({
 		exports: {
 			Space: exports.durableObject({ storage: "sqlite" }),
 			Person: exports.durableObject({ storage: "sqlite" }),
+			Room: exports.durableObject({ storage: "sqlite" }),
 		},
 	},
 });

@@ -79,11 +79,12 @@ const expectKept = (worker: Worker) => {
 		logs: { headSamplingRate: 1 },
 		traces: { enabled: true, headSamplingRate: 1 },
 	});
-	// Every store, in this Worker: the workspace's, `Space`, and each person's, `Person`, beside it. No
-	// other export.
+	// Every store, in this Worker: the workspace's, `Space`, each person's, `Person`, and a live
+	// thread's room, `Room`, beside them. No other export.
 	expect(worker.exports).toEqual({
 		Space: { type: "durable-object", storage: "sqlite" },
 		Person: { type: "durable-object", storage: "sqlite" },
+		Room: { type: "durable-object", storage: "sqlite" },
 	});
 	const env = worker.env ?? {};
 	expect(env["CF_VERSION_METADATA"]).toEqual({ type: "version-metadata" });

@@ -78,9 +78,10 @@ describe("docs/hosting.md, against the vendored server", () => {
 
 	it("declares each store the core Worker exports as a SQLite Durable Object", () => {
 		const stores = exportLine(hosting, "docs/hosting.md").filter((name) => name !== "Core");
-		expect(stores).toEqual(["Space", "Person"]);
+		expect(stores).toEqual(["Space", "Person", "Room"]);
+		const named = stores.map((name) => `\`${name}\``);
 		expect(hosting).toContain(
-			`with ${stores.map((name) => `\`${name}\``).join(" and ")} declared as SQLite Durable Objects`,
+			`with ${named.slice(0, -1).join(", ")} and ${named.at(-1)} declared as SQLite Durable Objects`,
 		);
 	});
 

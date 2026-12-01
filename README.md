@@ -353,16 +353,16 @@ pnpm typecheck
 pnpm format           # oxfmt
 ```
 
-| Path                       | What it is                                                                                             |
-| -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `src/worker.ts`            | The Worker: `createEdge` from `@loopbacktools/server`, with the core reached in-process.               |
-| `src/settings.ts`          | The settings that choose the gate, and where the inbox is, with the messages a bad one is answered by. |
-| `src/web`                  | The inbox this Worker serves: `@loopbacktools/app` on `@loopbacktools/client`.                         |
-| `cloudflare.config.ts`     | The Worker's config: `Space` and `Person`, the `FILES` bucket, its settings, and the inbox as assets.  |
-| `scripts/deploy.ts`        | `pnpm run deploy`: checks the install, reads the account, then one `cf deploy`.                        |
-| `scripts/remove-person.ts` | `pnpm remove-person <name>`: removes someone taken out of `LOOPBACK_TOKENS`, through the core.         |
-| `vendor/`                  | The server and UI releases this builds on, held by `vendor/SOURCE` and `test/release.test.ts`.         |
-| `integrations/claude-code` | The Claude Code plugin.                                                                                |
+| Path                       | What it is                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `src/worker.ts`            | The Worker: `createEdge` from `@loopbacktools/server`, with the core reached in-process.                      |
+| `src/settings.ts`          | The settings that choose the gate, and where the inbox is, with the messages a bad one is answered by.        |
+| `src/web`                  | The inbox this Worker serves: `@loopbacktools/app` on `@loopbacktools/client`.                                |
+| `cloudflare.config.ts`     | The Worker's config: `Space`, `Person` and `Room`, the `FILES` bucket, its settings, and the inbox as assets. |
+| `scripts/deploy.ts`        | `pnpm run deploy`: checks the install, reads the account, then one `cf deploy`.                               |
+| `scripts/remove-person.ts` | `pnpm remove-person <name>`: removes someone taken out of `LOOPBACK_TOKENS`, through the core.                |
+| `vendor/`                  | The server and UI releases this builds on, held by `vendor/SOURCE` and `test/release.test.ts`.                |
+| `integrations/claude-code` | The Claude Code plugin.                                                                                       |
 
 ## Contributing
 

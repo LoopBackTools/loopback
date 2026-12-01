@@ -21,11 +21,14 @@ import type { Chrome } from "./chrome.ts";
  * public/_headers as Cloudflare does. Every file the build writes is served under the content
  * security policy, and only the routes the Worker answers first are not, none of which is a page.
  * In a browser, the inbox draws no outside image of an agent's, the policy is the second defence
- * for one that is put in the page anyway, and it still lets Graphviz draw a dot diagram in its
- * worker.
+ * for one that is put in the page anyway, a Mermaid diagram draws under it, and a dot diagram shows
+ * its source.
  */
 
 const root = resolvePath(import.meta.dirname, "..");
+
+/** A dot diagram's source, which the inbox shows as words and draws nothing of. */
+const DOT = "digraph { agent -> inbox -> person }";
 
 /**
  * Every path the Worker answers before its assets are looked in: each the edge serves, as the server
@@ -163,6 +166,8 @@ const navigate = async (path: string) => {
 const expectPolicy = (response: Response) => {
 	const policy = response.headers.get("content-security-policy");
 	expect(policyProblems(policy)).toEqual([]);
+	// Nothing of Graphviz's is left in it: no WebAssembly, and no worker.
+	expect(policy ?? "").not.toMatch(/'wasm-unsafe-eval'|worker-src/);
 	// Two rules setting the header join their policies with a comma, and both are enforced.
 	expect(policy ?? "").not.toContain(",");
 	expect(response.headers.get("x-content-type-options")).toBe("nosniff");
@@ -186,9 +191,8 @@ describe("the inbox's pages", () => {
 				(each) => ![...WORKER_FIRST, ...OWN_FIRST].some((pattern) => takes(pattern, pathIn(each))),
 			),
 		).toEqual([]);
-		// The build wrote the page, its scripts and styles, and the worker Graphviz runs in.
+		// The build wrote the page, its scripts and styles.
 		expect(files).toEqual(expect.arrayContaining(["index.html", "favicon.svg"]));
-		expect(files.some((file) => /^assets\/dot-worker-.+\.js$/.test(file))).toBe(true);
 	});
 
 	it.each(PAGES)(
@@ -202,7 +206,7 @@ describe("the inbox's pages", () => {
 		},
 	);
 
-	it("serve every file the build wrote under the policy, the worker Graphviz runs in among them", async () => {
+	it("serve every file the build wrote under the policy", async () => {
 		for (const file of files) {
 			// oxlint-disable-next-line no-await-in-loop -- each built file is fetched once the last is read: fetched at once, they would reach the preview's Worker together, and a failing one would no longer stop the rest.
 			const response = await fetch(`${origin}/${file}`);
@@ -217,6 +221,12 @@ describe("the inbox's pages", () => {
 		const { response } = await navigate(path);
 		expect(response.headers.get("content-type") ?? "").not.toMatch(/html/);
 		expect(response.headers.get("content-security-policy")).toBeNull();
+	});
+
+	it("keep Graphviz out of public/_headers: its policy has no WebAssembly and no worker, and says why of neither", () => {
+		expect(readFileSync(join(root, "public/_headers"), "utf8")).not.toMatch(
+			/'wasm-unsafe-eval'|worker-src|Graphviz/,
+		);
 	});
 
 	it("answer an /api/ path the edge doesn't serve with the Worker's JSON 404, not the page", async () => {
@@ -257,7 +267,7 @@ describe("the inbox's page in a browser", () => {
 		});
 	});
 
-	it("draws an agent's dot diagram, never draws its outside image, and refuses one put in the page before it leaves the browser", async () => {
+	it("draws an agent's Mermaid diagram, shows a dot one as its source, never draws its outside image, and refuses one put in the page before it leaves the browser", async () => {
 		if (chrome === undefined || outside === undefined) {
 			throw new Error("No browser.");
 		}
@@ -267,7 +277,8 @@ describe("the inbox's page in a browser", () => {
 		const elsewhere = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
 		const image = `${elsewhere}/markdown-image.png`;
 
-		// An agent sends an update through /mcp: markdown naming an outside image, and a dot diagram.
+		// An agent sends an update through /mcp: markdown naming an outside image, a Mermaid diagram, and
+		// a dot one.
 		const agent = new Client({ name: "loopback-pages", version: "1.0.0" });
 		await agent.connect(
 			new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
@@ -286,7 +297,12 @@ describe("the inbox's page in a browser", () => {
 						type: "markdown",
 						text: `A picture from the outside:\n\n![a pelican on a bicycle](${image})`,
 					},
-					{ type: "diagram", syntax: "dot", source: "digraph { agent -> inbox -> person }" },
+					{
+						type: "diagram",
+						syntax: "mermaid",
+						source: "flowchart LR\n  agent --> inbox --> person",
+					},
+					{ type: "diagram", syntax: "dot", source: DOT },
 				],
 			},
 		});
@@ -366,7 +382,11 @@ describe("the inbox's page in a browser", () => {
 
 		const drawn = await drawnBy();
 
-		expect(drawn.drawn).toEqual(expect.arrayContaining(["agent", "inbox", "person"]));
+		// The Mermaid diagram is drawn, and only it: the dot one draws nothing, and shows its source.
+		expect(drawn.drawn.toSorted()).toEqual(["agent", "inbox", "person"]);
+		expect(
+			await tab.evaluate<boolean>(`document.body.innerText.includes(${JSON.stringify(DOT)})`),
+		).toBe(true);
 		// The inbox draws no outside image of an agent's: the markdown's is its alt text, which only the
 		// image has (the paragraph above it says nothing of it), so nothing is asked of the outside
 		// origin, and the policy has nothing to refuse yet.
@@ -398,7 +418,7 @@ describe("the inbox's page in a browser", () => {
 		// Nothing left the browser for the outside origin, and the image shows as one that didn't load.
 		expect(reached).toEqual([]);
 		expect(shown.images).toEqual([{ loaded: false }]);
-		// The one thing the policy refused: no script, style or worker of the inbox's own.
+		// The one thing the policy refused: no script or style of the inbox's own.
 		expect(shown.violations).toEqual([{ directive: "img-src", blocked: image }]);
 	}, 60_000);
 });
