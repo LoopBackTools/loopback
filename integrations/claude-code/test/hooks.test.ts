@@ -446,10 +446,18 @@ describe("the MCP server the plugin brings", () => {
 		expect(manifest.description).not.toContain("auto mode blocks comes as an update");
 	});
 
-	it("comes with plugin 0.8.3, the version the CHANGELOG gives", () => {
+	it("tells the person what it brings in a few lines, and that each switch turns its behaviour off", () => {
+		expect(manifest.description.split(/\s+/).length).toBeLessThanOrEqual(90);
+
+		for (const option of Object.keys(manifest.userConfig).filter((key) => key !== "mcp_url")) {
+			expect(manifest.description, option).toContain(option);
+		}
+	});
+
+	it("comes with plugin 0.8.4, the version the CHANGELOG gives", () => {
 		const changelog = readFileSync(join(pluginFolder, "..", "..", "CHANGELOG.md"), "utf8");
 
-		expect(manifest.version).toBe("0.8.3");
+		expect(manifest.version).toBe("0.8.4");
 		expect(changelog).toContain(`The Claude Code plugin is ${manifest.version}.`);
 	});
 });

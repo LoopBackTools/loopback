@@ -1,7 +1,7 @@
 {
 	"name": "loopback",
-	"description": "Puts everything the agent needs from you in your Loopback inbox, with no prompting. It brings Loopback's MCP server, which you sign in to once, hooks and a mod: the session is told to reach you through Loopback, Claude Code's built-in question prompt is turned there, a turn that ends with a question in the conversation is sent back to ask it through Loopback unless you typed it at the terminal, the plan that would leave plan mode and every permission prompt are decided there, a permission prompt the terminal answered first closing in the inbox when its turn ends and a plan when the terminal approves it, a call auto mode's classifier would block is put to you as a permission prompt, one blocked with no verdict comes as an update, and Loopback's own tools are allowed without asking. While Loopback can't take a call, it says so once and Claude Code asks you in the terminal.",
-	"version": "0.8.3",
+	"description": "Puts what Claude Code needs from you in your Loopback inbox: its questions, the plan it would leave plan mode with, and every permission prompt, which the terminal can still answer first. A call auto mode's classifier would block comes as a permission prompt, and Loopback's own tools run without asking. Turn off ask_in_loopback, send_back_questions or auto_mode_blocks_as_prompts to keep that one in the terminal. While Loopback can't take a call, it says so once and Claude Code asks you in the terminal.",
+	"version": "0.8.4",
 	"engines": { "claude-code": ">=2.1.326" },
 	"author": { "name": "Loopback" },
 	"license": "MIT",

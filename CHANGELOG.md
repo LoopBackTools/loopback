@@ -168,8 +168,19 @@ at the bottom of the screen: a composer that grows as you write, or a review's R
 Approve, with rarer moves under a menu at the top. Connect an agent opens beside the list, as an ask
 does, and its commands wrap only between their parts. The connection shows only while it is down.
 
-The Claude Code plugin is 0.8.3. Installing it is all there is to do, then one sign-in, and plan
+The Claude Code plugin is 0.8.4. Installing it is all there is to do, then one sign-in, and plan
 mode and permission prompts come to the inbox:
+
+- **Switches** (0.8.4). `ask_in_loopback`, `send_back_questions` and `auto_mode_blocks_as_prompts`
+  are each on until you turn them off, in `/config` or with `/plugin configure loopback@loopback`:
+  off, the agent asks you in the terminal, a turn that ends with a question ends as it is, and a
+  call auto mode's classifier blocks stays blocked. Plans and permission prompts come to Loopback
+  while the plugin is on. See "Switches" in the plugin's README.
+
+- **Your own `ask` rule on a Loopback tool holds** (0.8.4). Loopback's agent tools are allowed on
+  Claude Code's prompt only in plan mode, which asks for every call that isn't read-only; a prompt
+  your own `ask` rule asks for is left to you. Before Claude Code's own check they are still allowed,
+  so with no rule of yours they run without asking.
 
 - **A plan or a permission prompt is filed under the session's project** (0.8.3), wherever the
   agent's shell has gone: the folder the session's repository is checked out in, the main checkout's
