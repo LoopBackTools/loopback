@@ -11,7 +11,8 @@ import type { JsonObject } from "./json.js";
  * not one they typed at the terminal, where they are. It decides nothing for the person, holds no
  * turn, and prints one line, once, for each reason Loopback can't take a call. What waits for the
  * person, a plan or a permission, is a settings hook's (hooks.json), as Claude Code shows its own
- * prompt beside one, and hides it behind a permission a mod asks for.
+ * prompt beside one, and hides it behind a permission a mod asks for. The person can turn off the
+ * question's turn, the send-back and the classifier's prompt each on its own (`Switches`).
  */
 
 /** The plugin's MCP server, by its key in .mcp.json. */
@@ -66,6 +67,22 @@ const REDIRECT =
 /** What the agent is told when its turn asked the person in the conversation. */
 const SENT_BACK =
 	"You ended your turn asking the person something in this conversation, but they answer from their Loopback inbox, not this terminal. Put that question to them with Loopback's ask_question tool, with any choices you offered as its options, or use its request_review tool if you are asking them to look at something, or its request_action tool if you need them to do something. Name the same project as in your other calls.";
+
+/**
+ * The person's switches for the plugin, its `userConfig` (plugin.json), as Claude Code hands them to
+ * the mod with their defaults filled in. Each is on unless the person turned it off.
+ */
+interface Switches {
+	/** Turn Claude Code's own question prompt to Loopback. */
+	readonly askInLoopback: boolean;
+	/** Send back a turn that ends by asking the person in the conversation. */
+	readonly sendBackQuestions: boolean;
+	/** Put a call auto mode's classifier would block to the person as a permission prompt. */
+	readonly autoModeBlocksAsPrompts: boolean;
+}
+
+/** Whether the person left the switch `key` on: anything but an explicit `false` is on. */
+const switchedOn = (options: JsonObject, key: string) => options[key] !== false;
 
 /** What the mod keeps of the session it runs in. */
 interface Session {
@@ -311,7 +328,13 @@ const doneWithin = async ($: EngineInterface, ms: number, done: Promise<boolean>
 	}
 };
 
-export function register(on: On) {
+export function register(on: On, options: JsonObject = {}) {
+	const switches: Switches = {
+		askInLoopback: switchedOn(options, "ask_in_loopback"),
+		sendBackQuestions: switchedOn(options, "send_back_questions"),
+		autoModeBlocksAsPrompts: switchedOn(options, "auto_mode_blocks_as_prompts"),
+	};
+
 	const session: Session = {
 		said: new Set(),
 		asked: false,
@@ -378,7 +401,7 @@ export function register(on: On) {
 	on("tool.call", { tool: "AskUserQuestion" }, async ($, e, next) => {
 		const agent = e.agentId ?? "";
 
-		if (!session.redirected.has(agent)) {
+		if (switches.askInLoopback && !session.redirected.has(agent)) {
 			// Kept before the check, so of two asked at once one is turned away.
 			session.redirected.add(agent);
 			// open_inbox reaches no store, and is refused whoever is refused new asks.
@@ -410,7 +433,11 @@ export function register(on: On) {
 		const verdict = await next(e);
 
 		// A verdict a hook gave names its plugin; the classifier's names none. Another plugin's refusal stands.
-		if (verdict.decision !== "deny" || verdict.plugin !== undefined) {
+		if (
+			!switches.autoModeBlocksAsPrompts ||
+			verdict.decision !== "deny" ||
+			verdict.plugin !== undefined
+		) {
 			return verdict;
 		}
 
@@ -441,6 +468,7 @@ export function register(on: On) {
 
 		// Someone typing at the terminal is asked there, in the conversation they are having.
 		const asking =
+			switches.sendBackQuestions &&
 			e.reason === "answer" &&
 			!session.typed &&
 			!session.asked &&

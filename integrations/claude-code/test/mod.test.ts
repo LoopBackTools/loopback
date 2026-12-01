@@ -171,8 +171,11 @@ const runs = (matcher: Matcher | undefined, tool: string) =>
 	matcher === undefined ||
 	(Predicate.isString(matcher.tool) ? matcher.tool === tool : matcher.tool.test(tool));
 
-/** The mod, loaded into a session of its own over a Loopback that gives `answers`. */
-const load = (answers: Answers = {}) => {
+/**
+ * The mod, loaded into a session of its own over a Loopback that gives `answers`, with the person's
+ * `switches` for the plugin, its options as Claude Code hands them over: none set leaves each switch at its default.
+ */
+const load = (answers: Answers = {}, switches: JsonObject = {}) => {
 	const calls: Array<readonly [string, string, JsonObject | undefined]> = [];
 	const connects: Array<string> = [];
 	const printed: Array<string> = [];
@@ -253,7 +256,7 @@ const load = (answers: Answers = {}) => {
 		);
 	};
 
-	register(on);
+	register(on, switches);
 
 	/** Passes an event through the mod's hooks on it, to `core`, Claude Code's own behaviour. */
 	const fire = async <Event extends keyof Events>(
@@ -391,6 +394,19 @@ const REDIRECT = {
 };
 
 describe("a question of Claude Code's own", () => {
+	it.each([
+		[true, 0, ["open_inbox"]],
+		[false, 1, []],
+	])("is turned to Loopback only while ask_in_loopback is on (%s)", async (on, dialogs, called) => {
+		const mod = load({}, { ask_in_loopback: on });
+		const { core, shown } = dialog();
+		const asked = await mod.toolCall(ASKED, core);
+		await settled();
+		expect(JSON.stringify(asked) === JSON.stringify(REDIRECT)).toBe(on);
+		expect(shown.times).toBe(dialogs);
+		expect(mod.calls.map(([, tool]) => tool)).toEqual(called);
+	});
+
 	it("is turned to Loopback's ask_question, while Loopback takes asks", async () => {
 		const mod = load();
 		const { core, shown } = dialog();
@@ -690,6 +706,17 @@ describe("a tool of Loopback's, or any other", () => {
 const BLOCKED: ToolJudgeResult = { decision: "deny", reason: "[Irreversible Local Destruction]" };
 
 describe("a call auto mode's classifier would block", () => {
+	it.each([
+		[true, { decision: "ask", reason: "[Irreversible Local Destruction]" }],
+		[false, BLOCKED],
+	])(
+		"is put to the person only while auto_mode_blocks_as_prompts is on (%s)",
+		async (on, verdict) => {
+			const mod = load({}, { auto_mode_blocks_as_prompts: on });
+			expect(await mod.judged("Bash", () => Promise.resolve(BLOCKED))).toEqual(verdict);
+		},
+	);
+
 	it.each(["Bash", "Edit", "WebFetch", "mcp__github__create_pull_request"])(
 		"is put to the person instead, as %s's permission prompt, with the classifier's reason",
 		async (tool) => {
@@ -923,6 +950,17 @@ describe("what the mod sends", () => {
 const ASKING = { answer: "The tests pass.\n\nShall I push?" };
 
 describe("a turn that ends asking the person in the conversation", () => {
+	it.each([
+		[true, 1],
+		[false, 0],
+	])("is sent back only while send_back_questions is on (%s)", async (on, sent) => {
+		const mod = load({}, { send_back_questions: on });
+		await mod.turn(ASKING);
+		expect(mod.submitted).toHaveLength(sent);
+		// Loopback still hears the turn end, so a permission prompt the terminal answered closes.
+		expect(mod.answered()).toMatchObject([{ event: "turn" }]);
+	});
+
 	it("is sent back, naming the tools that put a question to them", async () => {
 		const mod = load();
 		await mod.turn(ASKING);

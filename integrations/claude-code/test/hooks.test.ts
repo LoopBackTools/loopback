@@ -125,11 +125,15 @@ const account = (config: JsonObject | undefined) => {
 };
 
 /** What the session-start hook prints in `cwd`, for an account whose config folder is `configDir`. */
-const starting = (cwd: string, configDir = account(undefined)) => {
+const starting = (
+	cwd: string,
+	configDir = account(undefined),
+	options: Readonly<Record<string, string>> = {},
+) => {
 	const output = run(
 		"session-context.sh",
 		{ cwd, hook_event_name: "SessionStart", source: "startup" },
-		{ CLAUDE_CONFIG_DIR: configDir },
+		{ CLAUDE_CONFIG_DIR: configDir, ...options },
 	);
 
 	// SAFETY: session-context.sh answers with hookSpecificOutput's strings, and a message beside it.
@@ -232,6 +236,24 @@ describe("as a session starts", () => {
 		expect(toolsIn(text)).toEqual(["ask_question"]);
 	});
 
+	// Claude Code exports each of the plugin's options to its hooks as CLAUDE_PLUGIN_OPTION_<KEY>.
+	it.each([
+		["true", true],
+		["false", false],
+	])(
+		"sends the person's questions to Loopback only while ask_in_loopback is on (%s)",
+		(value, inLoopback) => {
+			const text = starting(checkout, account(undefined), {
+				CLAUDE_PLUGIN_OPTION_ASK_IN_LOOPBACK: value,
+			}).context;
+
+			expect(/not from this terminal/.test(text)).toBe(inLoopback);
+			expect(/answers your questions here, in this conversation/.test(text)).toBe(!inLoopback);
+			expect(text).toContain('project: "acme"');
+			expect(text).toMatch(/isn't connected[^.]*: ask in your reply/);
+		},
+	);
+
 	it("says how to tell Loopback isn't connected, and to ask in the reply then", () => {
 		expect(context(checkout)).toMatch(/isn't connected[^.]*: ask in your reply/);
 	});
@@ -321,7 +343,9 @@ interface Manifest {
 	readonly version: string;
 	/** The Claude Code builds it takes, as a semver range. */
 	readonly engines?: Readonly<Record<string, string>>;
-	readonly userConfig: Readonly<Record<string, JsonObject & { readonly default?: string }>>;
+	readonly userConfig: Readonly<
+		Record<string, JsonObject & { readonly default?: string | boolean }>
+	>;
 }
 
 // SAFETY: plugin.json is the plugin's own manifest, in Claude Code's shape.
@@ -344,7 +368,7 @@ const servers = JSON.parse(readFileSync(join(pluginFolder, ".mcp.json"), "utf8")
 const configured = (server: JsonObject, saved: Readonly<Record<string, string>>) => {
 	const filled = JSON.stringify(server).replaceAll(
 		/\$\{user_config\.(\w+)\}/g,
-		(_, key: string) => saved[key] ?? manifest.userConfig[key]?.default ?? "",
+		(_, key: string) => saved[key] ?? String(manifest.userConfig[key]?.default ?? ""),
 	);
 
 	// SAFETY: filling in keeps the config's shape, and the config is an object.
@@ -370,7 +394,7 @@ describe("the MCP server the plugin brings", () => {
 	});
 
 	it("takes Loopback's hosted inbox unless the person names their own deployment", () => {
-		expect(manifest.userConfig).toEqual({
+		expect(manifest.userConfig).toMatchObject({
 			mcp_url: {
 				type: "string",
 				title: expect.any(String),
@@ -384,6 +408,29 @@ describe("the MCP server the plugin brings", () => {
 		expect(configured(loopback, { mcp_url: "https://loopback.example.com/mcp" })["url"]).toBe(
 			"https://loopback.example.com/mcp",
 		);
+	});
+
+	// Each behaviour the person may want without the others has a switch of its own, on until they
+	// turn it off: Claude Code shows each in /config and /plugin configure.
+	it("lets the person turn off each behaviour that has a switch, each on by default", () => {
+		const switches = Object.fromEntries(
+			Object.entries(manifest.userConfig).filter(([key]) => key !== "mcp_url"),
+		);
+
+		expect(Object.keys(switches).toSorted()).toEqual([
+			"ask_in_loopback",
+			"auto_mode_blocks_as_prompts",
+			"send_back_questions",
+		]);
+
+		for (const [key, option] of Object.entries(switches)) {
+			expect(option, key).toEqual({
+				type: "boolean",
+				title: expect.any(String),
+				description: expect.any(String),
+				default: true,
+			});
+		}
 	});
 
 	// A hooks module naming an event a build doesn't know is refused whole (2.1.332's types, `On`), and the

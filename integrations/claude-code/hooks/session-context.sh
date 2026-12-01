@@ -14,7 +14,15 @@ source "$(dirname "$0")/project.sh"
 input=$(cat)
 project=$(project_of "$input")
 
-context="The person answers from their Loopback inbox, across all their projects, not from this terminal. Reach them through Loopback's tools, with project: \"$project\" in every call: anything you would ask them, or need them to approve or do, goes there and not in your reply. Each tool's description says when to use it. The tools come from the MCP server the Loopback plugin brings, plugin:loopback:loopback: mcp__plugin_loopback_loopback__ask_question and the rest. If this session has none of them, Loopback isn't connected here: ask in your reply instead, and tell the person it isn't connected."
+connection="The tools come from the MCP server the Loopback plugin brings, plugin:loopback:loopback: mcp__plugin_loopback_loopback__ask_question and the rest. If this session has none of them, Loopback isn't connected here: ask in your reply instead, and tell the person it isn't connected."
+
+# The person's ask_in_loopback switch (plugin.json), which Claude Code exports to its hooks: off, they
+# answer questions here, and Loopback has the rest.
+if [[ "${CLAUDE_PLUGIN_OPTION_ASK_IN_LOOPBACK:-true}" =~ ^(false|0)$ ]]; then
+	context="The person answers your questions here, in this conversation. Reach them through Loopback's tools, with project: \"$project\" in every call, for work to review, something they need to do, or news while they're away. Each tool's description says when to use it. $connection"
+else
+	context="The person answers from their Loopback inbox, across all their projects, not from this terminal. Reach them through Loopback's tools, with project: \"$project\" in every call: anything you would ask them, or need them to approve or do, goes there and not in your reply. Each tool's description says when to use it. $connection"
+fi
 
 cwd=$(jq -r '.cwd // empty' <<<"$input")
 cwd=${cwd:-$PWD}

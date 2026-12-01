@@ -127,6 +127,20 @@ under the agent's own project, a subagent's in its own worktree too. The first s
 three seconds for Loopback to hear it; one that can't wait so long, and any call against a Loopback
 server older than `session_project`, is filed under the last folder of its `cwd`, as before.
 
+## Switches
+
+Each of these is on until you turn it off, in `/config`, with `/plugin configure loopback@loopback`,
+or as you install, with `--config <switch>=false`. A change takes effect in the next session.
+
+| Switch                        | On                                                                                                      | Off                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `ask_in_loopback`             | The agent asks you in Loopback, and Claude Code's question prompt is turned there                       | The agent asks you in the terminal, and Claude Code's prompt stays there |
+| `send_back_questions`         | A turn that ends asking you something, when you didn't type it here, is sent back to ask it in Loopback | It ends as it is                                                         |
+| `auto_mode_blocks_as_prompts` | A call auto mode's classifier would block is put to you as a permission prompt                          | The block stands, and you're told in an update                           |
+
+Plans and permission prompts come to Loopback while the plugin is on; to keep them in the terminal,
+turn the plugin off with `/plugin disable loopback@loopback`.
+
 ## The tools
 
 The plugin and the agent use these tools of Loopback's:
