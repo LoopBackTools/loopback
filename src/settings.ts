@@ -57,7 +57,7 @@ export interface Settings {
 
 /** What a deployment with no tokens is told. */
 export const NO_TOKENS =
-	'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": {"inbox": "<token>", "agents": "<token>"}} with each token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.';
+	'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`pnpm run deploy --secrets-file <file>`), as {"owner": {"inbox": "<token>", "agents": "<token>"}} with each token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.';
 
 /** What a deployment with both gates' settings is told. */
 export const BOTH_GATES =

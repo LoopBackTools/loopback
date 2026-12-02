@@ -2,6 +2,7 @@ import { EVENTS_PROTOCOL, TICKET_PROTOCOL_PREFIX } from "@loopbacktools/contract
 import type { Ask } from "@loopbacktools/contract";
 // oxlint-disable-next-line import-x/no-namespace -- every export of the server's /core, to find each store it has among them.
 import * as core from "@loopbacktools/server/core";
+import { AGENT_OPERATIONS } from "@loopbacktools/server/edge";
 import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { DurableObject } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
@@ -108,6 +109,17 @@ describe("the Worker", () => {
 		expect(response.status).toBe(401);
 		expect(response.headers.get("WWW-Authenticate")).toBe('Bearer realm="loopback"');
 		expect(await response.json()).toMatchObject({ code: "auth.unauthorized" });
+	});
+
+	it("serves an agent every tool the server has but submit_feedback, as it has nowhere to send a report", async () => {
+		const client = await connect();
+		const { tools } = await client.listTools();
+
+		expect(tools.map((tool) => tool.name).toSorted()).toEqual(
+			Object.keys(AGENT_OPERATIONS)
+				.filter((name) => name !== "submit_feedback")
+				.toSorted(),
+		);
 	});
 
 	it("hands an agent the reply the person gave through the API, from the core in the Worker", async () => {

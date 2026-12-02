@@ -8,11 +8,11 @@ import { EVENTS } from "@loopbacktools/server/log";
 import { describe, expect, it } from "vitest";
 
 /**
- * docs/hosting.md, held to what the server release vendored here publishes and to the config this
+ * docs/hosting.md, held to what the server release installed here publishes and to the config this
  * repository ships: the recipe for a host's own edge and core (the core Worker's exports, and the
  * caller its gate hands the core), the events it names, and the observability settings `cf`
  * deploys. What a line of the server's log holds is the server's to say, so the doc links to it.
- * When a re-vendored server exports another store, changes the caller, or drops an event, or the
+ * When another server release exports another store, changes the caller, or drops an event, or the
  * config changes what it observes, this goes red until the doc says so.
  */
 
@@ -67,7 +67,7 @@ const fieldsAfter = (before: string) => {
 		.filter((part) => part !== "");
 };
 
-describe("docs/hosting.md, against the vendored server", () => {
+describe("docs/hosting.md, against the installed server", () => {
 	it("gives the core Worker's exports as this Worker's own: the server's Core and every store", () => {
 		// src/worker.ts exports them from the server's /core, which the typecheck holds it to, and the
 		// Worker's tests hold to every store /core exports.
@@ -191,9 +191,14 @@ const toolsIn = (text: string) =>
 		...new Set([...text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((match) => match[1] ?? "")),
 	].toSorted();
 
-describe("the README's tools, against the vendored server", () => {
-	it("names every tool an agent has, the hooks' among them, and no other", () => {
-		expect(toolsIn(section("## Tools"))).toEqual(Object.keys(AGENT_OPERATIONS).toSorted());
+describe("the README's tools, against the installed server", () => {
+	// The Worker serves no submit_feedback, as test/worker/worker.test.ts holds its tools/list to.
+	it("names every tool an agent has here, the hooks' among them, and no other", () => {
+		expect(toolsIn(section("## Tools"))).toEqual(
+			Object.keys(AGENT_OPERATIONS)
+				.filter((name) => name !== "submit_feedback")
+				.toSorted(),
+		);
 	});
 
 	it("names the tools that answer a client with Tasks with a task, as the edge has them", () => {

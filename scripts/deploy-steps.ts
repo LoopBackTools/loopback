@@ -4,15 +4,16 @@
  *
  * 1. Read the arguments, the secrets file and the settings, refusing anything it doesn't know and
  *    any settings no deploy could run with (scripts/deploy-plan.ts's `settingsRefusal`).
- * 2. Check the install is the release `vendor/SOURCE` pins (test/release.test.ts, spawned, so only
- *    the tests import `@loopbacktools/server/release`), before anything is read from the account.
+ * 2. Check the install is the release `test/release.test.ts` pins (scripts/release-check.ts), before
+ *    anything is read from the account, telling an install that differs from a check that ran out of
+ *    time or never ran.
  * 3. Read the account through `cf`, plan (scripts/deploy-plan.ts), and print the plan and what it
  *    changes from the Worker's current version.
  * 4. Under `--dry-run`, build with `cf deploy --dry-run`, which lists the bindings, and stop.
  *    Otherwise `cf deploy`, then read the account again and check what it holds.
  */
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Predicate } from "effect";
 import { inboxSetting, JWT_SETTINGS, planOf } from "../src/settings.ts";
@@ -32,13 +33,11 @@ import {
 } from "./deploy-plan.ts";
 import type { Observed, TokenSource } from "./deploy-plan.ts";
 import type { Json, JsonObject } from "./json.ts";
+import { RELEASE_CHECK_TIMEOUT_MS, releaseCheckArgs, releaseVerdict } from "./release-check.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const CF = join(root, "node_modules/.bin/cf");
 const VITEST = join(root, "node_modules/.bin/vitest");
-
-/** The release check: the node project's test/release.test.ts, which holds the install to vendor/SOURCE. */
-const RELEASE_CHECK = ["run", "--project", "node", "test/release.test.ts"] as const;
 
 /** Why the deploy stopped, in the words its person is told. */
 export class FailedError extends Error {
@@ -85,6 +84,53 @@ const readSecrets = (given: string): SecretsFile => {
 				? `There is no secrets file at ${file}.`
 				: `The secrets file ${file} can't be read: ${error instanceof Error ? error.message : String(error)}`,
 		);
+	}
+};
+
+/**
+ * Runs the release check (scripts/release-check.ts) and stops the deploy unless the install is the
+ * release, saying which of the three it was: an install that differs, which a clean install
+ * mends; a check that ran out of time, which says nothing of the install; or a check that never ran.
+ */
+const checkRelease = (run: Run, environment: Readonly<Record<string, string | undefined>>) => {
+	const folder = mkdtempSync(join(tmpdir(), "loopback-release-"));
+	const report = join(folder, "report.json");
+
+	try {
+		const ran = run(VITEST, releaseCheckArgs(report), { env: environment });
+
+		const written = (() => {
+			try {
+				// oxlint-disable-next-line typescript/no-unsafe-assignment -- JSON.parse returns any, and vitest's json report is JSON, read by releaseVerdict.
+				const parsed: Json = JSON.parse(readFileSync(report, "utf8"));
+
+				return parsed;
+			} catch {
+				return undefined;
+			}
+		})();
+
+		const verdict = releaseVerdict(ran.status, written);
+
+		if (verdict.kind === "differs") {
+			throw new FailedError(
+				`The install isn't the release test/release.test.ts pins, so the deploy stops before it reads the account. Remove \`node_modules\` and run \`pnpm install --frozen-lockfile\` (moving to another release leaves the old one's directories in \`node_modules/.pnpm\`, which an install alone doesn't clear), then deploy again. The release check said:\n${verdict.said}`,
+			);
+		}
+
+		if (verdict.kind === "timedOut") {
+			throw new FailedError(
+				`The release check ran out of time: it took more than ${String(RELEASE_CHECK_TIMEOUT_MS / 1000)} s to read the install, so the deploy stops before it reads the account. That says nothing about the install itself. Run the deploy again once the machine is less busy.`,
+			);
+		}
+
+		if (verdict.kind === "didNotRun") {
+			throw new FailedError(
+				`The release check couldn't run, so the deploy stops before it reads the account. It said:\n${ran.stdout}${ran.stderr}`,
+			);
+		}
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
 	}
 };
 
@@ -242,7 +288,7 @@ export const deploy = (
 
 	const jwt = Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, environment[setting]]));
 
-	const settings = { name, jwt, tokens, inbox };
+	const settings = { name, jwt, tokens, inbox, dryRun };
 	// Settings no deploy could run with are refused before the account is read.
 	const refused = settingsRefusal(settings);
 
@@ -250,15 +296,9 @@ export const deploy = (
 		throw new FailedError(refused);
 	}
 
-	const release = run(VITEST, RELEASE_CHECK, { env: environment });
+	checkRelease(run, environment);
 
-	if (release.status !== 0) {
-		throw new FailedError(
-			`The install isn't the release vendor/SOURCE pins, so the deploy stops before it reads the account. Remove \`node_modules\` and run \`pnpm install --frozen-lockfile\` (a re-vendor leaves the old release's directories in \`node_modules/.pnpm\`, which an install alone doesn't clear), then deploy again. The release check said:\n${release.stdout}${release.stderr}`,
-		);
-	}
-
-	say("The install is the release vendor/SOURCE pins.");
+	say("The install is the release test/release.test.ts pins.");
 
 	const observed = observe(name);
 	say(`What the account holds of ${name}:`, observed);
@@ -270,13 +310,18 @@ export const deploy = (
 		throw new FailedError(plan.reason);
 	}
 
+	// A dry run planned without tokens anywhere (planDeploy) says the real deploy needs them.
+	const unset = tokens === undefined && !observed.secrets.includes("LOOPBACK_TOKENS");
+
 	const source: TokenSource = behindLogin
 		? { from: "login" }
-		: secrets === undefined
-			? { from: "worker" }
-			: given === undefined
-				? { from: "worker", file: secrets.file }
-				: { from: given.from, file: secrets.file };
+		: unset
+			? { from: "none" }
+			: secrets === undefined
+				? { from: "worker" }
+				: given === undefined
+					? { from: "worker", file: secrets.file }
+					: { from: given.from, file: secrets.file };
 
 	say(planLine(name, account, plan.filesBucket, source));
 
@@ -337,7 +382,7 @@ export const deploy = (
 	const after = observe(name);
 	const wrong = checkDeployed(after, plan.filesBucket, behindLogin ? "jwt" : "tokens");
 	say(
-		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space, ${after.holdsPerson ? "holds" : "does not hold"} Person, and binds ${after.filesBucket ?? "no FILES bucket"}.`,
+		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space, ${after.holdsPerson ? "holds" : "does not hold"} Person, binds ${after.filesBucket ?? "no FILES bucket"}, and ${behindLogin ? "is behind its login" : after.secrets.includes("LOOPBACK_TOKENS") ? "has its tokens" : "has no tokens"}.`,
 	);
 
 	if (wrong !== undefined) {

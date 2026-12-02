@@ -9,7 +9,7 @@
  * `CLOUDFLARE_ACCOUNT_ID`, as `cf` and cloudflare.config.ts read them. The secrets file, JSON or
  * dotenv, holds `LOOPBACK_TOKENS`; it is needed until the Worker has tokens.
  *
- * Before anything else it checks the install is the release `vendor/SOURCE` pins
+ * Before anything else it checks the install is the release `test/release.test.ts` pins
  * (test/release.test.ts). Then it reads the account, read-only, through `cf`'s API commands:
  * - `cf durable-objects namespaces list`, a page at a time: which Workers hold the `Space` namespace;
  * - `cf workers deployments list --worker <name>`, then `cf workers versions get --worker-id <name>

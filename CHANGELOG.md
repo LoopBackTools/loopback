@@ -11,11 +11,11 @@ again after it deploys. `--dry-run` builds and stops; any argument it doesn't kn
 deploy stopped partway finishes when run again. See "Move or remove" in the README.
 
 - **One Worker at the repository root.** `src/worker.ts` is the Worker, `src/settings.ts` its
-  settings, `src/web` its inbox, and `vendor/` the server and UI releases it is built on, pinned in
-  `vendor/SOURCE` and held by `test/release.test.ts`.
+  settings, `src/web` its inbox, on the server and UI releases from npm, 0.8.0, each held to its pin by
+  `test/release.test.ts`.
 - **Versions come from the server.** The OpenAPI document's and the MCP server's versions are
   `@loopbacktools/server`'s, and the root `package.json`'s version isn't read. The root is
-  `0.8.0-dev.0`, to match the packages it vendors.
+  `0.8.0`, to match the packages it installs.
 - **`LOOPBACK_INBOX_URL`** serves the API alone, with the inbox on an origin of your own and CORS
   for that origin; unset, the Worker serves its inbox as assets.
 - **Deploy button.** Once our packages are on npm, the repository's root is the whole install, for a
@@ -95,9 +95,9 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   token, so the deploy, and `cf deploy` itself, refuse the JWT settings without `LOOPBACK_INBOX_URL`.
 - **The deploy checks each person's store.** After it deploys, it stops with a report if the Worker
   doesn't hold `Person` beside `Space`.
-- **The server and the UI vendored unreleased.** `vendor/` holds loopback-server's revision 4 line at
-  2d6dea6 and loopback-ui's at b459299, each packed with `pnpm pack:unreleased` while revision 4 is
-  open, so their versions name their commits (`0.8.0-dev.0.r4.g2d6dea6`, `0.8.0-dev.0.r4.gb459299`).
+- **The server and the UI from npm.** `@loopbacktools/contract`, `server`, `client`, `inbox` and
+  `app` are installed from npm at 0.8.0, the release of revision 4, each line held to the pin its
+  release notes print (`test/release.test.ts`).
   An update an agent follows and a question take comments on what they show, as a review does, and
   they go with the person's reply.
   The MCP server serves two skills, `handoff` and `release`, which Claude Code lists as
@@ -145,9 +145,11 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   `Loopback-Revision` is read as written by `String(n)` alone.
 - **The inbox draws no outside image of an agent's.** A markdown image shows as its alt text; the
   content security policy is the second defence.
-- **The four plugin tools ask.** `review_plan`, `ask_permission`, `permission_denied` and
-  `terminal_answered` are the plugin's alone, so the plugin allows only Loopback's agent tools unasked
-  and a call of one of the four asks like any other. All but `terminal_answered` are kept from the model.
+- **The plugin's own tools ask.** `review_plan`, `ask_permission`, `permission_denied`,
+  `terminal_answered` and `session_project` are the plugin's alone, so the plugin allows only
+  Loopback's agent tools unasked, and a call of one of the five asks like any other. Claude Code keeps
+  the first three from the model (`_meta.ui.visibility: ["app"]`); the other two stay listed, as the
+  plugin's mod calls them and Claude Code doesn't let a mod call a hidden tool.
 - **The local remover is locked.** The Worker `pnpm remove-person` runs on this machine answers only
   a request carrying the run's secret and no `Origin`, so no other process, and no page in a
   browser, can make it remove a person.

@@ -97,14 +97,14 @@ the one call. It adds no route to the edge and reads no token map.
 ## The deploy
 
 `pnpm run deploy` (`scripts/deploy.ts`) refuses settings no deploy could run with, then checks the
-install is the releases `vendor/SOURCE` pins (`test/release.test.ts`, which reads it with the
-server's `readSource` and holds every installed file to its pin). It then reads the account,
+install is the releases `test/release.test.ts` pins (it holds every installed file to its
+release's pin, with the server's `checkReleases`). It then reads the account,
 read-only, plans, prints what changes from the Worker's current version, runs one `cf deploy`, and
 reads the account again to check what it holds. A deploy stopped partway finishes when run again.
 
-The releases in `vendor/` are packed by `loopback-server` and `loopback-ui` from a clean commit. A
+The releases are published to npm by `loopback-server` and `loopback-ui` from a tagged commit. A
 change to an API shape, to what the core does, or to the inbox's components is made there, and
-vendored here. The install holds our packages, their own dependencies and their peers, but not what
+installed here. The install holds our packages, their own dependencies and their peers, but not what
 those depend on in turn: the transitive dependencies bundled into the inbox resolve per deployment,
 from this repository's lockfile.
 

@@ -3,8 +3,8 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * This Worker takes what the server and the UI line publish and keeps no copy of it: the pin line
- * `vendor/SOURCE` records, read by `readSource` from `@loopbacktools/server/release`; the paths the
+ * This Worker takes what the server and the UI line publish and keeps no copy of it: the pins of
+ * test/release.test.ts, checked by `checkReleases` from `@loopbacktools/server/release`; the paths the
  * edge serves, as `/edge`'s `WORKER_FIRST`; the event socket's protocols and the refusals more than
  * one part answers, from the contract; and nothing read from where a package keeps its build. A copy
  * drifts from the package it was taken from, and breaks here with no change of ours, so none is
@@ -13,8 +13,8 @@ import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "..");
 
-/** Built, installed, generated or vendored trees, which hold no code of ours. */
-const SKIPPED = new Set(["node_modules", "vendor", "tools", ".cloudflare", ".wrangler", ".git"]);
+/** Built, installed, generated or copied trees, which hold no code of ours. */
+const SKIPPED = new Set(["node_modules", "tools", ".cloudflare", ".wrangler", ".git"]);
 
 /** Every TypeScript module under `dir`, tests among them, by its path from the repository's root. */
 const modulesUnder = (dir: string): ReadonlyArray<string> =>

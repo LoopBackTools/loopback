@@ -89,11 +89,18 @@ and an R2 bucket for its images, `loopback-files` (`<name>-files` under another 
 `CLOUDFLARE_ACCOUNT_ID`, so it reads and changes that account and no other; keep it exported, as
 above, for every `cf` command in this README too.
 
-Before it reads the account, the deploy checks that the install is the release `vendor/SOURCE`
-pins. Then it prints what the account holds and what it is about to do: the bucket it keeps or
-provisions, where the tokens come from, and what changes from the version running now, such as
-`LOOPBACK_PLAN` going from `paid` to `free`. `pnpm run deploy --dry-run` stops there, after building
-with `cf deploy --dry-run`, which lists the bindings. The deploy takes `--dry-run` and
+Two settings change what it deploys, and each is set on every deploy, as `CLOUDFLARE_ACCOUNT_ID` is.
+On Workers Paid, set `LOOPBACK_PLAN=paid`. Unset, it deploys for Workers Free, where a blocking
+question waits ten minutes, then asks the agent to call again ("Free or Paid", below). Set
+`LOOPBACK_NAME` to run it under another name, beside another deployment on the same account ("Move
+or remove").
+
+Before it reads the account, the deploy checks that the install is the release `test/release.test.ts` pins.
+Then it prints what the account holds and what it is about to do: the bucket it keeps or provisions,
+where the tokens come from, and what changes from the version running now, such as `LOOPBACK_PLAN`
+going from `paid` to `free`. `pnpm run deploy --dry-run` stops there, after building with
+`cf deploy --dry-run`, which lists the bindings. It needs no secrets file: on a first install with
+no tokens, it shows the plan and says the real deploy needs them. The deploy takes `--dry-run` and
 `--secrets-file <file>` (or `--secrets-file=<file>`), and refuses any other argument rather than
 deploy for real. After `cf deploy` it reads the account again, and stops with a report if the Worker
 doesn't hold the spaces, bind the bucket it kept, and still have its tokens.
@@ -150,28 +157,37 @@ it plans. It refuses an install it can't carry on from, and says why.
 **Under another name.** Set `LOOPBACK_NAME` on every deploy to run a deployment as `<name>`, beside
 another on the same account.
 
-**Remove it.** First note the bucket your images are in: `pnpm run deploy --dry-run` prints it as
-`filesBucket`, and in "keeping the bucket <bucket>". Once the Worker is gone a dry run can't find
-it. It is `<name>-files`, and the deploy also printed it in "After the deploy, loopback holds Space,
-holds Person, and binds <bucket>".
+**Remove it.** The Worker is `loopback`, or the name you deployed it under (`LOOPBACK_NAME`), and
+its images are in the bucket `<name>-files`: `loopback-files` unless you named it. The deploy
+printed both, in "After the deploy, loopback holds Space, holds Person, binds <bucket>, and has its
+tokens".
 
-Then delete the Worker. It asks you to confirm, and deletes every ask in it. Here and for the bucket below, `cf` asks to confirm and, without a terminal, aborts unless given `--force`:
-
-```sh
-pnpm exec cf workers delete loopback
-```
-
-Then empty the bucket and delete it. A bucket that still holds images can't be deleted:
+Delete the Worker first. It deletes every ask in it. `cf` asks you to confirm; with no terminal to
+ask, as in a script or an agent, it aborts unless given `--force`:
 
 ```sh
-bucket=<the bucket>
-keys=$(pnpm exec cf r2 objects list --bucket-name $bucket | jq -c 'map(.key)')
-pnpm exec cf r2 objects bulk-delete --bucket-name $bucket --body "$keys"
-pnpm exec cf r2 buckets delete $bucket
+name=${LOOPBACK_NAME:-loopback}
+pnpm exec cf workers delete "$name"           # asks you to confirm
+pnpm exec cf workers delete "$name" --force   # with no terminal
 ```
 
-The list comes a page at a time, so repeat the `keys=` and `bulk-delete` lines until it is empty
-before you delete the bucket.
+It prints nothing when it's done. Once it's gone, `pnpm exec cf workers list` doesn't list it, and
+its `workers.dev` URL answers 404.
+
+Then empty the bucket and delete it. A bucket that still holds images can't be deleted. Skip
+`bulk-delete` when there are no keys:
+
+```sh
+bucket="${LOOPBACK_NAME:-loopback}-files"
+keys=$(pnpm exec cf r2 objects list --bucket-name "$bucket" | jq -c 'map(.key)')
+[ -z "$keys" ] || [ "$keys" = "[]" ] || pnpm exec cf r2 objects bulk-delete --bucket-name "$bucket" --body "$keys"
+pnpm exec cf r2 buckets delete "$bucket"
+```
+
+With no terminal, add `--force` to `bulk-delete` and to `buckets delete`, as for the Worker. An empty
+`keys` means the list failed, and `cf` said why above it. The list comes a page at a time, so repeat
+the `keys=` and `bulk-delete` lines until `keys` is `[]` before you delete the bucket. Once it's gone,
+`pnpm exec cf r2 buckets list` doesn't list it.
 
 ## Deploy button
 
@@ -325,8 +341,8 @@ around them, composed with your own sign-in and workspaces: the inbox, its heade
 page on connecting agents. It is what this Worker serves.
 
 The server (with the contract), and the client, inbox and app, are built in
-`LoopBackTools/loopback-server` and `LoopBackTools/loopback-ui`; `vendor/` holds the releases this
-builds on, until they are on npm.
+`LoopBackTools/loopback-server` and `LoopBackTools/loopback-ui`, and published to npm as
+`@loopbacktools/*`; this installs their releases at exact versions, each held to its pin.
 
 ## Bring your own login
 
@@ -346,7 +362,8 @@ agents sign in with OAuth. [`docs/hosting.md`](docs/hosting.md) explains how.
 ## Development
 
 ```sh
-cp .dev.vars.example .dev.vars
+printf 'LOOPBACK_TOKENS={"you":{"inbox":"%s","agents":"%s"}}\n' \
+  "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .dev.vars
 pnpm dev              # the Worker and the inbox, with hot reload
 pnpm test             # the Worker in the Workers runtime, the inbox, the deploy and the release check
 pnpm lint             # oxlint
@@ -362,7 +379,6 @@ pnpm format           # oxfmt
 | `cloudflare.config.ts`     | The Worker's config: `Space`, `Person` and `Room`, the `FILES` bucket, its settings, and the inbox as assets. |
 | `scripts/deploy.ts`        | `pnpm run deploy`: checks the install, reads the account, then one `cf deploy`.                               |
 | `scripts/remove-person.ts` | `pnpm remove-person <name>`: removes someone taken out of `LOOPBACK_TOKENS`, through the core.                |
-| `vendor/`                  | The server and UI releases this builds on, held by `vendor/SOURCE` and `test/release.test.ts`.                |
 
 ## Contributing
 

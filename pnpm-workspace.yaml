@@ -3,15 +3,6 @@
 packages:
   - "."
 
-# Our packages, as their repos packed them for release, vendored until they are on npm (see
-# vendor/SOURCE). test/release.test.ts holds the install to both releases.
-overrides:
-  "@loopbacktools/contract": file:./vendor/loopbacktools-contract-0.8.0-dev.0.r4.g2d6dea6.tgz
-  "@loopbacktools/server": file:./vendor/loopbacktools-server-0.8.0-dev.0.r4.g2d6dea6.tgz
-  "@loopbacktools/client": file:./vendor/loopbacktools-client-0.8.0-dev.0.r4.g2d6dea6.tgz
-  "@loopbacktools/inbox": file:./vendor/loopbacktools-inbox-0.8.0-dev.0.r4.gb459299.tgz
-  "@loopbacktools/app": file:./vendor/loopbacktools-app-0.8.0-dev.0.r4.gb459299.tgz
-
 # A release must be two weeks old (in minutes) before a resolution may pick it.
 minimumReleaseAge: 20160
 # Locked versions that were inside that window when it was set, on 2026-11-22 (the rule was set aside
@@ -23,6 +14,11 @@ minimumReleaseAgeExclude:
   - "@effect/atom-react@4.1.4" # published 2026-11-11, two weeks old on 2026-11-25
   - "@effect/sql-sqlite-do@4.1.4" # published 2026-11-11, two weeks old on 2026-11-25
   - "@eslint/config-array@0.23.6" # published 2026-11-13, two weeks old on 2026-11-27
+  - "@loopbacktools/app@0.8.0" # published 2026-12-02, two weeks old on 2026-12-16
+  - "@loopbacktools/client@0.8.0" # published 2026-12-02, two weeks old on 2026-12-16
+  - "@loopbacktools/contract@0.8.0" # published 2026-12-02, two weeks old on 2026-12-16
+  - "@loopbacktools/inbox@0.8.0" # published 2026-12-02, two weeks old on 2026-12-16
+  - "@loopbacktools/server@0.8.0" # published 2026-12-02, two weeks old on 2026-12-16
   - "@nkzw/oxlint-config@3.0.0" # published 2026-11-18, two weeks old on 2026-12-02
   - "@oxlint/binding-android-arm-eabi@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30
   - "@oxlint/binding-android-arm64@1.94.0" # published 2026-11-16, two weeks old on 2026-11-30

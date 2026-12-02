@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { JWT_NEEDS_INBOX } from "../src/settings.ts";
 import { deploy, FailedError } from "./deploy-steps.ts";
 import type { Ran, RunOptions } from "./deploy-steps.ts";
-import type { Json } from "./json.ts";
+import type { Json, JsonObject } from "./json.ts";
+import { RELEASE_CHECK_TIMEOUT_MS } from "./release-check.ts";
 
 /**
  * The deploy's steps, in the order it takes them, run against a stand-in for every command it would
@@ -44,12 +45,37 @@ const INSTALLED: Account = { exists: true, secrets: ["LOOPBACK_TOKENS"], plan: "
 
 const ok = (value: Json): Ran => ({ status: 0, stdout: JSON.stringify(value), stderr: "" });
 
+/** A vitest json report of the release check's one test: how it ended, and why where it failed. */
+const reportOf = (status: "passed" | "failed", ...failureMessages: Array<string>): JsonObject => ({
+	numFailedTests: status === "failed" ? 1 : 0,
+	testResults: [
+		{
+			name: "test/release.test.ts",
+			assertionResults: [
+				{
+					fullName: "the release this Worker runs the install is the server's and the UI's release",
+					status,
+					failureMessages,
+				},
+			],
+		},
+	],
+});
+
+/** What vitest says of a test that ran out of time. */
+const TIMED_OUT = `Error: Test timed out in ${RELEASE_CHECK_TIMEOUT_MS}ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".`;
+
+/** What the check says of an install that differs from its pins. */
+const DIFFERS = `AssertionError: expected [ '@loopbacktools/app/dist/index.js differs from its pin' ] to deeply equal []`;
+
 /**
  * A stand-in for spawning: answers the release check with `release`, `cf`'s reads from `before`
  * until `cf deploy` has run and from `after` once it has, and records every call.
  */
 const runner = (options: {
 	readonly release?: number;
+	/** The JSON report the release check writes, as vitest's json reporter writes one. */
+	readonly report?: JsonObject;
 	readonly before?: Account;
 	readonly after?: Account;
 }) => {
@@ -60,7 +86,15 @@ const runner = (options: {
 		calls.push({ command: basename(command), args, options: given });
 
 		if (basename(command) === "vitest") {
-			return { status: options.release ?? 0, stdout: "release check output", stderr: "" };
+			const file = args.find((arg) => arg.startsWith("--outputFile.json="))?.split("=")[1];
+			const status = options.release ?? 0;
+			const report = options.report ?? (status === 0 ? reportOf("passed") : undefined);
+
+			if (file !== undefined && report !== undefined) {
+				writeFileSync(file, JSON.stringify(report));
+			}
+
+			return { status, stdout: "release check output", stderr: "" };
 		}
 
 		const account = (deployed ? options.after : undefined) ?? options.before ?? INSTALLED;
@@ -220,18 +254,52 @@ describe("the deploy's settings", () => {
 });
 
 describe("the release check", () => {
-	it("runs first, and a failing one stops the deploy before the account is read", () => {
-		const { run, calls } = runner({ release: 1 });
+	it("runs first, and an install that differs stops the deploy before the account is read", () => {
+		const { run, calls } = runner({ release: 1, report: reportOf("failed", DIFFERS) });
 		const { failed } = deployWith([], {}, run);
 		expect(failed).toBeInstanceOf(FailedError);
 		expect(failed).toHaveProperty(
 			"message",
-			expect.stringMatching(/isn't the release vendor\/SOURCE pins/),
+			expect.stringMatching(/isn't the release test\/release\.test\.ts pins/),
 		);
+		expect(failed).toHaveProperty("message", expect.stringContaining("differs from its pin"));
+		expect(calls).toHaveLength(1);
+		expect(calls[0]?.command).toBe("vitest");
+	});
+
+	it("gives the check the time it takes on a busy machine, whatever the test file says", () => {
+		const { run, calls } = runner({});
+		deployWith([], {}, run);
+		expect(RELEASE_CHECK_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
+		expect(calls[0]?.args).toEqual(
+			expect.arrayContaining([
+				"run",
+				"--project",
+				"node",
+				`--testTimeout=${RELEASE_CHECK_TIMEOUT_MS}`,
+				"test/release.test.ts",
+			]),
+		);
+	});
+
+	it("that ran out of time says so, and never that the install isn't the release", () => {
+		const { run, calls } = runner({ release: 1, report: reportOf("failed", TIMED_OUT) });
+		const { failed } = deployWith([], {}, run);
+		expect(failed).toBeInstanceOf(FailedError);
+		expect(failed).toHaveProperty("message", expect.stringMatching(/ran out of time/));
+		expect(failed).toHaveProperty("message", expect.not.stringMatching(/isn't the release/));
+		expect(failed).toHaveProperty("message", expect.not.stringMatching(/node_modules/));
+		expect(calls).toHaveLength(1);
+	});
+
+	it("that couldn't run says so, with what it printed, and never that the install isn't the release", () => {
+		const { run, calls } = runner({ release: 1 });
+		const { failed } = deployWith([], {}, run);
+		expect(failed).toBeInstanceOf(FailedError);
+		expect(failed).toHaveProperty("message", expect.stringMatching(/couldn't run/));
 		expect(failed).toHaveProperty("message", expect.stringContaining("release check output"));
-		expect(calls.map((call) => [call.command, ...call.args])).toEqual([
-			["vitest", "run", "--project", "node", "test/release.test.ts"],
-		]);
+		expect(failed).toHaveProperty("message", expect.not.stringMatching(/isn't the release/));
+		expect(calls).toHaveLength(1);
 	});
 
 	it("passing, lets the deploy read the account and deploy", () => {
@@ -258,6 +326,31 @@ describe("a dry run", () => {
 		});
 		expect(said).toMatch(/Nothing the deploy sets changes from loopback's current version\./);
 		expect(said).toMatch(/Dry run: nothing was deployed\./);
+	});
+
+	it("for a fresh install with no tokens, builds all the same, and says the real deploy needs them", () => {
+		const { run, calls } = runner({ before: { exists: false, secrets: [] } });
+		const { failed, said } = deployWith(["--dry-run"], {}, run);
+
+		expect(failed).toBeUndefined();
+		expect(calls.find(isDeploy)?.args).toEqual(["deploy", "--dry-run"]);
+		expect(calls.filter((call) => isDeploy(call) && !call.args.includes("--dry-run"))).toEqual([]);
+		expect(said).toContain(
+			"provisioning its bucket, with no tokens yet: the real deploy needs them",
+		);
+		expect(said).toMatch(/Dry run: nothing was deployed\./);
+	});
+
+	it("for a fresh install with no tokens, refuses the real deploy before anything is deployed", () => {
+		const { run, calls } = runner({ before: { exists: false, secrets: [] } });
+		const { failed } = deployWith([], {}, run);
+
+		expect(failed).toBeInstanceOf(FailedError);
+		expect(failed).toHaveProperty(
+			"message",
+			expect.stringContaining("pnpm run deploy --secrets-file"),
+		);
+		expect(calls.filter(isDeploy)).toEqual([]);
 	});
 
 	it("for a fresh install, builds with no bucket named, so the deploy provisions one", () => {

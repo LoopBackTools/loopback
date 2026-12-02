@@ -16,13 +16,13 @@ You need Node 24.22 or later (or 22.23 or later) and pnpm 11.
 
 ```sh
 pnpm install
-cp .dev.vars.example .dev.vars
+printf 'LOOPBACK_TOKENS={"you":{"inbox":"%s","agents":"%s"}}\n' \
+  "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .dev.vars
 pnpm dev
 ```
 
-Put yourself in `.dev.vars` first, as
-`LOOPBACK_TOKENS={"you":{"inbox":"<token>","agents":"<token>"}}` with each token from
-`openssl rand -hex 32`. `pnpm dev` serves the Worker and the inbox together, with hot reload, at the
+That puts you in `.dev.vars` as `you`, with two tokens of your own (`.dev.vars.example` says what
+each is for). `pnpm dev` serves the Worker and the inbox together, with hot reload, at the
 address Vite prints. Sign in with your inbox token. Connect an agent to the same address's `/mcp`,
 with your agents token, to try asks end to end.
 
@@ -53,12 +53,15 @@ policy lets a page load. It looks for Chrome where it is usually installed, or u
 ## Changing what Loopback does
 
 The server, the contract and the inbox are not built here. This repository composes releases of them
-that are vendored in `vendor/`, pinned in `vendor/SOURCE`, and `test/release.test.ts` fails when an
-install is not those releases. A change to an API shape, to what the core does, or to the inbox's
-components is made in `LoopBackTools/loopback-server` or `LoopBackTools/loopback-ui`, which pack a new
-release; vendor it here (commit the other repository first and pack from its clean tree, then update
-`vendor/SOURCE`). What is made here is the Worker's own: its settings, its config, its deploy, and
-the sign-in of its inbox.
+from npm, at the exact versions `package.json` names, and `test/release.test.ts` holds each to its
+pin, so it fails when an install is not those releases. A change to an API shape, to what the core
+does, or to the inbox's components is made in `LoopBackTools/loopback-server` or
+`LoopBackTools/loopback-ui`, which publish a new release; move to it here by changing its versions
+in `package.json` and its pin in `test/release.test.ts`, which its release notes print. A lockfile
+made against the release before npm had it locks checksums npm's tarballs don't have:
+`node scripts/refresh-checksums.ts` takes them again from npm, refuses any other change to the
+lockfile, then runs the release check. What is made here is the Worker's own: its settings, its
+config, its deploy, and the sign-in of its inbox.
 
 ## Code
 

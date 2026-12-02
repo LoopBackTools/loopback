@@ -428,7 +428,7 @@ describe("the gate a deployment's settings choose", () => {
 		expect(response.status).toBe(500);
 		expect(await response.json()).toEqual(
 			notConfigured(
-				'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`cf deploy --secrets-file <file>`), as {"owner": {"inbox": "<token>", "agents": "<token>"}} with each token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.',
+				'LOOPBACK_TOKENS is not set. Deploy with it in a secrets file (`pnpm run deploy --secrets-file <file>`), as {"owner": {"inbox": "<token>", "agents": "<token>"}} with each token from `openssl rand -hex 32`, or set LOOPBACK_JWKS_URL and the other JWT settings for a space per tenant.',
 			),
 		);
 		// It is a token gate still, with no tokens: what it tells agents needs none.

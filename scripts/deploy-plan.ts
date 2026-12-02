@@ -49,6 +49,11 @@ export interface Given {
 	readonly jwt?: Readonly<Record<string, string | undefined>>;
 	/** The inbox's origin, from `LOOPBACK_INBOX_URL`, when the Worker serves the API alone. */
 	readonly inbox?: string | undefined;
+	/**
+	 * Whether this is a dry run, which deploys nothing: one of a fresh install with no tokens is
+	 * planned, so it shows what the deploy would do, and says the real one needs them.
+	 */
+	readonly dryRun?: boolean | undefined;
 }
 
 /** The deploy to run, with the bucket to keep, or why it must not run, in the words its person is told. */
@@ -117,7 +122,11 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 				`${BOTH_GATES} ${name} still has LOOPBACK_TOKENS: delete it with \`cf workers secrets delete LOOPBACK_TOKENS --worker ${name}\` to move it behind your login.`,
 			);
 		}
-	} else if (given.tokens === undefined && !observed.secrets.includes("LOOPBACK_TOKENS")) {
+	} else if (
+		given.tokens === undefined &&
+		!observed.secrets.includes("LOOPBACK_TOKENS") &&
+		given.dryRun !== true
+	) {
 		return refuse(NO_TOKENS);
 	}
 
@@ -463,7 +472,9 @@ export const parseArguments = (
 export type TokenSource =
 	| { readonly from: "file" | "environment"; readonly file: string }
 	| { readonly from: "worker"; readonly file?: string }
-	| { readonly from: "login" };
+	| { readonly from: "login" }
+	/** A dry run with tokens neither given nor on the Worker: the real deploy needs them. */
+	| { readonly from: "none" };
 
 /** The plan, as the deploy prints it before it does anything: the bucket, and the tokens. */
 export const planLine = (
@@ -482,9 +493,11 @@ export const planLine = (
 				? `uploading tokens from LOOPBACK_TOKENS in the environment, over ${tokens.file}'s`
 				: tokens.from === "login"
 					? "behind the login LOOPBACK_JWKS_URL names, with no tokens"
-					: tokens.file === undefined
-						? "keeping the Worker's tokens"
-						: `keeping the Worker's tokens, as ${tokens.file} holds no LOOPBACK_TOKENS`;
+					: tokens.from === "none"
+						? "with no tokens yet: the real deploy needs them in a secrets file (`pnpm run deploy --secrets-file <file>`)"
+						: tokens.file === undefined
+							? "keeping the Worker's tokens"
+							: `keeping the Worker's tokens, as ${tokens.file} holds no LOOPBACK_TOKENS`;
 
 	return `The plan: deploy ${name} to account ${account}, ${bucket}, ${from}.`;
 };

@@ -101,6 +101,18 @@ describe("a deploy's tokens", () => {
 		expect("reason" in refused && refused.reason).toMatch(/^LOOPBACK_TOKENS is not set\./);
 	});
 
+	it("says to give them to the deploy, never to a bare `cf deploy`", () => {
+		const refused = planDeploy(nothing, {});
+		expect("reason" in refused && refused.reason).toContain(
+			"pnpm run deploy --secrets-file <file>",
+		);
+		expect("reason" in refused && refused.reason).not.toMatch(/`cf deploy/);
+	});
+
+	it("plans a dry run of a fresh install that has none, so it can show what the deploy would do", () => {
+		expect(planDeploy(nothing, { dryRun: true })).toEqual({ kind: "deploy" });
+	});
+
 	it("refuses tokens the gate would refuse, naming the person and never the token", () => {
 		const shared = "5a4b3c2d1e0f5a4b3c2d1e0f5a4b3c2d1e0f";
 
@@ -544,6 +556,12 @@ describe("the plan a deploy prints", () => {
 		expect(
 			planLine("loopback", "abc123", "loopback-files", { from: "worker", file: "/s" }),
 		).toMatch(/, keeping the Worker's tokens, as \/s holds no LOOPBACK_TOKENS\.$/);
+	});
+
+	it("says a dry run with no tokens anywhere that the real deploy needs them", () => {
+		expect(planLine("trial", "abc123", undefined, { from: "none" })).toBe(
+			"The plan: deploy trial to account abc123, provisioning its bucket, with no tokens yet: the real deploy needs them in a secrets file (`pnpm run deploy --secrets-file <file>`).",
+		);
 	});
 
 	it("says a Worker behind a login has no tokens", () => {
