@@ -1,6 +1,6 @@
 {
 	"name": "loopback",
-	"version": "0.8.0",
+	"version": "0.8.1",
 	"private": true,
 	"description": "A human-in-the-loop inbox for coding agents: an MCP server on Cloudflare Workers, deployed as one Worker with its inbox.",
 	"keywords": [
@@ -37,10 +37,10 @@
 	"dependencies": {
 		"@cloudflare/kumo": "catalog:",
 		"@effect/atom-react": "catalog:",
-		"@loopbacktools/app": "0.8.0",
-		"@loopbacktools/client": "0.8.0",
-		"@loopbacktools/inbox": "0.8.0",
-		"@loopbacktools/server": "0.8.0",
+		"@loopbacktools/app": "0.8.1",
+		"@loopbacktools/client": "0.8.1",
+		"@loopbacktools/inbox": "0.8.1",
+		"@loopbacktools/server": "0.8.1",
 		"effect": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
@@ -52,7 +52,7 @@
 		"@cloudflare/vite-plugin": "catalog:",
 		"@cloudflare/vitest-plugin": "catalog:",
 		"@cloudflare/workers-types": "catalog:",
-		"@loopbacktools/contract": "0.8.0",
+		"@loopbacktools/contract": "0.8.1",
 		"@modelcontextprotocol/client": "catalog:",
 		"@oxlint/plugins": "catalog:",
 		"@tailwindcss/vite": "catalog:",

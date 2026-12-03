@@ -1,6 +1,7 @@
 # Contributing to Loopback
 
-Thanks for helping. Bug reports, fixes and improvements are all welcome.
+Thanks for helping. Bug reports, fixes and improvements are all welcome. Everyone taking part follows
+the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 

@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.8.1 (2026-12-03)
+
+The server and the UI at 0.8.1. Each store adds one column when it next starts (`0031_prompt_ended`).
+
+- **Permission prompts.** A prompt is over once its turn ends: a late try of it opens nothing, and an
+  Allow its turn's end cancelled reaches no call.
+- **Pictures and menus.** People's pictures are square with a thin line inside the edge, and each menu
+  has one left edge.
+- **Diagrams.** A diagram's card opens at the latest message, no label breaks inside a word, an update's
+  diagram is drawn as it was edited, an emptied group goes, and the view goes back where it was once an
+  editor closes.
+- **The README as steps**, with a screenshot, and more pages in `docs`: operating a deployment, and an
+  inbox of your own.
+- **Community files:** a code of conduct, and issue and pull request forms.
+
+## 0.8.0 (2026-12-02)
 
 Loopback is one Worker, built on the server and the inbox as packages of their own. The Worker's
 edge reaches the core in-process, through its own `Core` export, so the same Worker holds the
@@ -8,7 +23,7 @@ spaces. `pnpm run deploy` installs it, and every later deploy keeps its Durable 
 image bucket by name. It checks the install is the release it pins, reads the account first, needs
 `CLOUDFLARE_ACCOUNT_ID`, prints what it changes from the version running, and checks the account
 again after it deploys. `--dry-run` builds and stops; any argument it doesn't know is refused. A
-deploy stopped partway finishes when run again. See "Move or remove" in the README.
+deploy stopped partway finishes when run again. See "Update" and "Uninstall" in the README.
 
 - **One Worker at the repository root.** `src/worker.ts` is the Worker, `src/settings.ts` its
   settings, `src/web` its inbox, on the server and UI releases from npm, 0.8.0, each held to its pin by
@@ -18,8 +33,6 @@ deploy stopped partway finishes when run again. See "Move or remove" in the READ
   `0.8.0`, to match the packages it installs.
 - **`LOOPBACK_INBOX_URL`** serves the API alone, with the inbox on an origin of your own and CORS
   for that origin; unset, the Worker serves its inbox as assets.
-- **Deploy button.** Once our packages are on npm, the repository's root is the whole install, for a
-  Deploy to Cloudflare button (README, "Deploy button").
 - **Two tokens for each person.** `LOOPBACK_TOKENS` is a map from each person to their two tokens,
   `{"<person>": {"inbox": "<token>", "agents": "<token>"}}`, so you can let friends in and see whose
   agent asked what. The inbox's token answers; the agents' token does everything else, and is

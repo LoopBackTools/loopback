@@ -17,16 +17,16 @@ const root = resolve(import.meta.dirname, "..");
 
 /** The server line's release. */
 export const SERVER_RELEASE: Pin = {
-	version: "0.8.0",
-	commit: "b9cff2d1053f1705514305442bca191123e39cb7",
-	manifest: "e696675f2dc42c22fbf97b6df38c458a6e445fa8a8db7165d5a643ce27c7256b",
+	version: "0.8.1",
+	commit: "6b939b5fae6a0e8879fc428a461437a5fc6d65fa",
+	manifest: "8dcbd7836cd518bbbc2699bf9507a064af397997d7791a43203a8ade08b286c3",
 };
 
 /** The UI line's release. */
 export const UI_RELEASE: Pin = {
-	version: "0.8.0",
-	commit: "75f99320741a59010853917e52c87e16e7d2730b",
-	manifest: "78b427412f662b962e9f0e8ac18e7cb451b3c165007a4230e99b8973e60a5b86",
+	version: "0.8.1",
+	commit: "c4c093f20d1dbed8aed462f923201db5bc169742",
+	manifest: "7f17dfb028f962167fef3b5e6cb3e027bc6b57bf1ee9ebc87fddc1b1630659cc",
 };
 
 describe("the release this Worker runs", () => {
