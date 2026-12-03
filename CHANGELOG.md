@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.4 (2026-12-03)
+
+The server and the UI at 0.8.4, on revision 5 of the contract. There is no 0.8.3. A page open during the
+update reloads onto the new one.
+
+- **Permission prompts.** A prompt answered in the terminal closes in the inbox at once, with a Claude
+  Code plugin that says so. Before, it stayed open until the turn ended.
+- **Dependencies with published advisories are updated:** hono 4.13.19, react-router 8.5.2, and among the
+  development dependencies cross-spawn 7.1.2 and ws 8.23.0.
+
 ## 0.8.2 (2026-12-03)
 
 The server and the UI at 0.8.2. The descriptions an agent reads say only what each tool does. Nothing else
