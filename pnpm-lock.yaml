@@ -117,17 +117,17 @@ importers:
         specifier: 'catalog:'
         version: 4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0)
       '@loopbacktools/app':
-        specifier: 0.8.4
-        version: 0.8.4(0fd6703d924601be34762147bb7d430a)
+        specifier: 0.8.6
+        version: 0.8.6(ff7858a13661defd27c33b5cc0cbc189)
       '@loopbacktools/client':
-        specifier: 0.8.4
-        version: 0.8.4(effect@4.1.4)
+        specifier: 0.8.6
+        version: 0.8.6(effect@4.1.4)
       '@loopbacktools/inbox':
-        specifier: 0.8.4
-        version: 0.8.4(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@0.8.4(effect@4.1.4))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: 0.8.6
+        version: 0.8.6(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@0.8.6(effect@4.1.4))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(use-sync-external-store@1.7.0(react@19.3.1))
       '@loopbacktools/server':
-        specifier: 0.8.4
-        version: 0.8.4(effect@4.1.4)
+        specifier: 0.8.6
+        version: 0.8.6(effect@4.1.4)
       effect:
         specifier: 'catalog:'
         version: 4.1.4
@@ -157,8 +157,8 @@ importers:
         specifier: 'catalog:'
         version: 5.20261030.1
       '@loopbacktools/contract':
-        specifier: 0.8.4
-        version: 0.8.4(effect@4.1.4)
+        specifier: 0.8.6
+        version: 0.8.6(effect@4.1.4)
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.4.0
@@ -919,25 +919,25 @@ packages:
   '@lezer/lr@1.4.12':
     resolution: {integrity: sha512-On9HU4oMMiHPMkQDgoTnGahjgG5n/MkN38CgG77sMraKLL+3JBbeQNi1FcCXV9QRqwF9/BUXP3caHyJC1fBOTQ==}
 
-  '@loopbacktools/app@0.8.4':
-    resolution: {integrity: sha512-LjJaCIuFocCL3jsfh4kgmvouANNUaPuck1V30juFkSHQMOSdHQagqep0dLYBFPkVx1gkHa6L+I6Zog7q3DV5kw==}
+  '@loopbacktools/app@0.8.6':
+    resolution: {integrity: sha512-YLaZwPeW/w8N98MN4U68mAe5V7PWpI6xIS0Al8rYSOuCVbL5MR8QdQgoZKohWdTjO+i1MiCJ6kymOCOrCUtjFQ==}
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
       '@effect/atom-react': ^4.1.4
-      '@loopbacktools/client': 0.8.4
-      '@loopbacktools/inbox': 0.8.4
+      '@loopbacktools/client': 0.8.6
+      '@loopbacktools/inbox': 0.8.6
       effect: ^4.1.4
       react: ^19.2.0
       react-dom: ^19.2.0
       react-router: ^8.5.1
 
-  '@loopbacktools/client@0.8.4':
-    resolution: {integrity: sha512-XVG/C9E0Cws1dQW+SjSMrvzAQz5b78EMaiD3kd49u1gNzfozIg4RWhOpQ6UugKDEN+qbPMw2k5KvK9fU5z6BlQ==}
+  '@loopbacktools/client@0.8.6':
+    resolution: {integrity: sha512-Khi3q1boJk4tXsx3hMFTQXYErkkeV2zn2sC8WyBf6Wj+mEtgtYbagxB5UmWm16Yy4yaUAssv9HGQ9XzAYjO9hw==}
     peerDependencies:
       effect: ^4.1.4
 
-  '@loopbacktools/contract@0.8.4':
-    resolution: {integrity: sha512-x/WFwR0Szlse4J10/Wnh1wAX6NzGxrew+wRh+WjaiOlAdmRPthUcnX7/TfstfyBP6nBglqKqCIe+D2xpu+DG5A==}
+  '@loopbacktools/contract@0.8.6':
+    resolution: {integrity: sha512-tpXpaNMCOU3fmgY9SUQXnlQ/Mb5qEPsBFKjAZdJD1aAl030kGVBLjaOL1D0SsL3gMIjaGoIwaWxEK3xgKzlkMw==}
     peerDependencies:
       '@typespec/compiler': ^1.17.0
       '@typespec/http': ^1.17.0
@@ -954,18 +954,18 @@ packages:
       '@typespec/versioning':
         optional: true
 
-  '@loopbacktools/inbox@0.8.4':
-    resolution: {integrity: sha512-0BPV7ctULTgg7QbeAR6wPkQ888jVMy0BYLo09uev2Y6WdP9SEFHi5ZFL4OVxnQl4TC2bupfGRssaIFRBQovXng==}
+  '@loopbacktools/inbox@0.8.6':
+    resolution: {integrity: sha512-Z7breSHDsl8HBUDxOEvRrchCVou6yWfsZIojwKrG614EIKE7mF/PcFs8l+nWehuLBgeFIehn/VCOeTBosLVbng==}
     peerDependencies:
       '@cloudflare/kumo': ^2.15.0
       '@effect/atom-react': ^4.1.4
-      '@loopbacktools/client': 0.8.4
+      '@loopbacktools/client': 0.8.6
       effect: ^4.1.4
       react: ^19.2.0
       react-dom: ^19.2.0
 
-  '@loopbacktools/server@0.8.4':
-    resolution: {integrity: sha512-7ClQaGW7HOO+r+MqPaV69ypCEAcglr2c6ws5B7tkzMZKj5WN8pwLl4GmgFQVWyV875NLyQXRBCnSa8Ca2ePV+Q==}
+  '@loopbacktools/server@0.8.6':
+    resolution: {integrity: sha512-jgXIlfH0rB5rWT5IVoHIHBfaDg+T07g6idF44kcJIFwUNur4m43BNzBFKnGfFG40eGObcg1qEhZ+Z2eJdk/cwQ==}
     peerDependencies:
       effect: ^4.1.4
 
@@ -4175,21 +4175,21 @@ snapshots:
     dependencies:
       '@lezer/common': 1.5.5
 
-  '@loopbacktools/app@0.8.4(0fd6703d924601be34762147bb7d430a)':
+  '@loopbacktools/app@0.8.6(ff7858a13661defd27c33b5cc0cbc189)':
     dependencies:
       '@cloudflare/kumo': 2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@effect/atom-react': 4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0)
-      '@loopbacktools/client': 0.8.4(effect@4.1.4)
-      '@loopbacktools/inbox': 0.8.4(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@0.8.4(effect@4.1.4))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@loopbacktools/client': 0.8.6(effect@4.1.4)
+      '@loopbacktools/inbox': 0.8.6(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@0.8.6(effect@4.1.4))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(use-sync-external-store@1.7.0(react@19.3.1))
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       effect: 4.1.4
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-router: 8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@loopbacktools/client@0.8.4(effect@4.1.4)':
+  '@loopbacktools/client@0.8.6(effect@4.1.4)':
     dependencies:
-      '@loopbacktools/contract': 0.8.4(effect@4.1.4)
+      '@loopbacktools/contract': 0.8.6(effect@4.1.4)
       effect: 4.1.4
     transitivePeerDependencies:
       - '@typespec/compiler'
@@ -4197,11 +4197,11 @@ snapshots:
       - '@typespec/openapi'
       - '@typespec/versioning'
 
-  '@loopbacktools/contract@0.8.4(effect@4.1.4)':
+  '@loopbacktools/contract@0.8.6(effect@4.1.4)':
     dependencies:
       effect: 4.1.4
 
-  '@loopbacktools/inbox@0.8.4(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@0.8.4(effect@4.1.4))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@loopbacktools/inbox@0.8.6(@cloudflare/kumo@2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7))(@effect/atom-react@4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0))(@loopbacktools/client@0.8.6(effect@4.1.4))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(effect@4.1.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@cloudflare/kumo': 2.15.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@codemirror/collab': 6.1.1
@@ -4210,7 +4210,7 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.15
       '@effect/atom-react': 4.1.4(effect@4.1.4)(react@19.3.1)(scheduler@0.28.0)
-      '@loopbacktools/client': 0.8.4(effect@4.1.4)
+      '@loopbacktools/client': 0.8.6(effect@4.1.4)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xyflow/react': 13.0.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       effect: 4.1.4
@@ -4233,11 +4233,11 @@ snapshots:
       - supports-color
       - use-sync-external-store
 
-  '@loopbacktools/server@0.8.4(effect@4.1.4)':
+  '@loopbacktools/server@0.8.6(effect@4.1.4)':
     dependencies:
       '@effect/sql-sqlite-do': 4.1.4(effect@4.1.4)
       '@hono/zod-validator': 0.9.1(hono@4.13.19)(zod@4.6.7)
-      '@loopbacktools/contract': 0.8.4(effect@4.1.4)
+      '@loopbacktools/contract': 0.8.6(effect@4.1.4)
       '@modelcontextprotocol/server': 2.4.0
       effect: 4.1.4
       hono: 4.13.19

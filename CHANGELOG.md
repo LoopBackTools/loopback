@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.6 (2026-12-03)
+
+The server and the UI at 0.8.6, on revision 6 of the contract. There is no 0.8.5. A page open during the
+update reloads onto the new one. Each store adds two tables when it next starts (`0032_elicitations`,
+`0033_settings`).
+
+- **Codex's approvals.** With Loopback's Codex plugin, a Codex approval can be answered in the inbox or at
+  its terminal, and the first answer wins. One nobody answers in time isn't run.
+- **Each client is served by its profile.** A permission prompt that names a client the server doesn't know
+  is refused. The released Claude Code plugin works as before.
+- **No decision is `{}`** where a plan or a permission prompt was answered with no text. Claude Code reads
+  both alike.
+- **A person's approvals can be turned off** for each client, with `PATCH /api/v1/settings`. There is no
+  page for it here yet.
+- **`GET /api/v1/version` names** the server's release and the commit it was built from.
+- CI checks the dependencies for published advisories.
+
 ## 0.8.4 (2026-12-03)
 
 The server and the UI at 0.8.4, on revision 5 of the contract. There is no 0.8.3. A page open during the

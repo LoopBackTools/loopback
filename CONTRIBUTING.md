@@ -32,6 +32,7 @@ with your agents token, to try asks end to end.
 A pull request has to pass what CI runs:
 
 ```sh
+pnpm audit            # no dependency with a published advisory
 pnpm typecheck
 pnpm lint             # oxlint, warnings included
 pnpm format:check     # oxfmt; run `pnpm format` to fix
