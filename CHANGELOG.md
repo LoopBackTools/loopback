@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 (2026-12-03)
+
+The server and the UI at 0.8.2. The descriptions an agent reads say only what each tool does. Nothing else
+changes for a deployment of this Worker.
+
 ## 0.8.1 (2026-12-03)
 
 The server and the UI at 0.8.1. Each store adds one column when it next starts (`0031_prompt_ended`).
