@@ -54,6 +54,12 @@ export interface Given {
 	 * planned, so it shows what the deploy would do, and says the real one needs them.
 	 */
 	readonly dryRun?: boolean | undefined;
+	/**
+	 * Whether the Deploy to Cloudflare button is deploying: its Workers Builds build, which runs with no
+	 * secrets file and sets `LOOPBACK_TOKENS` on the Worker from the button's form itself, so a fresh
+	 * install deploys without tokens and refuses every request until it has them.
+	 */
+	readonly button?: boolean | undefined;
 }
 
 /** The deploy to run, with the bucket to keep, or why it must not run, in the words its person is told. */
@@ -125,7 +131,8 @@ export const planDeploy = (observed: Observed, given: Given): Plan => {
 	} else if (
 		given.tokens === undefined &&
 		!observed.secrets.includes("LOOPBACK_TOKENS") &&
-		given.dryRun !== true
+		given.dryRun !== true &&
+		given.button !== true
 	) {
 		return refuse(NO_TOKENS);
 	}
@@ -362,12 +369,13 @@ export const allPages = (
  * What is wrong with the account after the deploy, if anything: the Worker holds the spaces and each
  * person's store, binds the bucket kept, and can still say who anyone is. Behind tokens it has
  * `LOOPBACK_TOKENS`, which a deploy with no secrets file keeps; behind a login it binds the JWT gate's
- * settings, and no tokens.
+ * settings, and no tokens. Deployed fresh by the Deploy to Cloudflare button, it may have no tokens
+ * yet: the button sets them from its form.
  */
 export const checkDeployed = (
 	after: Observed,
 	kept: string | undefined,
-	gate: "tokens" | "jwt",
+	gate: "tokens" | "jwt" | "button",
 ): string | undefined => {
 	if (!after.holdsSpace) {
 		return "the Worker doesn't hold the spaces";
@@ -385,6 +393,10 @@ export const checkDeployed = (
 
 	if (kept !== undefined && after.filesBucket !== kept) {
 		return `it binds ${after.filesBucket} as FILES, not ${kept}`;
+	}
+
+	if (gate === "button") {
+		return undefined;
 	}
 
 	if (gate === "tokens") {
@@ -467,12 +479,14 @@ export const parseArguments = (
 /**
  * Where the Worker's tokens come from on this deploy: the secrets file, the environment's
  * `LOOPBACK_TOKENS` over the file's, the Worker's own (kept, as a deploy with no tokens keeps them),
- * or none, behind a login.
+ * the Deploy to Cloudflare button's form, or none, behind a login.
  */
 export type TokenSource =
 	| { readonly from: "file" | "environment"; readonly file: string }
 	| { readonly from: "worker"; readonly file?: string }
 	| { readonly from: "login" }
+	/** A fresh install by the Deploy to Cloudflare button, which sets the tokens from its form. */
+	| { readonly from: "button" }
 	/** A dry run with tokens neither given nor on the Worker: the real deploy needs them. */
 	| { readonly from: "none" };
 
@@ -493,11 +507,13 @@ export const planLine = (
 				? `uploading tokens from LOOPBACK_TOKENS in the environment, over ${tokens.file}'s`
 				: tokens.from === "login"
 					? "behind the login LOOPBACK_JWKS_URL names, with no tokens"
-					: tokens.from === "none"
-						? "with no tokens yet: the real deploy needs them in a secrets file (`pnpm run deploy --secrets-file <file>`)"
-						: tokens.file === undefined
-							? "keeping the Worker's tokens"
-							: `keeping the Worker's tokens, as ${tokens.file} holds no LOOPBACK_TOKENS`;
+					: tokens.from === "button"
+						? "with no tokens yet: the Deploy to Cloudflare button sets LOOPBACK_TOKENS from its form"
+						: tokens.from === "none"
+							? "with no tokens yet: the real deploy needs them in a secrets file (`pnpm run deploy --secrets-file <file>`)"
+							: tokens.file === undefined
+								? "keeping the Worker's tokens"
+								: `keeping the Worker's tokens, as ${tokens.file} holds no LOOPBACK_TOKENS`;
 
 	return `The plan: deploy ${name} to account ${account}, ${bucket}, ${from}.`;
 };

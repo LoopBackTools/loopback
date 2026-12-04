@@ -21,6 +21,8 @@ inbox. You answer there, and your answer goes back to the agent as the result of
 Loopback is an [MCP](https://modelcontextprotocol.io) server. It runs as one Worker on your own
 Cloudflare account, and any agent that speaks MCP over HTTP can use it.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/LoopBackTools/loopback)
+
 Prefer not to host it? Use the hosted version at [loopback.tools](https://loopback.tools).
 
 **Contents:** [Requirements](#requirements) · [Deploy](#deploy) ·
@@ -36,11 +38,49 @@ Prefer not to host it? Use the hosted version at [loopback.tools](https://loopba
   [free monthly amount](https://developers.cloudflare.com/r2/pricing/), and use above it is billed.
 - **A workers.dev address.** A new account has none until you open **Workers & Pages** in the dashboard
   once.
+- `openssl`, or another way to make random tokens.
+
+To deploy from your own machine rather than with the button, you also need:
+
 - Node 22.23+, 24.22+ or 26.12+.
 - [pnpm](https://pnpm.io/installation) 11.
-- `git` and `openssl`.
+- `git`.
 
 ## Deploy
+
+### Deploy with the button
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/LoopBackTools/loopback)
+
+1. Make your two tokens.
+
+   ```sh
+   printf '{"owner":{"inbox":"%s","agents":"%s"}}\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)"
+   ```
+
+   `inbox` is for you. It signs you in, and it can answer. `agents` is for your agents. It can ask,
+   and it can't answer. Never give an agent your `inbox` token.
+
+2. Press the button. Cloudflare asks you to connect GitHub or GitLab, and copies this repository
+   into your account there as a private repository.
+
+3. Keep the project name `loopback`. The Worker is named after it, and the deploy looks for
+   `loopback` unless `LOOPBACK_NAME` says otherwise.
+
+4. Replace `{}` in `LOOPBACK_TOKENS` with what step 1 printed. Left as `{}`, the Worker refuses
+   everyone.
+
+5. Create and deploy. Workers Builds runs `pnpm run deploy`, which creates one Worker, `loopback`,
+   and one R2 bucket, `loopback-files`. It takes a few minutes.
+
+6. Open the Worker's address, which ends in `workers.dev`, and sign in with your `inbox` token. Save
+   both tokens in a password manager.
+
+On Workers Paid, add `LOOPBACK_PLAN` with the value `paid` under the Worker's **Settings > Build >
+Variables and secrets**, then retry the build ([Free or Paid](#free-or-paid)). The build reads its
+settings from there, not from your shell.
+
+### Deploy from your machine
 
 The commands are for a macOS or Linux shell. Run them all in the same terminal.
 
@@ -225,7 +265,17 @@ pnpm remove-person ada
 
 ## Update
 
-Run these in the `loopback` folder, with `CLOUDFLARE_ACCOUNT_ID` and your other settings set:
+**Deployed with the button:** the button's copy is a repository of its own, not a fork. Pull this
+repository's `main` into it and push. The push deploys again through Workers Builds.
+
+```sh
+git clone <your copy's URL> loopback && cd loopback
+git remote add upstream https://github.com/LoopBackTools/loopback.git
+git pull upstream main
+git push
+```
+
+**Deployed from your machine:** run these in the `loopback` folder, with `CLOUDFLARE_ACCOUNT_ID` and your other settings set:
 
 ```sh
 git pull

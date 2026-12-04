@@ -79,5 +79,12 @@
 		"node": "^22.23.0 || ^24.22.0 || >=26.12.0",
 		"pnpm": ">=11"
 	},
-	"packageManager": "pnpm@11.18.0+sha512.33d83c77da82f49fba836925c6f1b841181ec3132b670639bd012f7075f5c7cf634c5f870147c19aae7478fac01df09d8892e880454896edd23ee9b33757563c"
+	"packageManager": "pnpm@11.18.0+sha512.33d83c77da82f49fba836925c6f1b841181ec3132b670639bd012f7075f5c7cf634c5f870147c19aae7478fac01df09d8892e880454896edd23ee9b33757563c",
+	"cloudflare": {
+		"bindings": {
+			"LOOPBACK_TOKENS": {
+				"description": "Who may use this Loopback. Replace `{}` with `{\"owner\":{\"inbox\":\"<token>\",\"agents\":\"<token>\"}}`, each `<token>` a different one from `openssl rand -hex 32`. The **inbox** token signs you in and answers; the **agents** token is for your agents. Left as `{}`, the Worker refuses everyone. [More](https://github.com/LoopBackTools/loopback#deploy-with-the-button)"
+			}
+		}
+	}
 }

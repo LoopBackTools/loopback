@@ -135,7 +135,7 @@ describe("the workspace", () => {
 
 	it("pins the package manager by its published hash", () => {
 		expect(read("package.json")).toMatch(
-			/^\t"packageManager": "pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}"$/m,
+			/^\t"packageManager": "pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}",?$/m,
 		);
 	});
 

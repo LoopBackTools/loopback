@@ -59,7 +59,8 @@ minimumReleaseAgeExclude:
   # Let in for its fix of a critical advisory (GHSA-ghv9-86vm-4v8m).
   - "cross-spawn@7.1.2" # published 2026-11-29, two weeks old on 2026-12-13
   - "cytoscape@3.35.0" # published 2026-11-10, two weeks old on 2026-11-24
-  - "dompurify@3.4.18" # published 2026-11-14, two weeks old on 2026-11-28
+  # Let in for its fix of a high advisory (GHSA-hrxw-jjj6-2g2j).
+  - "dompurify@3.5.0" # published 2026-11-22, two weeks old on 2026-12-06
   - "effect@4.1.4" # published 2026-11-11, two weeks old on 2026-11-25
   - "eslint-plugin-perfectionist@5.14.0" # published 2026-11-15, two weeks old on 2026-11-29
   - "eslint@10.15.0" # published 2026-11-13, two weeks old on 2026-11-27

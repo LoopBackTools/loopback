@@ -3,7 +3,9 @@
  * it a stand-in, so they see what the deploy runs, and what it never gets to, without an account.
  *
  * 1. Read the arguments, the secrets file and the settings, refusing anything it doesn't know and
- *    any settings no deploy could run with (scripts/deploy-plan.ts's `settingsRefusal`).
+ *    any settings no deploy could run with (scripts/deploy-plan.ts's `settingsRefusal`). In the
+ *    Deploy to Cloudflare button's build (`WORKERS_CI=1`), the account is the build token's when
+ *    `CLOUDFLARE_ACCOUNT_ID` isn't set.
  * 2. Check the install is the release `test/release.test.ts` pins (scripts/release-check.ts), before
  *    anything is read from the account, telling an install that differs from a check that ran out of
  *    time or never ran.
@@ -57,6 +59,9 @@ export interface RunOptions {
 	/** Shows what the command prints as it runs, rather than capturing it. */
 	readonly shown?: boolean;
 }
+
+/** The environment the deploy runs in: its settings, and its account. */
+export type Environment = Readonly<Record<string, string | undefined>>;
 
 /** Runs a command at the repository's root. */
 export type Run = (command: string, args: ReadonlyArray<string>, options?: RunOptions) => Ran;
@@ -134,13 +139,69 @@ const checkRelease = (run: Run, environment: Readonly<Record<string, string | un
 	}
 };
 
+/**
+ * The account to deploy to: `CLOUDFLARE_ACCOUNT_ID`, or in the Deploy to Cloudflare button's build,
+ * which may not set it, the one account its build token reaches, from `cf accounts list`.
+ */
+const accountOf = (environment: Environment, run: Run): string | undefined => {
+	const given = environment["CLOUDFLARE_ACCOUNT_ID"];
+
+	if ((given !== undefined && given !== "") || environment["WORKERS_CI"] !== "1") {
+		return given;
+	}
+
+	const ran = run(CF, ["accounts", "list"], { env: environment });
+
+	const ids = (() => {
+		try {
+			// oxlint-disable-next-line typescript/no-unsafe-assignment -- JSON.parse returns any, and what cf prints is JSON, read below.
+			const parsed: Json = JSON.parse(ran.stdout);
+
+			const accounts =
+				Predicate.isObjectOrArray(parsed) && "result" in parsed ? parsed.result : parsed;
+
+			return Array.isArray(accounts)
+				? accounts.flatMap((account) =>
+						Predicate.isObjectOrArray(account) && "id" in account && Predicate.isString(account.id)
+							? [account.id]
+							: [],
+					)
+				: [];
+		} catch {
+			return [];
+		}
+	})();
+
+	if (ran.status !== 0 || ids.length !== 1) {
+		const found =
+			ran.status === 0
+				? `the build's token reaches ${String(ids.length)} accounts`
+				: `\`cf accounts list\` failed:\n${ran.stdout}${ran.stderr}\n`;
+
+		throw new FailedError(
+			`CLOUDFLARE_ACCOUNT_ID is not set, and ${found}, so the deploy can't tell which account to change. In the Worker's settings, under Build, set CLOUDFLARE_ACCOUNT_ID as a build variable, then retry the build.`,
+		);
+	}
+
+	return ids[0];
+};
+
 export const deploy = (
 	argv: ReadonlyArray<string>,
-	environment: Readonly<Record<string, string | undefined>>,
+	received: Environment,
 	run: Run,
 	// oxlint-disable-next-line no-console -- the deploy prints what it finds as console.log formats it, the account's objects included.
 	say: Say = console.log,
 ): void => {
+	// The account, read once, is the one every `cf` command after this changes.
+	const environment = Object.fromEntries([
+		...Object.entries(received),
+		["CLOUDFLARE_ACCOUNT_ID", accountOf(received, run)],
+	]);
+
+	/** The Deploy to Cloudflare button's build, in Workers Builds. */
+	const button = environment["WORKERS_CI"] === "1";
+
 	/**
 	 * Runs `cf` with these arguments and reads what it prints as JSON. A read about the Worker answers
 	 * `undefined` when it doesn't exist; any other failure stops the deploy, since reading nothing where
@@ -288,7 +349,7 @@ export const deploy = (
 
 	const jwt = Object.fromEntries(JWT_SETTINGS.map((setting) => [setting, environment[setting]]));
 
-	const settings = { name, jwt, tokens, inbox, dryRun };
+	const settings = { name, jwt, tokens, inbox, dryRun, button };
 	// Settings no deploy could run with are refused before the account is read.
 	const refused = settingsRefusal(settings);
 
@@ -316,7 +377,7 @@ export const deploy = (
 	const source: TokenSource = behindLogin
 		? { from: "login" }
 		: unset
-			? { from: "none" }
+			? { from: button ? "button" : "none" }
 			: secrets === undefined
 				? { from: "worker" }
 				: given === undefined
@@ -380,9 +441,10 @@ export const deploy = (
 	}
 
 	const after = observe(name);
-	const wrong = checkDeployed(after, plan.filesBucket, behindLogin ? "jwt" : "tokens");
+	const gate = behindLogin ? "jwt" : source.from === "button" ? "button" : "tokens";
+	const wrong = checkDeployed(after, plan.filesBucket, gate);
 	say(
-		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space, ${after.holdsPerson ? "holds" : "does not hold"} Person, binds ${after.filesBucket ?? "no FILES bucket"}, and ${behindLogin ? "is behind its login" : after.secrets.includes("LOOPBACK_TOKENS") ? "has its tokens" : "has no tokens"}.`,
+		`After the deploy, ${name} ${after.holdsSpace ? "holds" : "does not hold"} Space, ${after.holdsPerson ? "holds" : "does not hold"} Person, binds ${after.filesBucket ?? "no FILES bucket"}, and ${behindLogin ? "is behind its login" : after.secrets.includes("LOOPBACK_TOKENS") ? "has its tokens" : gate === "button" ? "has no tokens until the button sets them" : "has no tokens"}.`,
 	);
 
 	if (wrong !== undefined) {

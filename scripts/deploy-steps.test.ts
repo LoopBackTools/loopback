@@ -78,6 +78,8 @@ const runner = (options: {
 	readonly report?: JsonObject;
 	readonly before?: Account;
 	readonly after?: Account;
+	/** The ids of the accounts `cf accounts list` gives: the build token's, in a button's build. */
+	readonly accounts?: ReadonlyArray<string>;
 }) => {
 	const calls: Array<Called> = [];
 	let deployed = false;
@@ -99,6 +101,10 @@ const runner = (options: {
 
 		const account = (deployed ? options.after : undefined) ?? options.before ?? INSTALLED;
 		const [first, second] = args;
+
+		if (first === "accounts" && second === "list") {
+			return ok((options.accounts ?? ["abc123"]).map((id) => ({ id, name: `Account ${id}` })));
+		}
 
 		if (first === "deploy") {
 			if (!args.includes("--dry-run")) {
@@ -414,5 +420,80 @@ describe("the check after a deploy", () => {
 			"message",
 			expect.stringMatching(/^The deploy ran, but it has no LOOPBACK_TOKENS/),
 		);
+	});
+});
+
+/**
+ * A deploy from the Deploy to Cloudflare button: Workers Builds runs `pnpm run deploy` in a copy of
+ * the repository, with `WORKERS_CI` set and no secrets file, and the button sets `LOOPBACK_TOKENS` on
+ * the Worker from its form.
+ */
+describe("a deploy from the Deploy to Cloudflare button", () => {
+	const BUTTON = { WORKERS_CI: "1" };
+
+	it("installs fresh with no tokens given, and leaves them to the button", () => {
+		const { run, calls } = runner({
+			before: { exists: false, secrets: [] },
+			after: { ...INSTALLED, secrets: [] },
+		});
+
+		const { failed, said } = deployWith([], BUTTON, run);
+
+		expect(failed).toBeUndefined();
+		expect(calls.filter(isDeploy).map((call) => call.args)).toEqual([["deploy"]]);
+		expect(said).toContain(
+			"provisioning its bucket, with no tokens yet: the Deploy to Cloudflare button sets LOOPBACK_TOKENS from its form",
+		);
+		expect(said).toContain("has no tokens until the button sets them");
+		expect(said).toMatch(/Deployed loopback\.$/);
+	});
+
+	it("keeps the tokens the button set before the build, and checks they are still there", () => {
+		const { run, calls } = runner({
+			before: { exists: true, secrets: ["LOOPBACK_TOKENS"] },
+			after: { ...INSTALLED, secrets: [] },
+		});
+
+		const { failed } = deployWith([], { ...BUTTON, LOOPBACK_PLAN: "paid" }, run);
+
+		expect(calls.filter(isDeploy)).toHaveLength(1);
+		expect(failed).toHaveProperty(
+			"message",
+			expect.stringMatching(/^The deploy ran, but it has no LOOPBACK_TOKENS/),
+		);
+	});
+
+	it("reads the account from the build's token when CLOUDFLARE_ACCOUNT_ID isn't set", () => {
+		const { run, calls } = runner({
+			before: { exists: false, secrets: [] },
+			after: { ...INSTALLED, secrets: [] },
+			accounts: ["def456"],
+		});
+
+		const { failed, said } = deployWith([], { ...BUTTON, CLOUDFLARE_ACCOUNT_ID: "" }, run);
+
+		expect(failed).toBeUndefined();
+		expect(said).toContain("deploy loopback to account def456,");
+		expect(calls.find(isDeploy)?.options.env).toHaveProperty("CLOUDFLARE_ACCOUNT_ID", "def456");
+	});
+
+	it("refuses a build token that reaches more than one account, naming the build variable to set", () => {
+		const { run, calls } = runner({ accounts: ["def456", "ghi789"] });
+		const { failed } = deployWith([], { ...BUTTON, CLOUDFLARE_ACCOUNT_ID: "" }, run);
+
+		expect(failed).toBeInstanceOf(FailedError);
+		expect(failed).toHaveProperty(
+			"message",
+			expect.stringContaining("set CLOUDFLARE_ACCOUNT_ID as a build variable"),
+		);
+		expect(calls.filter(isDeploy)).toEqual([]);
+	});
+
+	it("outside the button's build, still refuses a fresh install with no tokens", () => {
+		const { run, calls } = runner({ before: { exists: false, secrets: [] } });
+		const { failed } = deployWith([], { WORKERS_CI: "0" }, run);
+
+		expect(failed).toBeInstanceOf(FailedError);
+		expect(calls.filter(isDeploy)).toEqual([]);
 	});
 });

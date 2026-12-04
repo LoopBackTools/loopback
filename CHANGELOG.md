@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Deploy to Cloudflare button.** The README's button copies this repository into your GitHub or GitLab
+  account and deploys it through Workers Builds, asking for `LOOPBACK_TOKENS` in its form. In that build,
+  `pnpm run deploy` installs fresh without a secrets file, and reads the account from the build's token
+  when `CLOUDFLARE_ACCOUNT_ID` isn't set.
+- **Dependencies with published advisories are updated:** dompurify 3.5.0, under mermaid.
+
 ## 0.8.6 (2026-12-03)
 
 The server and the UI at 0.8.6, on revision 6 of the contract. There is no 0.8.5. A page open during the
