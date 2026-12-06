@@ -6,7 +6,8 @@
   account and deploys it through Workers Builds, asking for `LOOPBACK_TOKENS` in its form. In that build,
   `pnpm run deploy` installs fresh without a secrets file, and reads the account from the build's token
   when `CLOUDFLARE_ACCOUNT_ID` isn't set.
-- **Dependencies with published advisories are updated:** dompurify 3.5.0, under mermaid.
+- **Dependencies with published advisories are updated:** dompurify 3.5.0, under mermaid, and minimatch 11.0.10,
+  under the lint tools.
 
 ## 0.8.6 (2026-12-03)
 
