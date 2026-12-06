@@ -1,6 +1,6 @@
 import { inboxOriginOf, WORKER_FIRST } from "@loopbacktools/server/edge";
 import { bindings, defineConfig, exports } from "cf/config";
-import { deployedPlan, planNotice } from "./scripts/plan.ts";
+import { deployedPlan } from "./scripts/plan.ts";
 // oxlint-disable-next-line import-x/no-namespace -- cf takes the Worker's entry module as this namespace import, the form it documents, and types the Worker's Env from it; a default import leaves Env untyped.
 import * as entrypoint from "./src/worker.ts" with { type: "cf-worker" };
 
@@ -16,18 +16,12 @@ const CPU_CHECK = "cpu-check";
  * The Workers plan the deployment runs on, from `LOOPBACK_PLAN` when it is deployed, read as the
  * Worker reads it (scripts/plan.ts): `paid` lets a blocking call wait until the reply; anything else
  * fits Workers Free's 10 ms of CPU per request (see "Free or Paid" in the README). The CPU check is
- * always for Free. A deploy that falls back to Free says so.
+ * always for Free. `pnpm run deploy` says when it falls back to Free (scripts/deploy-steps.ts): this
+ * file says nothing, as every `cf` command in the folder reads it.
  */
 const plan = (mode: string | undefined) => {
 	if (mode === CPU_CHECK) {
 		return "free";
-	}
-
-	const notice = mode === "development" ? undefined : planNotice(process.env["LOOPBACK_PLAN"]);
-
-	if (notice !== undefined) {
-		// oxlint-disable-next-line no-console -- the deployer's notice, on stderr as console writes it, which drops it quietly if stderr has closed.
-		console.warn(notice);
 	}
 
 	return deployedPlan(process.env["LOOPBACK_PLAN"]);

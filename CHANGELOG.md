@@ -8,6 +8,9 @@
   when `CLOUDFLARE_ACCOUNT_ID` isn't set.
 - **Dependencies with published advisories are updated:** dompurify 3.5.0, under mermaid, and minimatch 11.0.10,
   under the lint tools.
+- **Only `pnpm run deploy` says it deploys for Workers Free.** Every other `cf` command in the folder, such as
+  removing the Worker, printed it too.
+- **`cf` 1.0.0-beta.28**, the version Loopback Cloud deploys with, in place of beta.24.
 
 ## 0.8.6 (2026-12-03)
 

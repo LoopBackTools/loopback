@@ -334,6 +334,16 @@ describe("a dry run", () => {
 		expect(said).toMatch(/Dry run: nothing was deployed\./);
 	});
 
+	it("says it deploys for Workers Free unless LOOPBACK_PLAN is paid", () => {
+		const { run } = runner({});
+		const free = /Deploying Loopback for Workers Free \(LOOPBACK_PLAN is not set\)/;
+
+		expect(deployWith(["--dry-run"], {}, run).said).toMatch(free);
+		expect(deployWith(["--dry-run"], { LOOPBACK_PLAN: "paid" }, run).said).not.toMatch(
+			/Workers Free/,
+		);
+	});
+
 	it("for a fresh install with no tokens, builds all the same, and says the real deploy needs them", () => {
 		const { run, calls } = runner({ before: { exists: false, secrets: [] } });
 		const { failed, said } = deployWith(["--dry-run"], {}, run);

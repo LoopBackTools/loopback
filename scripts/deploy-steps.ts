@@ -35,6 +35,7 @@ import {
 } from "./deploy-plan.ts";
 import type { Observed, TokenSource } from "./deploy-plan.ts";
 import type { Json, JsonObject } from "./json.ts";
+import { planNotice } from "./plan.ts";
 import { RELEASE_CHECK_TIMEOUT_MS, releaseCheckArgs, releaseVerdict } from "./release-check.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -360,6 +361,14 @@ export const deploy = (
 	checkRelease(run, environment);
 
 	say("The install is the release test/release.test.ts pins.");
+
+	// The plan is read at every deploy, so one that falls back to Free says so. The deploy says it,
+	// not cloudflare.config.ts, which every `cf` command in the folder reads, removing one included.
+	const notice = planNotice(environment["LOOPBACK_PLAN"]);
+
+	if (notice !== undefined) {
+		say(notice);
+	}
 
 	const observed = observe(name);
 	say(`What the account holds of ${name}:`, observed);
