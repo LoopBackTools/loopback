@@ -70,7 +70,7 @@ catalog:
   tailwindcss: 4.3.3
   "@tailwindcss/vite": 4.3.3
   react-router: 8.5.2
-  vite: 8.3.5
+  vite: 8.3.7
   "@vitejs/plugin-react": 6.1.2
   "@cloudflare/vite-plugin": 2.0.0-beta.v.6
   jsdom: 30.1.3
